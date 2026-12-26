@@ -36,7 +36,13 @@
     if(!s)return;
     const ripe=s.plots.filter(t=>t&&!farm.remaining(t)).length;
     let line='';
-    if(!s.completed){
+    const drag=scene.preview();
+    if(drag?.length){
+      const crop=farm.crops[drag.crop],n=drag.length;
+      if(drag.mode==='harvest')line='松手收获 '+n+' 格';
+      else if(crop.cost*n>s.coins)line='金币只够种 '+Math.floor(s.coins/crop.cost)+' 格'+crop.name;
+      else line='松手种下 '+n+' 格'+crop.name+(crop.cost?' · '+crop.cost*n+' 金币':'');
+    }else if(!s.completed){
       const n=4-amount('wheat'),w=s.plots.filter(t=>t?.crop==='wheat');
       const growing=w.filter(t=>farm.remaining(t)>0);
       if(n<=0)line='小麦已备齐，点左侧订单交货';

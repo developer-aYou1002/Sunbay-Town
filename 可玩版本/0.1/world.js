@@ -89,7 +89,7 @@
   }
   const soils=Array.from({length:6},(_,i)=>soil(i));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cam={x:836,y:470,z:1};
+  const cam={x:836,y:470,z:1}, far=.91;
   let w,h,pixel,base,groundW,groundH,ready=false,playing=false,dirty=true;
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
@@ -100,7 +100,7 @@
   for(let r=0;r<4;r++) coords.push([5,r]);
   function grid(n=Farm.state?.plots.length||12){
     // 保持格心与地块顺序。开出新行列时，整块田统一适配河岸留白。
-    const [x,y,r] = n<=12?[830,280,63]:n<=15?[792,280,58]:n<=20?[816,279,51]:[815,277,46];
+    const [x,y,r] = n<=12?[830,280,63]:n<=14?[792,280,58]:n<=20?[816,279,51]:[815,277,46];
     return {x,y,r};
   }
   function tile(i,g=grid()){
@@ -129,48 +129,52 @@
   }
   function reset(){Object.assign(cam,{x:836,y:470,z:1});dirty=true;}
   function scaleAt(z,p,anchor=world(p)){
-    cam.z=clamp(z,.82,2.25);
+    cam.z=clamp(z,far,2.25);
     cam.x=anchor.x-(p.x-w/2)/zoom();cam.y=anchor.y-(p.y-h/2)/zoom();keepInBounds();
   }
-  function cancel(){pointers.clear();gesture=null;hover=-1;dirty=true;}
+  function cancel(){pointers.clear();gesture=null;hover=-1;dirty=true;lastTick=-1;}
   function resize(){
     w=innerWidth;h=innerHeight;pixel=Math.min(2,devicePixelRatio||1);
     canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
     base=Math.min(w/1560,h/915);
-    groundW=Math.max(1672,w/base);groundH=Math.max(941,h/base);
+    // 只在视口变化时确定地形范围。拉到最远也不越界，平移时河岸与庭院一同移动。
+    groundW=Math.max(1672,w/base/far);groundH=Math.max(941,h/base/far);
     const ui=document.getElementById('ui');
-    const s=Math.min(w/1330,h/850);
-    ui.style.cssText='left:0;top:0;width:'+w/s+'px;height:'+h/s+'px;transform:scale('+s+')';
+    const safe=getComputedStyle(document.getElementById('play'));
+    const left=parseFloat(safe.paddingLeft), top=parseFloat(safe.paddingTop);
+    const width=w-left-parseFloat(safe.paddingRight), height=h-top-parseFloat(safe.paddingBottom);
+    const s=Math.min(width/1330,height/850);
+    ui.style.cssText='left:'+left+'px;top:'+top+'px;width:'+width/s+'px;height:'+height/s+'px;transform:scale('+s+')';
     cancel();keepInBounds();
   }
   function garden(c,t,intro){
-    const gw=Math.max(groundW,w/zoom()), gh=Math.max(groundH,h/zoom());
+    const gw=groundW, gh=groundH;
     c.drawImage(images.river,836-gw/2,470-gh/2,gw,gh);
     if(!reduced){
       for(let i=0;i<16;i++){
         const a=i*71.43%1, u=1124+415*a+Math.sin(i*47)*40, v=27+414*a+Math.cos(i*41)*38;
-        if(v>205 && v<316 || i===12) continue;
+        if((v>205 && v<316) || i===12 || u>1455 && v>360) continue;
         const radius=8*Math.max(0,Math.sin(t/640+13*i))**4;
         if(radius>.6) glint(c,836+(u-836)*gw/1672,470+(v-470)*gh/941,radius);
       }
     }
     shade(c,397,283,311,109);
-    sprite(c,'home',intro?278:402,intro?445:395,intro?566:604);
-    shade(c,161,566,147,67);sprite(c,'glass',161,618,274);
+    sprite(c,'home',intro?278:416,intro?445:411,intro?566:563);
+    shade(c,147,546,136,62);sprite(c,'glass',147,588,247);
     shade(c,313,789,148,69);sprite(c,'coop',312,858,277);
     if(intro){
       sprite(c,'fence',579,845,300);
       sprite(c,'fence',1090,845,300,Infinity,true);
       sprite(c,'mailbox',1270,478,158);
     } else {
-      sprite(c,'mailbox',1126,333,112);
+      sprite(c,'mailbox',1135,353,107);
       sprite(c,'fence',1438,810,296,Infinity,true);
     }
     for(const [x,y,sz] of [[20,676,96],[67,715,67],[450,827,103],[498,842,64],[1285,836,106],[1599,642,89],[1537,661,57],[691,259,58],[671,266,37]]){
       sprite(c,'daisy',x,y,sz);
     }
   }
-  function drawCrop(c,crop,x,y,r,left,now,index,t){
+  function drawCrop(c,crop,x,y,r,left,index,t){
     c.save();c.translate(x,y);c.scale(r/64,r/64);
     if(!left){
       shade(c,0,22,71,26);
@@ -181,7 +185,7 @@
     } else {
       const progress=1-left/(Farm.crops[crop].seconds*1000);
       const sz=24+progress*28;
-      for (const [dx,dy,k] of [[0,-9,.87],[-39,13,1],[39,13,.93],[0,30,.95]]){
+      for (const [dx,dy,k] of [[-43,14,1],[43,14,.96],[0,33,1.02]]){
         shade(c,dx,dy,18,6);sprite(c,'shoot',dx,dy,sz*k);
       }
       // 倒计时在土面内，成熟后自动消失。
@@ -214,17 +218,18 @@
         diamond(c,x,y,r*.94);c.fillStyle=preview?'#ffe27380':'#ffe99635';c.fill();
         c.lineWidth=6;c.lineJoin='round';c.strokeStyle='#fff9bb';c.stroke();
       }
-      if(plant) drawCrop(c,plant.crop,x,y,r,Farm.remaining(plant,now),now,i,t);
+      if(plant) drawCrop(c,plant.crop,x,y,r,Farm.remaining(plant,now),i,t);
       else if(preview) sprite(c,'shoot',x,y+14,r*.94);
     }
-    const rows = s.plots.length>15?4:3;
+    const rows = s.plots.length>=15?4:3;
     const cols = s.plots.length>20?6:s.plots.length>12?5:4;
     for(let i=0;i<cols*3;i++){
       const x=g.x-2*rows*r+2*r*(i+.5)/3-18, y=g.y+rows*r+r*(i+.5)/3+45;
       sprite(c,'daisy',x,y,55+(i*17)%18);
     }
-    const px=rows===3?390:330, py=rows===3?497:510;
-    shade(c,px,py-8,56,15);sprite(c,s.hero+'-field',px,py+(reduced?0:1.5*Math.sin(t/480)),108,186,true);
+    const px=rows===3?377:332, py=rows===3?518:533;
+    shade(c,px+10,py-7,53,15);shade(c,px+21,py-5,23,8);
+    sprite(c,s.hero+'-field',px,py,108,181,true);
   }
   function celebrate(ids,type){
     const start=performance.now();
@@ -252,6 +257,17 @@
       c.restore();
     }
   }
+  function petals(c,t){
+    if(reduced) return;
+    // 落瓣从树冠飘到小径，始终避开耕作区。
+    for(let i=0;i<10;i++){
+      const u=(t/(3900+450*(i%4))+i*.413)%1;
+      const x=740+(i*79)%193+Math.sin(u*5+i)*28+u*66;
+      c.save();c.translate(x,58+u*184);c.rotate(i+u*5);
+      c.globalAlpha=Math.sin(u*Math.PI);
+      oval(c,0,0,6,2.8,'#ff95ac');oval(c,1,-.7,4.7,1.8,'#ffebf1');c.restore();
+    }
+  }
   function paint(t){
     if(!ready || document.hidden) return;
     const now=Math.floor(Date.now()/250);
@@ -261,12 +277,12 @@
     const z=zoom()*pixel;
     ctx.setTransform(z,0,0,z,canvas.width/2-cam.x*z,canvas.height/2-cam.y*z);
     garden(ctx,t,!playing);
-    if(playing){field(ctx,t);effects(ctx,t);}
+    if(playing){field(ctx,t);effects(ctx,t);petals(ctx,t);}
     else {
       for(let row=0;row<3;row++) for(let a=0;a<3;a++){
         const x=1344+(a-row)*93, y=520+46.5*(row+a);
         ctx.drawImage(soils[a+row],x-100,y-49,200,110);
-        drawCrop(ctx,['wheat','tomato','carrot'][row],x,y,46,0,0,0,0);
+        drawCrop(ctx,['wheat','tomato','carrot'][row],x,y,46,0,0,0);
       }
     }
   }
@@ -300,12 +316,22 @@
     // 按格高插值，快速划动也覆盖中间格。同一次手势只执行一种操作。
     const steps=Math.max(1,Math.ceil(distance(p,g.last)/(grid().r*zoom()*.28)));
     for(let j=1;j<=steps;j++){
-      const id=pick({x:g.last.x+(p.x-g.last.x)*j/steps,y:g.last.y+(p.y-g.last.y)*j/steps});
-      if(id<0) continue;
+      const sample={x:g.last.x+(p.x-g.last.x)*j/steps,y:g.last.y+(p.y-g.last.y)*j/steps};
+      const id=pick(sample);
+      if(id<0 || g.ids.has(id)) continue;
+      if(id!==g.first){
+        // 拖动时只擦过邻格的尖角不算进入，点击仍覆盖整格。
+        const pos=world(sample),center=tile(id);
+        if(Math.abs(pos.x-center.x)/2+Math.abs(pos.y-center.y) > grid().r*.88)continue;
+      }
       const plant=Farm.state.plots[id];
       if(g.mode==='harvest'?plant && !Farm.remaining(plant):!plant) g.ids.add(id);
     }
-    g.last=p;
+    g.last=p;lastTick=-1;
+  }
+  function preview(){
+    if(gesture?.kind!=='tend')return null;
+    return {length:gesture.ids.size,crop:gesture.crop,mode:gesture.mode};
   }
   function move(e){
     if(!enabled())return;
@@ -328,7 +354,7 @@
   }
   function end(e){
     if(!pointers.has(e.pointerId))return;
-    pointers.delete(e.pointerId);dirty=true;
+    pointers.delete(e.pointerId);dirty=true;lastTick=-1;
     if(pointers.size){gesture={kind:'ignore'};return;}
     const g=gesture;
     if(g.kind==='tend' && enabled()){
@@ -358,12 +384,12 @@
     canvas.addEventListener('wheel',e=>{
       if(!enabled())return;
       e.preventDefault();cancel();
-      scaleAt(cam.z*Math.exp(-e.deltaY*(e.deltaMode?.05:.0017)),point(e));
+      scaleAt(cam.z*Math.exp(-e.deltaY*(e.deltaMode ? .05 : .0017)),point(e));
     },{passive:false});
     ready=true;loop(performance.now());
   }
   function show(state){
     cancel();reset();bursts=[];playing=!!state;paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,center:i=>screen(tile(i))});
+  window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i))});
 })();
