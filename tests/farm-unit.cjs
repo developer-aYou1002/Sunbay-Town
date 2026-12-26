@@ -5,7 +5,9 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
-const game = readFileSync(resolve(__dirname, '../可玩版本/0.1/farm.js'), 'utf8');
+const version = process.env.SUNBAY_VERSION || '0.1';
+assert.ok(['0.1','0.2'].includes(version));
+const game = readFileSync(resolve(__dirname, '../可玩版本', version, 'farm.js'), 'utf8');
 const key = 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);

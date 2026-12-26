@@ -1,5 +1,5 @@
 /**
- * WORK-034 的实际网页试玩。运行 node tests/acceptance.cjs
+ * 首单与扩田回归。运行 node tests/acceptance.cjs [0.1 或 0.2] [截图和结果目录]
  * 使用 Playwright 自带的无头 Chromium。无需 HTTP 服务器、已登录账号或已有存档。
  * 读游戏状态仅用于断言，除故意重放交单请求外，所有操作均通过屏幕控件和指针完成。
  */
@@ -13,7 +13,11 @@ const { setTimeout: sleep } = require('node:timers/promises');
 
 const pw = require('playwright');
 const root = path.resolve(__dirname, '..');
-const entry = '可玩版本/0.1/index.html';
+const version = process.argv[2] || '0.1';
+assert.ok(['0.1','0.2'].includes(version));
+const output = process.argv[3] || __dirname;
+fs.mkdirSync(output, {recursive:true});
+const entry = '可玩版本/' + version + '/index.html';
 const url = pathToFileURL(path.join(root, entry)).href;
 const profiles = [
   {hero: 'boy', width: 1440, height: 810, touch: false, dpr: 1},
@@ -65,7 +69,7 @@ async function run(browser, config) {
     // 两帧留给 Canvas、文字及 DOM 重绘，保留游戏原有动画和真实计时。
     await page.evaluate(() => document.fonts.ready.then(() => new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))));
     const file = hero + '-' + name + '.png';
-    await page.screenshot({path:path.join(__dirname,file)});
+    await page.screenshot({path:path.join(output,file)});
     report.screenshots.push(file);
   };
   const positions = n => page.evaluate(count=>Array.from({length:count},(_,i)=>{
@@ -221,7 +225,7 @@ async function run(browser, config) {
       runs:await Promise.all(profiles.map(c=>run(browser,c)))};
     summary.pass = summary.runs.every(r=>r.pass);
     const file = summary.pass ? 'results.json' : 'failed.json';
-    fs.writeFileSync(path.join(__dirname,file),JSON.stringify(summary,null,2)+'\n');
+    fs.writeFileSync(path.join(output,file),JSON.stringify(summary,null,2)+'\n');
     console.log(summary.pass?'PASS':'FAIL', file,summary.runs.map(r=>[r.hero,r.firstRunMs,r.pass]));
     if(!summary.pass) process.exitCode = 1;
   } finally {
