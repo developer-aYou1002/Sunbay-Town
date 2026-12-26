@@ -97,7 +97,7 @@ test('八种建筑组合，现单与所有备选都要求完整上游链，三�
     assert.ok(f.state.order.items[allowed]);
     const start=plain(f.state);
     // 仅为遍历每个解锁阶段的完整轮次预置库存，不改变建筑、订单与奖励规则。
-    Object.keys(start.inventory).forEach(k=>{start.inventory[k]=32;});
+    Object.keys(start.inventory).filter(k=>k!=='cosmos').forEach(k=>{start.inventory[k]=32;});
     env.store.set(key,JSON.stringify(start));success(f.load());
     const clients=new Set();
     for(let i=0;i<8;i++){
@@ -199,7 +199,7 @@ test('旧档已建全套并有排队任务，保留旧委托，离线产出仅�
   wheat(env,prev,3);play(env,prev,'feed');play(env,prev,'flour');
   const old=env.store.get(prev.key);env.store.set(prev.legacyKey,'{');
   const f=env.open();success(f.load());
-  assert.deepEqual(plain(f.state),{...plain(prev.state),version:latest?4:3,replaced:false,exchanges:0,...(latest?{layout:plain(f.state.layout)}:{}),book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
+  assert.deepEqual(plain(f.state),target.withTown({...plain(prev.state),version:latest?4:3,replaced:false,exchanges:0,...(latest?{layout:plain(f.state.layout)}:{}),book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}}));
   assert.equal(env.store.get(key),undefined);
   env.tick(10000);success(f.load());success(f.load());
   assert.equal(f.state.inventory.feed,1);assert.equal(f.state.inventory.flour,1);
@@ -248,7 +248,7 @@ test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换
   const old=plain(f.state);
   delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;env.store.delete(key);}
   Object.assign(old,{completed:8,xp:45,level:3,replaced:true,exchanges:2,
     order:{client:'木匠',items:{wheat:6},coins:18,xp:5,id:11}});
   old.inventory.wheat=6;
@@ -266,7 +266,7 @@ test('原版 0.4 未换单旧价可保留或主动更换，拒绝伪造报酬与
   const env=setup(),f=newFarm(env);finishFirst(env,f);
   const old=plain(f.state);delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;env.store.delete(key);}
   Object.assign(old,{completed:2,xp:15,order:{client:'摊主',items:{tomato:2},coins:36,xp:5,id:3}});
   env.store.set(source,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
   wheat(env,f,6);success(f.load());assert.equal(f.state.book.honored,true);

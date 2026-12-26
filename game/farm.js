@@ -5,14 +5,18 @@
   // 主线沿用同一个存档位置，结构版本与发布标签分别管理。历史试玩进度只读。
   const key = 'qingwan.farm.main', yardKey = 'qingwan.farm.v4';
   const previousKey = 'qingwan.farm.v3', workshopKey = 'qingwan.farm.v2', legacyKey = 'qingwan.farm.v1';
-  const version = 4, cleared = JSON.stringify({ version, cleared: true });
+  const version = 5, cleared = JSON.stringify({ version, cleared: true });
   const archives = [[yardKey, 4], [previousKey, 3], [workshopKey, 2], [legacyKey, 1]];
   const saveKeys = Object.freeze([key, ...archives.map(([k]) => k)]);
-  const crops = freeze({
+  const staples = freeze({
     wheat:  { name: '小麦',   cost: 0, seconds: 10, price: 2 },
     carrot: { name: '胡萝卜', cost: 2, seconds: 30, price: 6 },
     tomato: { name: '番茄',   cost: 4, seconds: 60, price: 12 }
   });
+  const crops = freeze({...staples, cosmos:{ name:'波斯菊', cost:0, seconds:15, price:8 }});
+  const fair = freeze({reward:30, fountainCost:12, price:4, discount:2, maxSeeds:99});
+  const packets = s => s.town.bought - s.town.sown;
+  const seedPrice = s => s.town.fountain ? fair.discount : fair.price;
   const stations = freeze({
     mill: { name: '水磨坊', cost: 10, parts: { wheat:2 } },
     coop: { name: '鸡舍', cost: 12, parts: { feed:1 }, requires:'mill' },
@@ -259,32 +263,47 @@
     return { ...s, version, inventory: { ...s.inventory, feed: 0, flour: 0, egg: 0, pancake: 0 },
       workshops: { mill: null, coop: null, stove: null }, nextJob: 1, baked: false };
   }
+  function addTown(s) {
+    return {...s, version, inventory:{...s.inventory,cosmos:0},
+      town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
+  }
   function upgrade(s,modern=true) {
+    if (s.version === 4) return addTown(s);
     // 原 0.4 同样使用 v3 位置。没有账本的档按旧规则校验后迁移，保留在手单及换单状态。
     const prior = s.version === 3;
-    return { ...(s.version === 1 ? addWorkshops(s) : s), version,
+    return addTown({ ...(s.version === 1 ? addWorkshops(s) : s), version,
       exchanges: prior ? s.exchanges : 0, replaced: prior ? s.replaced : false,
       layout:yard.initial(modern),
       book: s.book ?? { basic:0, combo:Math.max(0,s.completed-1), craft:0, meal:0, recent:[],
-        honored:!!(s.order && s.completed && tier(identify(s.order)) !== 'combo') } };
+        honored:!!(s.order && s.completed && tier(identify(s.order)) !== 'combo') } });
+  }
+  function validTown(s) {
+    const m=s.town;
+    if (!sameKeys(m,['bridge','bought','sown','vendor','baker','fountain'])
+        || ![m.bridge,m.vendor,m.baker,m.fountain].every(v=>typeof v==='boolean')
+        || !count(m.bought) || !count(m.sown) || !count(packets(s)) || packets(s)>fair.maxSeeds) return false;
+    const growing=s.plots.filter(p=>p?.crop==='cosmos').length;
+    if (m.sown<growing+s.inventory.cosmos+Number(m.vendor) || (m.fountain&&!m.vendor) || (m.baker&&!m.fountain)) return false;
+    return m.bridge ? s.unlocks.orders && s.baked && Object.values(s.workshops).every(Boolean) : !m.bought;
   }
   function valid(s, source = version, original = false) {
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
-        ...(source === version ? ['layout'] : [])])
+        ...(source >= 4 ? ['layout'] : []), ...(source >= 5 ? ['town'] : [])])
         || s.version !== source || !isHero(s.hero) || !count(s.coins)) return false;
     if (!count(s.completed) || !count(s.xp) || (original ? s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0) : !validBook(s))
         || s.level !== levelFor(s.xp)) return false;
     if (!legacy && !validProduction(s)) return false;
-    if (!sameKeys(s.inventory, Object.keys(legacy ? crops : goods)) || !Object.values(s.inventory).every(count)) return false;
+    if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
     if (!Array.isArray(s.plots) || s.plots.length < 12 || s.plots.length > 24
         || !s.plots.every(validPlot)) return false;
     if ((!s.completed && s.plots.length > 12) || (s.completed > 1 && s.plots.length === 12)
         || !sameKeys(s.unlocks, ['expansion', 'orders'])
         || s.unlocks.expansion !== (s.completed > 0) || s.unlocks.orders !== (s.plots.length > 12)) return false;
-    if(source===version && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
+    if(source<5 ? s.plots.some(t=>t?.crop==='cosmos') : !validTown(s))return false;
+    if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
     return validOrder(s, source);
   }
 
@@ -293,7 +312,14 @@
   function read(storage) {
     for (const [k, source] of [[key, version], ...archives]) {
       const raw = storage.getItem(k);
-      if (raw !== null) return { raw, source, slot: k };
+      if (raw !== null) {
+        // 主线旧进度与 v4 清档标记也在 main。坏档绝不降级到历史位置。
+        if (k===key) {
+          try { if (JSON.parse(raw)?.version===4) return {raw,source:4,slot:k}; }
+          catch { /* 交给 load 保留原文并提示 */ }
+        }
+        return { raw, source, slot: k };
+      }
     }
     return { raw: null, source: version, slot: key };
   }
@@ -308,12 +334,13 @@
   function leave() {
     active=null;state=null;status='unavailable';snapshot=null;
   }
+  const isCleared = raw => raw===cleared || raw===JSON.stringify({version:4,cleared:true});
   function prepareStart() {
     leave();
     try {
       snapshot={raw:window.localStorage.getItem(key), source:version, slot:key};
       status='choosing';
-      return {ok:true, overwrite:snapshot.raw!==null && snapshot.raw!==cleared};
+      return {ok:true, overwrite:snapshot.raw!==null && !isCleared(snapshot.raw)};
     } catch { return fail(errors.unavailable); }
   }
   function load() {
@@ -367,7 +394,7 @@
   function start(hero, confirmed = false) {
     if (!isHero(hero)) return fail('请选择一位主角。');
     if (status === 'choosing') {
-      if (snapshot.raw !== null && snapshot.raw !== cleared && confirmed !== true) return fail('请先确认替换本版存档。');
+      if (snapshot.raw !== null && !isCleared(snapshot.raw) && confirmed !== true) return fail('请先确认替换本版存档。');
     } else if (status !== 'new') return fail(errors[status] || '已有农场存档。');
     return save(upgrade({
       version: 1, hero, coins: 20, xp: 0, level: 1,
@@ -489,6 +516,40 @@
     return reject('这份配方已完成或已取消。');
   }
 
+  // 修桥不是换单。午餐、谢礼和通行资格一次落盘，过场动画没有发奖权限。
+  function repair(s) {
+    if(s.town.bridge)return reject('旧桥已经修好了。');
+    if(!s.unlocks.orders || !Object.values(s.workshops).every(Boolean))
+      return reject('先扩田并建齐水磨坊、鸡舍和灶台。');
+    if(!s.baked || !s.inventory.pancake)return reject('请先烙一张鸡蛋饼。');
+    return change({...s,coins:s.coins+fair.reward,town:{...s.town,bridge:true},
+      inventory:{...s.inventory,pancake:s.inventory.pancake-1}});
+  }
+  function market(s,now,id,receipt,qty) {
+    const town={...s.town},inventory={...s.inventory};
+    if(!town.bridge)return reject('请先修好旧桥。');
+    let coins=s.coins;
+    if(id==='seeds'){
+      if(receipt!==town.bought)return reject('这笔花种已经买过了。');
+      if(![1,3].includes(qty) || packets(s)+qty>fair.maxSeeds)return reject('请核对数量，最多携带 99 包。');
+      coins-=qty*seedPrice(s);
+      town.bought+=qty;
+    }else if(id==='vendor'){
+      if(town.vendor)return reject('摊主已经入住了。');
+      if(!inventory.cosmos)return reject('带一束波斯菊来迎接摊主吧。');
+      inventory.cosmos--;town.vendor=true;
+    }else if(id==='fountain'){
+      if(!town.vendor || town.fountain)return reject('请在摊主入住后修复一次喷泉。');
+      coins-=fair.fountainCost;town.fountain=true;
+    }else if(id==='baker'){
+      if(!town.fountain || town.baker)return reject('喷泉通水后可以邀请面点师入住。');
+      if(!inventory.flour)return reject('需要 1 份面粉。');
+      inventory.flour--;town.baker=true;inventory.pancake++;
+    }else return reject('请选择集市项目。');
+    if(coins<0)return reject('还差 '+(-coins)+' 金币，回小院卖些收成吧。');
+    return change({...s,coins,town,inventory});
+  }
+
   // 一笔划过的所有地块使用同一时间戳。按经过的顺序播种，余额不足时停下。
   function tend(s, now, ids, crop, harvesting) {
     if (!Array.isArray(ids) || (!harvesting && !isCrop(crop))) return reject('请选择作物和农田。');
@@ -505,6 +566,10 @@
         plots[id] = null;
       } else {
         if (tile) continue;
+        if (crop==='cosmos' && done.length>=packets(s)) {
+          if (!done.length) return reject('花种用完了，去对岸花摊买一包吧。');
+          break;
+        }
         if (coins < crops[crop].cost) {
           if (!done.length) return reject('金币不足，试试免费的小麦。');
           break;
@@ -515,7 +580,8 @@
       done.push(id);
     }
     if (!done.length) return reject(harvesting ? '还没有可收获的作物。' : '请选择空田。');
-    return change({ ...s, plots, coins, inventory }, done);
+    const town = !harvesting && crop==='cosmos' ? {...s.town,sown:s.town.sown+done.length} : s.town;
+    return change({ ...s, plots, coins, inventory, town }, done);
   }
   function sell(s, now, crop, qty) {
     if (typeof crop !== 'string' || !has(goods, crop) || !count(qty) || !qty) return reject('出售数量有误。');
@@ -564,6 +630,10 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
+    fair, packets, seedPrice, repair: () => transact(repair),
+    buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
+    invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),
+    restoreFountain: () => transact(market,'fountain'),
     arrange: cmd => transact(arrange,cmd),
     key, saveKeys, previousKey, workshopKey, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
     alternatives: () => alternatives(state), replace: (id, code) => transact(replace, id, code),

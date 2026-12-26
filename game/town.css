@@ -260,3 +260,24 @@ h1:before,h1:after{content:"";display:inline-block;width:62px;height:6px;border-
 .receipt small{display:block;font-size:25px;color:#ffe494}
 /* 缩小后的面板不能让浏览器把未缩放的外框当作可滚动区域。 */
 html,body,main{overflow:clip}
+
+/* 过桥时收起田间操作，广场上的交互与小院共享安全区。 */
+#hud.away>:is(#profile,#tray,#order,.square),#hud.away .circle,#hud.crossing .resources{display:none}
+#returnYard,#replayCart,#skipCart{position:absolute;min-width:192px;height:80px;padding:0 22px 6px;border-radius:40px;font-size:30px}
+#returnYard{top:25px;left:28px}
+#replayCart,#skipCart{bottom:27px;right:28px}
+@media(max-aspect-ratio: 17/10){#tray.flowers{margin-left:-72px}}
+#tray.flowers .seed{width:191px;padding:6px 5px;gap:3px}
+#tray.flowers .seed>canvas{width:66px;height:66px}
+#tray.flowers small{gap:1px;font-size:20px}
+.quayStory,.fairBill,.quayFoot{display:flex;align-items:center;justify-content:center;gap:16px}
+.quayStory{background:#fff9e7;border:3px solid #dfa963;border-radius:40px;padding:22px 38px;text-align:left;width:100%}
+.quayStory>canvas{width:280px;height:280px;filter:drop-shadow(0 6px 3px #9648173d)}
+.quayStory>div{flex:1;display:grid;gap:13px}
+.fairBill{justify-content:flex-start;color:#985221;background:#ffebbe;border-radius:24px;padding:6px 18px;gap:7px}
+.fairBill canvas,.fairPanel .actions canvas{width:55px;height:55px}
+#panel.fairPanel{padding-top:80px}
+#panel.fairPanel #content{gap:30px}
+#panel.fairPanel .actions button{min-width:222px}
+.quayFoot #cookbook{padding:5px 22px 8px}
+.quayFoot #cookbook canvas{width:51px;height:51px}

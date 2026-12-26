@@ -41,6 +41,31 @@ async function run(browser,{width,height,hero}){
   const preview=()=>page.evaluate(()=>Qingwan.preview());
   const phase=name=>page.waitForFunction(n=>Qingwan.actor().phase===n,name);
   const snap=async name=>{if(out)await page.screenshot({path:path.join(out,hero+'-'+name+'.png')});};
+  // 截屏可能阻塞下一帧。按顺序留存真实画布，两个动作都观察到后再做 PNG 编码。
+  async function actionFrames(names){
+    await page.evaluate(()=>{window.touchFrames=[];});
+    await page.waitForFunction(({names,capture})=>{
+      const frames=window.touchFrames,phase=Qingwan.actor().phase;
+      if(phase===names[frames.length]){
+        const frame={phase};
+        if(capture){
+          const source=document.getElementById('world');
+          frame.canvas=source.cloneNode(false);
+          frame.canvas.getContext('2d').drawImage(source,0,0);
+        }
+        frames.push(frame);
+      }
+      return frames.length===names.length;
+    },{names,capture:!!out});
+    const observed=await page.evaluate(()=>window.touchFrames.map(f=>f.phase));
+    assert.deepEqual(observed,names);
+    if(out)for(const [i,name] of names.entries()){
+      const data=await page.evaluate(i=>window.touchFrames[i].canvas.toDataURL().split(',')[1],i);
+      fs.writeFileSync(path.join(out,hero+'-'+name+'.png'),Buffer.from(data,'base64'));
+    }
+    await page.evaluate(()=>{delete window.touchFrames;});
+    return observed;
+  }
   const tap=id=>page.locator('#'+id).tap();
   const pos=i=>page.evaluate(i=>Qingwan.center(i),i);
   const center=async selector=>{
@@ -81,8 +106,8 @@ async function run(browser,{width,height,hero}){
     if(current>='0.3'){
       const migrated=await state();
       for(const k of Object.keys(legacy)){
-        if(k==='version')assert.equal(migrated.version,target.yard(current)?4:current==='0.4'?3:2);
-        else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0});
+        if(k==='version')assert.equal(migrated.version,current==='main'?5:target.yard(current)?4:current==='0.4'?3:2);
+        else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0,...(current==='main'?{cosmos:0}:{})});
         else assert.deepEqual(migrated[k],legacy[k]);
       }
       assert.equal(await page.evaluate(()=>localStorage.getItem(Farm.legacyKey)),original);
@@ -154,10 +179,7 @@ async function run(browser,{width,height,hero}){
     const all=await state();assert.equal(all.plots.filter(Boolean).length,12);
     assert.equal(all.coins,12);assert.equal((await actor()).task,'plant');
     check('快速往返只扣四格费用，行走中下一笔四格即时落地');
-    // 截图编码可能比一段动作更久。截图期间同时观察后续动作，仍需两个阶段都出现。
-    await phase('sow');
-    await Promise.all([phase('water'),snap('sow')]);
-    await snap('water');
+    check('按帧核对播种与自动浇水',await actionFrames(['sow','water']));
     await stroke(4);assert.equal((await actor()).task,'water');assert.deepEqual(await state(),all);
     await phase('water');check('播后自动浇水，点苗浇水不改变生长时间');
     await page.waitForFunction(()=>Farm.remaining(Farm.state.plots[3])===0,null,{timeout:12000});
@@ -166,9 +188,8 @@ async function run(browser,{width,height,hero}){
     assert.equal((await state()).inventory.wheat,4);
     assert.equal(await page.locator('#warehouse b').textContent(),'4');
     assert.match(await page.locator('#toast').textContent(),/小麦 \+4.*已入库/);
-    const lifted=(async()=>{await phase('gather');await phase('basket');})();
-    const stored=(async()=>{if(out)await page.waitForTimeout(235);await snap('store');})();
-    await Promise.all([lifted,stored]);await snap('basket');
+    check('按帧核对采收与提篮',await actionFrames(['gather','basket']));
+    await snap('store');
     check('滑收往返仅入库四份，仓库角标、提示和提篮动作一致');
     await tap('order');await tap('deliver');await tap('expand');await tap('buy');
     const expanded=await state();

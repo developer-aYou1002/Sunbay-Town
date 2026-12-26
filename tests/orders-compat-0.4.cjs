@@ -83,7 +83,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     if(latest){
       const {layout,...rest}=await state();
       assert.equal(layout.level,2);assert.equal(layout.land,0);
-      assert.deepEqual(rest,{...prev,version:4});
+      assert.deepEqual(rest,target.withTown({...prev,version:4}));
     }else assert.deepEqual(await state(),{...prev,version:3,replaced:false,exchanges:0,book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
     assert.equal(await raw(),null);
     await advance(6100);await open();
@@ -159,7 +159,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await tap('settings');await tap('again');await tap('erase');await tap('start');
     await tap('seed-tomato');for(let i=0;i<5;i++)await map(i);
     const empty=await state();assert.equal(empty.coins,0);
-    assert.deepEqual(Object.values(empty.inventory),Array(7).fill(0));
+    assert.deepEqual(Object.values(empty.inventory),Array(current==='main'?8:7).fill(0));
     await tap('seed-carrot');await map(5);assert.deepEqual(await state(),empty);
     await tap('order');await tap('need-wheat');await map(5);await map(6);await advance(10000);
     await map(5);await map(6);await tap('warehouse');await tap('sell-wheat');await tap('sellAll');

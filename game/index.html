@@ -12,7 +12,7 @@
 </head>
 <body>
 <main id="play">
-  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏"></canvas>
+  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏，点旧桥送午餐或逛集市"></canvas>
   <div id="veil" hidden></div>
   <div id="ui">
     <section id="titleMenu" aria-label="晴湾小镇 · 开始游戏" hidden>
@@ -57,6 +57,9 @@
       <div id="tray" aria-label="选择种子"></div>
       <button id="design" class="square cream"><canvas data-art="cottage"></canvas><span>布置</span></button>
       <button id="expand" class="square gold"><canvas data-art="shovel"></canvas><span>扩田</span><b hidden>!</b></button>
+      <button id="returnYard" class="cream" hidden>‹ 回小院</button>
+      <button id="replayCart" class="cream" hidden>看花车</button>
+      <button id="skipCart" class="cream" hidden>去集市 ›</button>
     </section>
     <section id="editor" hidden aria-label="家园布置">
       <div id="guidance"><b id="tool"></b><span id="advice" role="status"></span></div>
@@ -86,9 +89,11 @@
 <script src="layout.js"></script>
 <script src="farm.js"></script>
 <script src="farmer.js"></script>
+<script src="quay.js"></script>
 <script src="world.js"></script>
 <script src="games.js"></script>
 <script src="decor.js"></script>
+<script src="market.js"></script>
 <script src="town.js"></script>
 </body>
 </html>

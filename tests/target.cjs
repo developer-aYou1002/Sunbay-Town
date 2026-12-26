@@ -14,4 +14,10 @@ function route(pathname, history) {
 }
 const entry = (version, history) => path.join(dir(version, history), 'index.html');
 const yard = v => v === 'main' || v === '0.5';
-module.exports = {dir, route, entry, yard};
+// 旧档升级的唯一新增内容，完整比较此前字段。
+function withTown(old,version=process.env.SUNBAY_VERSION) {
+  if(version!=='main')return old;
+  return {...old,version:5,inventory:{...old.inventory,cosmos:0},
+    town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
+}
+module.exports = {dir, route, entry, yard, withTown};

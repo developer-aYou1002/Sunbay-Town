@@ -154,7 +154,7 @@ async function testVersion(browser,version){
       const key=await page.evaluate(()=>Farm.key);
       await open();await tap('continueFarm');
       assert.equal(await page.evaluate(()=>Farm.key),'qingwan.farm.main');
-      assert.deepEqual(await state(),JSON.parse(old));assert.equal(await save(),null);
+      assert.deepEqual(await state(),target.withTown(JSON.parse(old)));assert.equal(await save(),null);
       await placeWell(1120,940);
       const current=await save();
       assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),old);

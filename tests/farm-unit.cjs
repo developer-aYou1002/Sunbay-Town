@@ -63,7 +63,7 @@ for (const hero of ['boy', 'girl']) {
     assert.equal(s.level, 1);
     assert.equal(s.plots.length, 12);
     assert.ok(s.plots.every(p => p === null));
-    assert.deepEqual(Object.values(s.inventory), Array(version >= '0.3' ? 7 : 3).fill(0));
+    assert.deepEqual(Object.values(s.inventory), Array(version === 'main' ? 8 : version >= '0.3' ? 7 : 3).fill(0));
     assert.equal(farm.order(s).items.wheat, 4);
     assert.equal(farm.order(s).client, '木匠');
     rejected(farm.expand(12));

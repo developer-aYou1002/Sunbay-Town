@@ -93,7 +93,7 @@ test('0.4 在手换单、已建建筑与加工队列只读继承，新版独立�
   assert.ok(old.replace(2,'pancake').ok);
   const raw=store.get(old.key),{f,doEdit}=load(store);
   assert.equal(f.state.layout.level,2);assert.equal(store.get(f.key),undefined);
-  assert.deepEqual(plain(f.state),{...plain(old.state),version:4,layout:plain(f.state.layout)});
+  assert.deepEqual(plain(f.state),target.withTown({...plain(old.state),version:4,layout:plain(f.state.layout)}));
   assert.ok(doEdit(place('mill',1360,960)).ok);assert.equal(store.get(old.key),raw);
   assert.deepEqual(plain(f.state.workshops),plain(old.state.workshops));
   assert.ok(f.reset().ok);assert.equal(f.load().status,'new');assert.equal(store.get(old.key),raw);

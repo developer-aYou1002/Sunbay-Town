@@ -33,7 +33,7 @@ for(const v of ['0.1','0.2','0.3','0.4','0.5'])test(v+' 旧档只读继承，保
   assert.deepEqual(plain(f.state.plots),plain(old.state.plots));
   assert.equal(f.state.hero,'girl');
   assert.equal(f.state.coins,old.state.coins);
-  if(v==='0.5')assert.deepEqual(plain(f.state),plain(old.state));
+  if(v==='0.5')assert.deepEqual(plain(f.state),target.withTown(plain(old.state),'main'));
   else assert.equal(f.state.layout.level,2);
   storage.locked=true;
   assert.equal(f.plant([2],'wheat').ok,false);
@@ -46,7 +46,7 @@ for(const v of ['0.1','0.2','0.3','0.4','0.5'])test(v+' 旧档只读继承，保
   assert.equal(open(storage).load().status,'new');
   assert.equal(storage.get(old.key),raw);
 });
-test('历史档和主线的结构版本相同，仍要检查来源与并发写入',()=>{
+test('主线与历史位置的 v4 必须核对来源与并发写入',()=>{
   const storage=new Map(),old=seed(storage,'0.5'),f=open(storage);
   const raw=storage.get(old.key);
   f.load();

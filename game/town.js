@@ -37,6 +37,8 @@
     $('titleMenu').inert=$('hud').inert=$('welcome').inert=false;
     $('toast').hidden=true;
   }
+  const market=SunbayMarket({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,
+    refresh:fn=>refreshPanel=fn});
   function tick(){
     const s=farm.state;
     if(!s)return;
@@ -49,9 +51,11 @@
     };
     let line='';
     const drag=scene.preview();
-    if(drag?.length){
+    if(scene.inside()||scene.crossing())line=market.hint(s);
+    else if(drag?.length){
       const crop=farm.crops[drag.crop],n=drag.length;
       if(drag.mode==='harvest')line='松手收获 '+n+' 格';
+      else if(drag.crop==='cosmos')line='随身 '+farm.packets(s)+' 包 · 可种 '+Math.min(farm.packets(s),n)+' 格波斯菊';
       else if(crop.cost*n>s.coins)line='金币只够种 '+Math.floor(s.coins/crop.cost)+' 格'+crop.name;
       else line='松手种下 '+n+' 格'+crop.name+(crop.cost?' · '+crop.cost*n+' 金币':'');
     }else if(!s.completed){
@@ -70,7 +74,8 @@
       else if(ripe)line='收获后去仓库出售，扩田还差 '+gap+' 金币';
       else if(growing.length)line='扩田还差 '+gap+' 金币 · '+nextCrop();
       else line='扩田还差 '+gap+' 金币，种 '+Math.ceil(gap/farm.crops.wheat.price)+' 格免费小麦去卖';
-    } else if(ready(s.order))line='货物已备齐，可以交单啦';
+    } else if(!s.town.bridge&&amount('pancake'))line=market.hint(s);
+    else if(ready(s.order))line='货物已备齐，可以交单啦';
     else if(ripe)line=ripe+' 格已成熟，滑动收获';
     else if(fieldOrder===s.order.id && s.order.items[selected]>amount(selected)){
       const crop=farm.crops[selected],n=s.order.items[selected]-amount(selected)-pending(selected,s);
@@ -81,11 +86,12 @@
     }
     else if(s.coins===0&&!s.inventory.wheat&&!s.plots.some(t=>t?.crop==='wheat')&&!stock()&&!Object.values(s.workshops).some(q=>q?.length))
       line='种免费小麦，去仓库出售赚金币';
-    else line=productionHint(s)||'点左侧订单，查看缺料和报酬';
+    else line=market.hint(s)||productionHint(s)||'点左侧订单，查看缺料和报酬';
     say('hint',line);
   }
   function update(){
     const s=farm.state;if(!s)return;
+    market.hud();
     const xp=s.level===1?0:(s.xp-10)%30,max=s.level===1?10:30;
     $('money').querySelector('strong').textContent=String(s.coins);
     say('level',String(s.level));$('profile').querySelector('b').textContent=xp+' / '+max;
@@ -175,7 +181,7 @@
       warehouse.classList.add('arrive');
       const harvest=seeds.map(([k,c])=>[c.name,amount(k)-amount(k,s)]).filter(([,n])=>n);
       toast(harvest.map(([name,n])=>name+' +'+n).join('　')+'　已入库',1450,true);
-    }else if(ids.length>result.ids.length)toast('金币不足，已种 '+result.ids.length+' 格。小麦免费');
+    }else if(ids.length>result.ids.length)toast(key==='cosmos'?'花种用完了，已种 '+result.ids.length+' 格':'金币不足，已种 '+result.ids.length+' 格。小麦免费');
   }
   const faces={'木匠':'carpenter','摊主':'vendor','面点师':'baker'};
   const portrait=o=>art(faces[o.client],'neighbor');
@@ -449,15 +455,19 @@
     }
   }
   function warehouse(){
-    modal('小院仓库','<div class="stock">'+goods.map(([k,c])=>'<div class="line">'+art(k)+'<div class="summary">'+c.name+' × '+amount(k)+
+    const opened=farm.state.town.bridge;
+    const items=goods.filter(([k])=>k!=='cosmos'||opened);
+    const recipe=act('cookbook',art('pancake')+'鸡蛋饼食谱 ›','sub');
+    modal('小院仓库','<div class="stock">'+items.map(([k,c])=>'<div class="line">'+art(k)+'<div class="summary">'+c.name+' × '+amount(k)+
       '<small>每份 '+c.price+' 金币'+(farm.state.order?.items[k]?'<b class="reserved">订单 × '+farm.state.order.items[k]+'</b>':'')+'</small></div><button class="primary" id="sell-'+k+'"'+
       (amount(k)?'':' disabled')+'>出售</button></div>').join('')+
-      act('cookbook',art('pancake')+'鸡蛋饼食谱 ›','sub')+'</div>'+
-      '<p class="note">'+(stock()?'小麦能交单、做饲料或磨粉，卖出后会减少库存。':'小麦免费，点空田种下，成熟后划过收获。')+'</p>');
+      (opened?'':recipe)+'</div>'+
+      (opened?'<div class="quayFoot">'+recipe+'　波斯菊花种 × '+farm.packets(farm.state)+'</div>':
+      '<p class="note">'+(stock()?'小麦能交单、做饲料或磨粉，卖出后会减少库存。':'小麦免费，点空田种下，成熟后划过收获。')+'</p>'));
     $('panel').classList.add('wide');
     refreshPanel=warehouse;
     on('cookbook',()=>workshop('mill'));
-    for(const [k] of goods)on('sell-'+k,()=>sale(k));
+    for(const [k] of items)on('sell-'+k,()=>sale(k));
   }
   function sale(k){
     const n=amount(k),c=farm.goods[k],current=farm.state.order;
@@ -500,12 +510,12 @@
   function settings(){
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
-      '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>扩田后可换单，点缺货旁的按钮去备料。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.5</p>');
+      '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>扩田后可换单。送饼修桥，去集市买花种。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
+      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.6</p>');
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){
-    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊和布局都将重置。</p><div class="actions">'+
+    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、布局与集市都将重置。</p><div class="actions">'+
       act('erase','确认清除','sub warn')+act('keep','保留存档')+'</div>',false);
     on('keep',broken?load:settings);
     on('erase',()=>{
@@ -529,11 +539,15 @@
   }
   async function boot(){
     $('tray').innerHTML=seeds.map(([k,c])=>act('seed-'+k,art(k)+'<span>'+c.name+'<small>'+
-      (c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
+      (k==='cosmos'?'<b id="packets"></b>':c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
     const editor=YardEditor({modal,close,art,toast,success,workshop});
-    await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,blocked:()=>dialogOpen});
+    await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,destination:market.destination,blocked:()=>dialogOpen||scene.crossing()});
     scene.icons();
-    for(const [key] of seeds)on('seed-'+key,()=>{scene.cancel();select(key);});
+    for(const [key] of seeds)on('seed-'+key,()=>{
+      scene.cancel();
+      if(key==='cosmos'&&!farm.packets(farm.state))return market.destination('restock');
+      select(key);
+    });
     on('boy',()=>choose('boy'));on('girl',()=>choose('girl'));
     on('continueFarm',load);on('newFarm',newFarm);
     on('backTitle',()=>title());on('start',()=>moveIn());

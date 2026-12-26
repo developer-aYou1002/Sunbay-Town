@@ -39,7 +39,7 @@ function run(name, ...params) {
   }
   fs.writeFileSync(path.join(out,'main.json'),JSON.stringify(report,null,2)+'\n');
 }
-run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs');
+run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs');
 if (mode!=='unit' && engine!=='webkit') {
   run('title','title-screen','chromium');
   run('first','acceptance','main');
@@ -59,6 +59,10 @@ if (engine==='webkit' || (mode==='full' && engine==='both')) {
 if (mode==='full') {
   for (const browser of engine==='both'?['chromium','webkit']:[engine])
     run('orders-'+browser,'orders-0.4',browser);
+}
+if(mode!=='unit'){
+  for(const browser of engine==='both'?(mode==='full'?['chromium','webkit']:['chromium']):[engine])
+    run('market-'+browser,'market',browser,mode);
 }
 report.pass=results.every(r=>r.pass);
 fs.writeFileSync(path.join(out,'main.json'),JSON.stringify(report,null,2)+'\n');
