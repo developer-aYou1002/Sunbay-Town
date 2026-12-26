@@ -120,7 +120,9 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await wheat(9);
     assert.equal((await state()).inventory.wheat,17);
     await tap('warehouse');
-    for(let i=0;i<11;i++){await tap('sell-wheat');await tap('sellOne');}
+    if(version==='main'){
+      await tap('sell-wheat');await tap('sellCook');
+    }else for(let i=0;i<11;i++){await tap('sell-wheat');await tap('sellOne');}
     await tap('close');
     assert.equal((await state()).coins,32);
     record('新档两轮种收 21 麦，交 4、卖 11、扩田，余 32 金币和 6 麦');
@@ -149,7 +151,8 @@ if(out)fs.mkdirSync(out,{recursive:true});
     assert.equal(end.coins,0);assert.ok(end.baked);
     report.firstCakeMs=Date.now()-t0;
     record('建灶保留食材，三次控火后鸡蛋饼入库，刷新一致',{inventory:end.inventory});
-    await tap('sell-pancake');await tap('sellOne');assert.equal((await state()).coins,15);
+    await tap('sell-pancake');await tap('sellOne');
+    assert.equal((await state()).coins,version!=='main'?15:end.kitchen.perfect?24:end.kitchen.good?19:15);
     assert.deepEqual(report.errors,[]);report.pass=true;
   }catch(e){
     report.errors.push(e.message);

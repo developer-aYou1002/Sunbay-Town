@@ -382,7 +382,7 @@ if (version >= '0.3') {
     env.tick(6000);const before=f.state;
     env.denyWrite=true;rejected(f.sell('pancake',1));assert.equal(f.state,before);
     env.denyWrite=false;success(f.sell('pancake',1));rejected(f.sell('pancake',1));
-    assert.equal(f.state.coins,35);
+    assert.equal(f.state.coins,version==='main'?44:35);
   });
   test('坏队列保留原文，多页同时完成不能覆盖新进度',()=>{
     const {env,f}=kitchen(),other=env.open();other.load();

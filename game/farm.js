@@ -189,13 +189,103 @@
   // 未建造用 null，已建造用按开始时间排列的队列。只存配方名，退料和产出由配方表决定。
   const duration = item => recipes[item].seconds * 1000;
   const finish = job => job.start + duration(job.item);
+  // 厨房成长按需写入。早期主线没有此字段，原库存按普通品质计算。
+  const initialKitchen = freeze({milled:0, good:0, perfect:0, love:0, breed:'', growth:0,
+    coopLevel:1, breakfast:0, stall:false, sold:0});
+  const kitchen = s => s.kitchen || initialKitchen;
+  const grades = freeze([{name:'普通',price:15},{name:'优秀',price:19},{name:'完美',price:24}]);
+  const hens = freeze({
+    amber:{name:'琥珀鸡',benefit:'金蛋多加 1 分'},
+    snow:{name:'雪羽鸡',benefit:'挡住首枚炸弹'}
+  });
+  const menu = freeze({
+    carrot:{name:'萝卜脆饼',price:31},
+    tomato:{name:'番茄蛋卷',price:39}
+  });
+  function validKitchen(s){
+    const k=s.kitchen;
+    if(!sameKeys(k,Object.keys(initialKitchen)))return false;
+    return ['milled','good','perfect','love','growth','breakfast','sold'].every(id=>count(k[id]))
+      && k.milled<=3 && k.good+k.perfect<=s.inventory.pancake && k.love<=100 && k.growth<=2 && k.breakfast<=3
+      && (k.breed==='' ? !k.growth : typeof k.breed==='string' && has(hens,k.breed) && !!s.workshops.coop)
+      && (k.coopLevel===1 || (k.coopLevel===2 && k.growth===2))
+      && typeof k.stall==='boolean' && (!k.breakfast || s.town?.bridge)
+      && (!k.stall || (k.breakfast===3 && k.coopLevel===2)) && (!k.sold || k.stall);
+  }
+  // 从普通到完美出库。订单和镇上任务维持原报价，不会把已交付的高品质再次售出。
+  function cakeLots(s,qty){
+    const {good,perfect}=kitchen(s);
+    const plain=Math.min(qty,s.inventory.pancake-good-perfect);
+    const fine=Math.min(qty-plain,good);
+    return [plain,fine,qty-plain-fine];
+  }
+  const quote=(s,item,n)=>item==='pancake'
+    ? cakeLots(s,n).reduce((sum,num,i)=>sum+num*grades[i].price,0) : goods[item].price*n;
+  function consumeCakes(s,next){
+    const n=s.inventory.pancake-next.inventory.pancake;
+    if(n<=0 || !s.kitchen)return next;
+    const [,fine,best]=cakeLots(s,n), k=kitchen(next);
+    return {...next,kitchen:{...k,good:k.good-fine,perfect:k.perfect-best}};
+  }
+  function batchLimit(s,item){
+    const r=recipes[item];
+    if(!r || r.station!=='mill'||!s.workshops.mill||kitchen(s).milled<3)return 1;
+    return Math.max(1,Math.min(capacity-s.workshops.mill.length,Math.floor(s.inventory.wheat/r.inputs.wheat)));
+  }
+  function reserveForCake(s){
+    const stock={...s.inventory}, hold={wheat:0,egg:0,flour:0,feed:0};
+    const {mill,coop,stove}=s.workshops;
+    for(const job of mill||[])stock[job.item]++;
+    const needCake=(!s.baked || (!s.town?.bridge && !stock.pancake) ||
+      s.order?.items.pancake>stock.pancake) && !stove?.length;
+    if(!s.unlocks.orders)return hold;
+    if(!needCake)return hold;
+    if(!mill)hold.wheat+=stations.mill.parts.wheat;
+    hold.flour=1;hold.egg=1;
+    if(!stock.flour)hold.wheat+=recipes.flour.inputs.wheat;
+    hold.feed=Number(!coop)+Number(!stock.egg);
+    hold.wheat+=Math.max(0,hold.feed-stock.feed);
+    return hold;
+  }
+  const upgradePrice=s=>kitchen(s).love>=6?20:24;
+  function kitchenTask(s,now,action,stamp){
+    const k={...kitchen(s)}, inventory={...s.inventory};
+    if(!s.workshops.coop)return reject('请先建造鸡舍。');
+    let coins=s.coins;
+    if(typeof action!=='string')return reject('无效操作。');
+    if(has(hens,action)){
+      if(k.breed)return reject('小鸡已经到家了。');
+      if(coins<8)return reject('还需要 '+(8-coins)+' 金币。');
+      coins-=8;k.breed=action;
+    }else if(action==='upgrade'){
+      if(k.coopLevel!==1||k.growth<2)return reject('先喂养小鸡长大。');
+      const cost=upgradePrice(s);
+      if(coins<cost)return reject('还需要 '+(cost-coins)+' 金币。');
+      coins-=cost;k.coopLevel=2;
+    }else if(action==='breakfast'){
+      if(!s.town?.bridge||k.breakfast!==stamp||stamp>=3)return reject('委托已更新，请重新查看。');
+      if(!inventory.pancake)return reject('在灶台再烙一张饼吧。');
+      inventory.pancake--;k.breakfast++;coins+=stamp===2?40:30;
+    }else if(action==='stall'){
+      if(k.stall||k.breakfast!==3||k.coopLevel!==2||!s.workshops.stove)return reject('先完成街坊早餐并升级鸡舍。');
+      if(coins<40)return reject('还需要 '+(40-coins)+' 金币。');
+      coins-=40;k.stall=true;
+    }else if(has(menu,action)){
+      if(!k.stall||stamp!==k.sold)return reject('摊位已更新，请重新查看。');
+      if(!inventory.pancake||!inventory[action])return reject('还需要鸡蛋饼和新鲜蔬菜。');
+      inventory.pancake--;inventory[action]--;coins+=menu[action].price;k.sold++;
+    }else return reject('无效操作。');
+    return change({...s,coins,inventory,kitchen:k});
+  }
+
   function validProduction(s) {
     if (!sameKeys(s.workshops, Object.keys(stations)) || !count(s.nextJob) || !s.nextJob
         || typeof s.baked !== 'boolean') return false;
     const ids = new Set();
     return Object.entries(s.workshops).every(([id, jobs]) => jobs === null ||
       (Array.isArray(jobs) && jobs.length <= capacity && jobs.every((job, i) => {
-        if (!sameKeys(job, ['id', 'item', 'start']) || !count(job.id) || !job.id || job.id >= s.nextJob
+        const graded=job?.item==='pancake' && has(job,'grade');
+        if ((graded && ![0,1,2].includes(job.grade)) || !sameKeys(job, graded ? ['id','item','start','grade'] : ['id','item','start']) || !count(job.id) || !job.id || job.id >= s.nextJob
             || ids.has(job.id) || typeof job.item !== 'string' || !has(recipes, job.item)
             || recipes[job.item].station !== id || !count(job.start) || finish(job) > 8640000000000000) return false;
         ids.add(job.id);
@@ -290,6 +380,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
+        ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
         ...(source >= 4 ? ['layout'] : []), ...(source >= 5 ? ['town'] : [])])
         || s.version !== source || !isHero(s.hero) || !count(s.coins)) return false;
@@ -297,6 +388,7 @@
         || s.level !== levelFor(s.xp)) return false;
     if (!legacy && !validProduction(s)) return false;
     if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
+    if (has(s,'kitchen') && !validKitchen(s))return false;
     if (!Array.isArray(s.plots) || s.plots.length < 12 || s.plots.length > 24
         || !s.plots.every(validPlot)) return false;
     if ((!s.completed && s.plots.length > 12) || (s.completed > 1 && s.plots.length === 12)
@@ -421,15 +513,21 @@
       if (settled === state) settled = { ...state, inventory: { ...state.inventory }, workshops: { ...state.workshops } };
       let n = 0;
       while (n < jobs.length && finish(jobs[n]) <= now) {
-        const item = jobs[n++].item;
+        const {item,grade=0}=jobs[n++];
         settled.inventory[item]++;
-        if (item === 'pancake') settled.baked = true;
+        const k={...kitchen(settled)};
+        if(item==='pancake'){
+          settled.baked=true;
+          if(grade===1)k.good++;
+          if(grade===2)k.perfect++;
+        }else if(id==='mill')k.milled=Math.min(3,k.milled+1);
+        settled.kitchen=k;
         produced.push(item);
       }
       settled.workshops[id] = jobs.slice(n);
     }
     const result = action ? action(settled, now, ...args) : {};
-    const next = result.next || settled;
+    const next = result.next ? consumeCakes(settled,result.next) : settled;
     if (next !== state) {
       const saved = save(next, result.ids);
       if (!saved.ok) return saved;
@@ -450,7 +548,16 @@
       if(s.inventory[k]<n)return {error:'还差 '+(n-s.inventory[k])+' 份'+goods[k].name,
         go:k==='wheat'?'wheat':recipes[k].station};
     }
-    if(s.coins<site.cost)return {error:'还差 '+(site.cost-s.coins)+' 金币',go:'warehouse'};
+    if(s.coins<site.cost){
+      const short=site.cost-s.coins;
+      const n=Math.ceil(short/crops.wheat.price);
+      const spare=s.inventory.wheat-(site.parts.wheat||0);
+      const inField=s.plots.filter(p=>p?.crop==='wheat').length;
+      const missing=n-spare-inField;
+      const hint=spare>=n?'卖 '+n+' 份麦就够了':missing<=0?'麦熟后收获，再卖 '+n+' 份':
+        !s.plots.includes(null)?'收获后再种免费麦':'再种 '+missing+' 格免费麦';
+      return {error:'还差 '+short+' 金币',hint,go:spare>=n?'warehouse':'wheat'};
+    }
     return {};
   }
   function build(s, now, id) {
@@ -460,41 +567,52 @@
     for(const [k,n] of Object.entries(parts))inventory[k]-=n;
     return change({ ...withQueue(s,id,[]),inventory,coins:s.coins-cost });
   }
-  function available(s,item){
+  function available(s,item,qty){
     if(typeof item!=='string'||!has(recipes,item))return '未知配方。';
     const {station,inputs}=recipes[item],jobs=s.workshops[station];
     if(!jobs)return '请先建造'+stations[station].name+'。';
+    if(!count(qty)||!qty||qty>batchLimit(s,item))return '批量份数、空位或原料不足。';
     if(jobs.length>=capacity)return '队列已满，请稍等。';
     for(const [k,n] of Object.entries(inputs)){
       if(s.inventory[k]<n)return '还差 '+(n-s.inventory[k])+' 份'+goods[k].name+'。';
     }
   }
-  function complete(s,now,item,reward){
-    const error=available(s,item);
+  function complete(s,now,item,qty,round){
+    const error=available(s,item,qty);
     if(error)return reject(error);
     const {station,inputs}=recipes[item],jobs=s.workshops[station],inventory={...s.inventory};
-    for(const [k,n] of Object.entries(inputs))inventory[k]-=n;
+    for(const [k,n] of Object.entries(inputs))inventory[k]-=n*qty;
     if(item==='egg'){
-      inventory.egg+=reward;
-      return change({...s,inventory});
+      const k={...kitchen(s)};
+      k.love=Math.min(100,k.love+round.hearts);
+      if(k.breed)k.growth=Math.min(2,k.growth+1);
+      inventory.egg+=round.reward;
+      return change({...s,inventory,kitchen:k});
     }
-    const start=jobs.length?finish(jobs.at(-1)):now;
-    const queue=[...jobs,{id:s.nextJob,item,start}];
-    return change({...withQueue(s,station,queue),inventory,nextJob:s.nextJob+1});
+    // 一份占一格。逐份排队，退料仍由原配方决定。
+    const queue=jobs.slice();
+    for(let n=0;n<qty;n++){
+      const start=queue.length?finish(queue.at(-1)):now;
+      const job={id:s.nextJob+n,item,start};
+      if(item==='pancake')job.grade=round.grade;
+      queue.push(job);
+    }
+    return change({...withQueue(s,station,queue),inventory,nextJob:s.nextJob+qty});
   }
   // 局内不预扣。只有当前未领取的一局可以提交，写入失败时可以重试原结果。
-  function beginGame(item){
+  function beginGame(item,qty=1){
     const result=settle();
     if(!result.ok)return result;
-    const error=available(state,item);
+    const error=available(state,item,qty);
     if(error)return {...fail(error),produced:result.produced};
-    const round=window.SunbayRound(item);
+    const round=window.SunbayRound(item,kitchen(state),qty);
     active=round;
     function claim(){
       if(active!==round)return fail('这一局已结束。');
-      const {done,reward}=round.read();
+      const result=round.read();
+      const {done,reward}=result;
       if(!done||!reward)return fail('本局还未过关。');
-      const saved=transact(complete,item,reward);
+      const saved=transact(complete,item,qty,result);
       if(saved.ok)active=null;
       return saved;
     }
@@ -587,7 +705,7 @@
     if (typeof crop !== 'string' || !has(goods, crop) || !count(qty) || !qty) return reject('出售数量有误。');
     if (s.inventory[crop] < qty) return reject('仓库里的存货不够。');
     const inventory = { ...s.inventory, [crop]: s.inventory[crop] - qty };
-    return change({ ...s, inventory, coins: s.coins + qty * goods[crop].price });
+    return change({ ...s, inventory, coins: s.coins + quote(s,crop,qty) });
   }
   function replace(s, now, orderId, choice) {
     if (!s.order || s.order.id !== orderId) return reject('这张订单已失效。');
@@ -634,6 +752,8 @@
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),
     restoreFountain: () => transact(market,'fountain'),
+    kitchen, grades, hens, menu, upgradePrice, batchLimit, quote, cakeLots, reserveForCake,
+    kitchenTask: (action,stamp)=>transact(kitchenTask,action,stamp),
     arrange: cmd => transact(arrange,cmd),
     key, saveKeys, previousKey, workshopKey, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
     alternatives: () => alternatives(state), replace: (id, code) => transact(replace, id, code),

@@ -4,11 +4,15 @@
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   const lanes=[126,314,500,686,874];
   const tau=2*Math.PI;
-  function round(item){
+  function round(item,k={},qty=1){
+    const breed=k.growth===2?k.breed:'';
+    const special=k.coopLevel===2, timed=item==='feed'&&qty>1;
+    let combo=0,best=0,precise=0,shield=breed==='snow';
+    const eggs=()=>score>=12?3:score>=7?2:score>=3?1:0;
     let elapsed=0, last=performance.now(), paused=false, done=false, reward=0;
     let score=0, caught=0, bombs=0, basket=500, moved=false, miss=0, step=0;
     let effect=null, angle=0, lastAngle=null, lastHit=-1000;
-    const grain=Array.from({length:9},(_,i)=>i<5?'wheat':'shoot');
+    const grain=Array.from({length:9},(_,i)=>i<5?'wheat':i===5?'pebble':'shoot');
     for(let i=8;i>0;i--){
       const j=Math.floor(Math.random()*(i+1));
       [grain[i],grain[j]]=[grain[j],grain[i]];
@@ -20,7 +24,8 @@
       for(let i=0,at=400;at<28300;i++,at+=940-i*6){
         lane=(lane+1+Math.floor(Math.random()*4))%5;
         const bomb=i%4===2 || (i>18 && i%7===0 && i%4===0);
-        drops.push({x:lanes[lane],bomb,at,land:at+1500-i*11,checked:false});
+        const gold=!bomb && (i===13||i===21||i===29||(special && i%5===0));
+        drops.push({x:lanes[lane],bomb,gold,at,land:at+1500-i*11,checked:false});
       }
     }
     function end(qty){
@@ -33,24 +38,31 @@
       if(done||paused)return;
       const now=performance.now();
       elapsed+=Math.max(0,now-last);last=now;
+      if(timed && elapsed>=12000)end(0);
       if(item!=='egg')return;
       elapsed=Math.min(30000,elapsed);
       for(const d of drops){
         if(d.checked||d.land>elapsed)continue;
         d.checked=true;
-        if(!moved||Math.abs(d.x-basket)>78)continue;
+        if(!moved||Math.abs(d.x-basket)>78){
+          if(!d.bomb)combo=0;
+          continue;
+        }
         d.caught=true;
-        if(d.bomb){bombs++;score=Math.max(0,score-2);}else{caught++;score++;}
-        effect={at:d.land,x:d.x,bomb:d.bomb};
+        const points=d.bomb?(shield?0:-2):d.gold?(breed==='amber'?3:2):1;
+        if(d.bomb){bombs++;if(!shield)combo=0;shield=false;}
+        else{caught++;combo++;best=Math.max(best,combo);}
+        score=Math.max(0,score+points);
+        effect={at:d.land,x:d.x,bomb:d.bomb,points};
       }
-      if(elapsed>=30000)end(score>=12?3:score>=7?2:score>=3?1:0);
+      if(elapsed>=30000)end(eggs());
     }
     function input(kind,n){
       tick();
       if(done||paused)return;
       if(item==='egg' && kind==='move' && Number.isFinite(n)){
         const x=clamp(n,90,910);
-        if(Math.abs(x-basket)>3)moved=true;
+        moved=true; // 在初始位置按住也算操作，完全无输入仍不得分。
         basket=x;
       }
       if(item==='feed' && kind==='pick' && Number.isInteger(n) && n>=0 && n<9 && grain[n]){
@@ -80,7 +92,7 @@
         lastHit=elapsed;
         const good=Math.abs(pointer()-target())<=radius();
         effect={at:elapsed,good};
-        if(good)step++;else miss++;
+        if(good){if(Math.abs(pointer()-target())<=radius()*.55)precise++;step++;}else miss++;
         if(step===3||miss===3)end(step===3?1:0);
       }
     }
@@ -89,9 +101,12 @@
       const falling=[];
       if(item==='egg')for(const d of drops){
         const f=(elapsed-d.at)/(d.land-d.at);
-        if(!d.caught&&f>=0&&f<1.25)falling.push({x:d.x,y:102+238*(.36*f+.64*f*f),bomb:d.bomb});
+        if(!d.caught&&f>=0&&f<1.25)falling.push({x:d.x,y:102+238*(.36*f+.64*f*f),bomb:d.bomb,gold:d.gold});
       }
+      const warning=item==='egg'?drops.find(d=>d.bomb && d.at>elapsed && d.at<=elapsed+550)?.x:null;
+      const grade=miss===0 && precise===3?2:miss===0?1:0;
       return {elapsed,paused,done,reward,step,miss,angle,basket,score,caught,bombs,falling,
+        grade,warning,combo,best,shield,earned:eggs(),hearts:1+Number(best>=6)+Number(score>=20),timed,
         grain:grain.slice(),target:target(),radius:radius(),pointer:pointer(),effect:effect&&{...effect}};
     }
     function pause(value){

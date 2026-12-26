@@ -7,17 +7,21 @@
   const info={
     feed:['水磨坊 · 筛麦','wheat','找出 5 束金色麦穗','别碰青苗，点错两次就要重来。','开始筛麦'],
     flour:['水磨坊 · 转磨','stone','顺时针转动石磨 3 圈','沿着磨盘画圈，也可依次轻点亮起的方向。','开始转磨'],
-    egg:['鸡舍 · 接鸡蛋','basket','左右拖动篮子，接蛋 30 秒','鸡蛋 +1 分，炸弹 −2 分。\n满 3 / 7 / 12 分，收获 1 / 2 / 3 枚鸡蛋。','喂鸡开局'],
-    pancake:['灶台 · 烙饼','pan','下糊、翻面、出锅','指针进入绿区时按下按钮。\n累计错过 3 次就要重来。','开始烹饪']
+    egg:['鸡舍 · 接鸡蛋','basket','左右拖动篮子，接蛋 30 秒','鸡蛋 +1，金蛋 +2，炸弹 −2。\n满 3 / 7 / 12 分，收获 1 / 2 / 3 枚鸡蛋。','喂鸡开局'],
+    pancake:['灶台 · 烙饼','pan','下糊、翻面、出锅','命中绿区过关，三次正中得完美饼。\n累计错过 3 次就要重来。','开始烹饪']
   };
   const button=(id,text,cls='primary')=>'<button id="'+id+'" class="'+cls+'">'+text+'</button>';
   const say=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function open(item,ui){
-    const [title,art,goal,rule,start]=info[item];
+  function open(item,ui,qty=1){
+    const [title,art,goal,baseRule,start]=info[item];
+    const rule=item==='feed'?(qty>1?'限时 12 秒，':'')+'避开青苗和石子，错两次重来。':
+      item==='egg'&&Farm.kitchen(Farm.state).growth===2&&Farm.kitchen(Farm.state).breed==='amber'
+        ?baseRule.replace('金蛋 +2','金蛋 +3'):baseRule;
     const recipe=Farm.recipes[item];
-    const cost=Object.entries(recipe.inputs).map(([k,n])=>Farm.goods[k].name+' × '+n).join('、');
-    let game,frame,controller;
+    const maxQty=qty;
+    const costText=()=>Object.entries(recipe.inputs).map(([k,n])=>Farm.goods[k].name+' × '+n*qty).join('、');
+    let game,frame,controller,cost=costText();
     function panel(body,mode){
       ui.modal(title,body,false);
       $('panel').className='minigame '+mode;
@@ -30,10 +34,13 @@
       controller?.abort();
     }
     function intro(){
+      cost=costText();
+      const choose=maxQty===3?button('switchQty','改做 '+(qty===3?2:3)+' 份','sub'):'';
       panel('<div class="intro-art">'+icon(art)+'</div><strong>'+goal+'</strong><p>'+rule+'</p>'+
-        '<p class="note">过关消耗 '+cost+'，失败或退出不扣料。</p><div class="actions">'+
-        button('leaveGame','返回','sub')+button('startGame',start)+'</div>','brief');
+        '<p class="note">过关制作 '+(item==='egg'?'1–3 枚蛋':qty+' 份')+'，消耗 '+cost+'，失败或退出不扣料。</p><div class="actions">'+
+        button('leaveGame','返回','sub')+choose+button('startGame',start)+'</div>','brief');
       $('leaveGame').onclick=back;
+      if(choose)$('switchQty').onclick=()=>{qty=qty===3?2:3;intro();};
       $('startGame').onclick=begin;
     }
     function finish(s){
@@ -41,7 +48,7 @@
       if(!s.reward){
         game.abort();
         const msg=item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。满 3 分可得鸡蛋。':
-          item==='pancake'?'火候还差一点，在指针进入绿色区域时出手。':'混进了青苗，再仔细挑一遍吧。';
+          item==='pancake'?'火候还差一点，在指针进入绿色区域时出手。':s.timed&&s.elapsed>=12000?'时间到了，再试一轮吧。':'混进了杂物，再仔细挑一遍吧。';
         panel(icon(art,'big')+'<strong>再试一次吧</strong><p>'+msg+'</p><p class="note">原料已保留</p>'+
           '<div class="actions">'+button('leaveGame','返回','sub')+button('retryGame','再来一次')+'</div>','brief');
         $('leaveGame').onclick=back;$('retryGame').onclick=begin;
@@ -55,15 +62,16 @@
         return;
       }
       ui.update();
-      const msg=item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。':
-        recipe.name+'已进入'+Farm.stations[recipe.station].name+'队列，完成后自动入库。';
-      panel('<div class="intro-art">'+icon(item)+'</div><strong class="good">'+
+      const msg=item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。最高连击 '+s.best+'，亲密 +'+s.hearts+'。':
+        item==='pancake'?Farm.grades[s.grade].name+'鸡蛋饼 · 直售 '+Farm.grades[s.grade].price+' 金币，焖香后入库。':
+        recipe.name+' × '+qty+' 已进入'+Farm.stations[recipe.station].name+'队列，完成后自动入库。';
+      panel('<div class="intro-art prize">'+icon(item)+'</div><strong class="good">'+
         (item==='egg'?'鸡蛋 × '+s.reward+' 已入库':({feed:'麦粒筛好了',flour:'小麦磨好了',pancake:'火候正好！'})[item])+
         '</strong><p>'+msg+'</p><p class="note">已使用 '+cost+'</p>'+button('finishGame','回到'+Farm.stations[recipe.station].name),'brief');
       $('finishGame').onclick=back;
     }
     function begin(){
-      const result=Farm.beginGame(item);
+      const result=Farm.beginGame(item,qty);
       if(!result.ok){back();ui.toast(result.error);return;}
       ui.update();
       game=result.game;
@@ -116,13 +124,24 @@
       e.preventDefault();game.input('move',game.read().basket+(e.key==='ArrowLeft'?-94:94));
     });
     return s=>{
-      say($('score'),'接蛋 '+s.caught+'　炸弹 '+s.bombs+'　得分 '+s.score);
+      say($('score'),'得分 '+s.score+'　炸弹 '+s.bombs+'　可得 '+s.earned+' 枚');
+      const next=[3,7,12][s.earned];
+      say($('gameTip'),'连击 '+s.combo+'　·　'+(next?'再得 '+(next-s.score)+' 分多拿 1 枚蛋':
+        s.score<20?'冲到 20 分加亲密':'20 分达成，守住奖励')+(s.shield?'　·　护盾就绪':'　·　红色预警躲炸弹'));
       say($('meter'),'剩余 '+Math.ceil((30000-s.elapsed)/1000)+' 秒');
       sprite(c,'henhouse',500,416,1000);
       c.save();c.shadowColor='#6735079c';c.shadowBlur=7;c.shadowOffsetY=4;
+      if(s.warning){
+        c.save();c.translate(s.warning,88);c.fillStyle='#b42515';c.strokeStyle='#fff3ab';c.lineWidth=4;
+        c.beginPath();c.arc(0,0,27,0,Math.PI*2);c.fill();c.stroke();
+        c.font='1000 42px system-ui';c.textAlign='center';c.fillStyle='white';c.fillText('!',0,15);c.restore();
+      }
       for(const d of s.falling){
         c.save();c.translate(d.x,d.y);
         if(!reduced)c.rotate(Math.sin(d.y*.037)*.16);
+        if(d.gold){c.shadowColor='#ffd322';c.shadowBlur=32;
+          c.fillStyle='#ffdb37';c.beginPath();c.ellipse(0,0,33,39,0,0,Math.PI*2);c.fill();
+          c.filter='sepia(1) saturate(5) brightness(1.2)';}
         sprite(c,d.bomb?'bomb':'egg',0,d.bomb?33:28,d.bomb?76:54,76);c.restore();
       }
       sprite(c,'basket',s.basket,414,164,100);c.restore();
@@ -131,7 +150,7 @@
         if(u<1){
           c.save();c.globalAlpha=1-u*u;c.textAlign='center';c.lineWidth=7;c.lineJoin='round';
           c.font='1000 50px system-ui';c.strokeStyle='#58280f';c.fillStyle=s.effect.bomb?'#ff826a':'#fff482';
-          const text=s.effect.bomb?'−2':'+1',y=316-(reduced?0:u*64);
+          const text=s.effect.points<0?'−2':s.effect.points?'+'+s.effect.points:'挡住！',y=316-(reduced?0:u*64);
           c.strokeText(text,s.effect.x,y);c.fillText(text,s.effect.x,y);c.restore();
         }
       }
@@ -140,7 +159,7 @@
   function sieve(game,listen){
     const grains=game.read().grain;
     $('board').className='sieve';
-    $('board').innerHTML=grains.map((k,i)=>'<button class="kernel" aria-label="'+(k==='wheat'?'金色麦穗':'青苗')+'" id="grain-'+i+'">'+icon(k)+'</button>').join('');
+    $('board').innerHTML=grains.map((k,i)=>'<button class="kernel" aria-label="'+(k==='wheat'?'金色麦穗':k==='shoot'?'青苗':'小石子')+'" id="grain-'+i+'">'+(k==='pebble'?'<i class="pebble"></i>':icon(k))+'</button>').join('');
     Qingwan.icons($('board'));
     for(let i=0;i<grains.length;i++){
       const b=$('grain-'+i);
@@ -151,7 +170,7 @@
     }
     $('tools').innerHTML=icon('wheat')+' → '+icon('feed');
     Qingwan.icons($('tools'));
-    return s=>{say($('score'),'已拣 '+s.step+' / 5 束');say($('meter'),'误选 '+s.miss+' / 2');};
+    return s=>{say($('score'),'已拣 '+s.step+' / 5 束');say($('meter'),(s.timed?Math.ceil((12000-s.elapsed)/1000)+' 秒　':'')+'误选 '+s.miss+' / 2');};
   }
   function mill(game,listen){
     const board=$('board');
@@ -159,6 +178,9 @@
     board.innerHTML=icon('stone')+['右','下','左','上'].map((d,i)=>'<button aria-label="向'+d+'" id="quarter-'+i+'" class="quarter">●</button>').join('');
     Qingwan.icons(board);
     $('tools').innerHTML='<div class="turn-track"><i></i></div><b></b>';
+    board.insertAdjacentHTML('beforeend','<span class="grainFlow"><i></i><i></i><i></i></span>');
+    $('tools').insertAdjacentHTML('beforeend','<span class="mealBag">'+icon('flour')+'</span>');
+    Qingwan.icons($('tools'));
     const disk=board.querySelector('canvas');
     let finger;
     function turn(e){
@@ -182,6 +204,8 @@
     function paintMill(s){
       const q=Math.floor(s.angle/(Math.PI/2)+1e-6);
       say($('score'),'转磨 '+Math.floor(q/4)+' / 3 圈');say($('meter'),Math.floor(s.angle/(6*Math.PI)*100)+' %');
+      board.style.setProperty('--meal',Math.min(1,s.angle/(6*Math.PI)));
+      $('tools').style.setProperty('--fill',Math.round(s.angle/(6*Math.PI)*100)+'%');
       disk.style.transform='rotate('+s.angle+'rad)';
       for(let i=0;i<4;i++)$('quarter-'+i).classList.toggle('next-turn',i===(q+1)%4);
       $('tools').querySelector('i').style.width=s.angle/(6*Math.PI)*100+'%';
@@ -205,8 +229,16 @@
       if(step===0){
         c.save();c.globalAlpha=.4;sprite(c,'egg',168,270,88);sprite(c,'flour',265,264,102);c.restore();return;
       }
+      if(step===1 && age<400 && !reduced){
+        c.save();c.strokeStyle='#f6bb47';c.lineWidth=22;c.lineCap='round';
+        c.beginPath();c.moveTo(150,36);c.quadraticCurveTo(183,105,188,202);c.stroke();
+        c.translate(127,78);c.rotate(.42);sprite(c,'flour',0,0,110);c.restore();
+      }
       const flip=!reduced&&step===2&&s.effect?.good&&age<420?Math.PI*age/420:0;
-      c.save();c.translate(189,219-Math.sin(flip)*68);c.scale(1,Math.abs(Math.cos(flip)));
+      c.save();c.translate(189,219-Math.sin(flip)*68);c.scale(1,Math.max(.14,Math.abs(Math.cos(flip))));
+      if(step===1 && !reduced){
+        const pour=Math.min(1,.35+age/500);c.scale(pour,pour);
+      }
       const g=c.createRadialGradient(-36,-40,5,0,0,147);
       g.addColorStop(0,'#fff6bc');g.addColorStop(.84,step===1?'#ffd866':'#ffb028');g.addColorStop(1,'#c4611c');
       c.beginPath();c.arc(0,0,146,0,Math.PI*2);c.fillStyle=g;c.fill();c.clip();
@@ -215,6 +247,11 @@
         if(j%4===0){c.fillStyle='#518633';c.fillRect(-6,-4,15,9);}
         else{c.beginPath();c.ellipse(0,0,3+j%8,3+j%4,0,0,2*Math.PI);c.fillStyle=step===1?'#fff5ae':'#b957128c';c.fill();}
         c.restore();
+      }
+      if(!reduced)for(let i=0;i<12;i++){
+        const f=(s.elapsed/850+i*.29)%1;
+        c.strokeStyle='rgba(255,253,205,'+(1-f)+')';c.lineWidth=2.6;
+        c.beginPath();c.arc(Math.cos(i*2)*109,Math.sin(i*2)*109,2+f*8,0,Math.PI*2);c.stroke();
       }
       c.restore();
     };

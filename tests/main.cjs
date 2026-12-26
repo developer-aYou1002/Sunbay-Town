@@ -39,7 +39,7 @@ function run(name, ...params) {
   }
   fs.writeFileSync(path.join(out,'main.json'),JSON.stringify(report,null,2)+'\n');
 }
-run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs');
+run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs');
 if (mode!=='unit' && engine!=='webkit') {
   run('title','title-screen','chromium');
   run('first','acceptance','main');
@@ -49,12 +49,14 @@ if (mode!=='unit' && engine!=='webkit') {
   run('yard','yard-0.5','chromium');
   run('compat','orders-compat-0.4');
   run('errors','production-errors-0.3');
+  run('kitchen','kitchen-main','chromium');
   run('safe-area','safe-area-0.5');
 }
 if (engine==='webkit' || (mode==='full' && engine==='both')) {
   run('webkit-first','webkit-0.2');
   run('webkit-title','title-screen','webkit');
   run('webkit-yard','yard-0.5','webkit');
+  run('webkit-kitchen','kitchen-main','webkit');
 }
 if (mode==='full') {
   for (const browser of engine==='both'?['chromium','webkit']:[engine])

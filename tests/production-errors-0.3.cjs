@@ -129,8 +129,12 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await block(false);await click('retry');await open();
     s=await state();assert.equal(s.inventory.feed,2);await compare(s);
     check('到期写入失败，重试不重复入库');
-    await press(await site('coop'));await click('fund');await compare(s);await click('close');
-    check('缺钱不可建造，不消耗饲料，指向出售入口');
+    await press(await site('coop'));await click('fund');await compare(s);
+    if(version==='main'){
+      assert.equal(await page.locator('#shade').isHidden(),true);
+      assert.equal(await page.locator('#seed-wheat').getAttribute('aria-pressed'),'true');
+    }else await click('close');
+    check('缺钱不可建造，不消耗饲料，缺麦时主线返回麦田');
     // 模拟修订前仍有一项自动产蛋任务的已建小院。
     s.workshops.coop=[{id:s.nextJob++,item:'egg',start:1000}];s.workshops.stove=[];
     s.inventory.flour=2;

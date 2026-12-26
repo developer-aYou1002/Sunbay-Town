@@ -324,6 +324,15 @@
     shade(c,0,-s.r*.65,size*.56,size*.19);sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
     c.globalAlpha=1;
+    const progress=Farm.kitchen(Farm.state);
+    if(id==='stove'&&progress.stall){
+      sprite(c,'basket',size*.35,-12,89);
+      sprite(c,'pancake',size*.35,-39,67);
+    }
+    if(id==='coop'&&progress.coopLevel===2){
+      sprite(c,'daisy',-size*.39,-9,78);
+      glint(c,size*.12,-size*.77,13);
+    }
     if(job && !reduced){
       if(id==='stove'){
         for(let n=0;n<3;n++){

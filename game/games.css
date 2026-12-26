@@ -47,3 +47,61 @@
 #content .recipe .product small{font-size:22px}
 .egg-bonus{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px;font-size:25px}
 .egg-bonus canvas{width:72px;height:72px}
+
+/* 磨坊与灶台的操作反馈 */
+.pebble{display:inline-block;width:85px;height:62px;border-radius:49% 55% 30% 40%;background:linear-gradient(150deg,#fff6d5,#ada99d 35%,#756961 72%);box-shadow:inset 0 -11px #4b433a,0 6px #ab7028;transform:rotate(-12deg)}
+.grainFlow{position:absolute;pointer-events:none;top:15%;left:44%;width:48px;height:170px;opacity:calc(1 - var(--meal,0))}
+.grainFlow i{position:absolute;width:16px;height:28px;border-radius:50%;background:#ffdc4d;border:3px solid #b36718;animation:grainDrop .95s linear infinite}
+.grainFlow i:nth-child(2){left:17px;animation-delay:-.3s}
+.grainFlow i:nth-child(3){left:37px;animation-delay:-.67s}
+@keyframes grainDrop{to{translate:0 125px;rotate:110deg;opacity:.15}}
+.mealBag{margin-left:12px;display:inline-block;border-radius:20px;background:linear-gradient(to top,#ffc949 var(--fill,0%),#ffedc8 0)}
+#heat i:after{content:'';position:absolute;inset:0 22.5%;background:#3d9d37;box-shadow:inset 0 0 0 2px #388a28}
+#content .recipe [id^=batch-]{min-width:97px;padding-inline:13px}
+#content .caption .sub{font-size:26px;padding:10px 24px 13px}
+#panel.sale #content{gap:12px}
+.saleTitle,.chooseQty,.cookKeep,.nest{display:flex;align-items:center;justify-content:center;gap:18px}
+.saleTitle canvas{height:83px;width:90px}
+.saleTitle small{display:block;color:#92521b;margin-top:7px}
+#panel.sale .saleOffer{padding:4px 16px}
+#panel.sale .sub,#panel.sale .primary{padding:13px 23px 16px;font-size:27px;min-width:106px}
+#panel.sale .chooseQty .sub{min-width:77px}
+.chooseQty input{width:260px;height:67px;accent-color:#6c971b;touch-action:none;cursor:pointer}
+.cookKeep{color:#537426;border-radius:18px;font-size:25px}
+#panel.sale #sellQty{min-width:237px}
+#content .menuBoard{width:94%}
+.menuBoard .product{flex:1}
+.nest{background:#fff9e7;border-radius:32px;border:4px solid #eab373;width:100%;padding:14px;text-align:left}
+.nest canvas{width:190px;height:180px}
+.heartTrack{background:#e3b26c;border:3px solid #8a5025;border-radius:14px;overflow:hidden;height:23px;margin-top:14px}
+.heartTrack i{display:block;height:100%;background:linear-gradient(#ffada0,#dc492a)}
+.kitchenPrize{position:absolute;inset:0;pointer-events:none;display:flex;justify-content:center;align-items:flex-start;padding-top:95px;z-index:9;animation:showPrize 2.4s both}
+.kitchenPrize div{display:flex;align-items:center;gap:18px;padding:10px 40px 10px 12px;color:#fffad5;background:linear-gradient(#b85618,#863217);box-shadow:0 5px 12px #48250877,inset 0 0 0 4px #ffeeb2;border:5px solid #efb844;border-radius:110px;font-size:30px}
+.kitchenPrize canvas{width:140px;height:130px;filter:drop-shadow(0 4px 2px #58200991)}
+.kitchenPrize div:before,.kitchenPrize div:after{content:'✦　✧　✦';position:absolute;color:#ffee75;font-size:38px;text-shadow:0 3px #a74716;animation:sparkle 1.7s both}
+.kitchenPrize div:before{left:calc(50% - 228px)}
+.kitchenPrize div:after{right:calc(50% - 228px);animation-delay:.1s}
+@keyframes sparkle{from{transform:translateY(40px) scale(.4)}to{transform:translateY(-170px) scale(1.3);opacity:0}}
+@keyframes showPrize{0%,100%{opacity:0;transform:translateY(-20px)}12%,84%{opacity:1;transform:none}}
+.prize canvas,.kitchenPrize canvas{animation:popUp .48s ease-out}
+@keyframes popUp{0%{transform:scale(.55) rotate(-9deg)}70%{transform:scale(1.09) rotate(4deg)}}
+@media(prefers-reduced-motion:reduce){
+  .kitchenPrize,.prize canvas,.kitchenPrize canvas,.grainFlow i{animation:none}
+  .kitchenPrize div:before,.kitchenPrize div:after{display:none}
+}
+
+.chick{width:190px;height:180px}
+.builder{position:absolute;left:calc(50% - 108px);top:65px;z-index:1;animation:dig .83s both;transform-origin:bottom}
+.kitchenPrize .builder canvas{width:85px;height:85px;animation:none}
+@media(prefers-reduced-motion:no-preference){
+  .chick .chirp{transform-origin:100px 165px;animation:chirp 1.9s ease-in-out infinite}
+}
+@keyframes chirp{50%{transform:rotate(-4deg) translateY(-3px)}}
+@keyframes dig{0%,36%{transform:rotate(-26deg)}23%,60%{transform:rotate(15deg) translateY(19px)}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.builder{display:none}}
+
+#heading .kitchenPrize{align-items:center;padding:0;letter-spacing:1px;-webkit-text-stroke:0}
+#heading .kitchenPrize div{position:relative;min-width:110%;height:98px;justify-content:center;text-shadow:0 2px #873015}
+#heading .kitchenPrize canvas{width:98px;height:88px}
+#heading .builder{top:3px;left:2px}
+#heading .builder canvas{width:51px;height:74px}

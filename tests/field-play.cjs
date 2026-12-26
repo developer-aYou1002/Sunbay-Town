@@ -72,7 +72,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await tap('keepOrder','need-carrot');await press(0);await tap('order');
     assert.match(await page.locator('#content').textContent(),/田里 1 · 再种 1 格/);
     check('核对两张换单的正负差额，胡萝卜只提示尚未种的数量');
-    await tap('close','warehouse','sell-wheat','sellExtra','close','seed-wheat');
+    await tap('close','warehouse','sell-wheat','sellExtra','confirmSale','close','seed-wheat');
     await drag([1,2]);await advance(10000);await drag([1,2]);
     await press('mill');await tap('build');
     for(let i=0;i<2;i++){

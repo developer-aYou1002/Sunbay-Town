@@ -9,7 +9,7 @@
   const act=(id,label,css='primary')=>'<button id="'+id+'" class="'+css+'">'+label+'</button>';
   const on=(id,fn)=>{$(id).onclick=fn;};
   const say=(id,value)=>{if($(id).textContent!==value)$(id).textContent=value;};
-  let refreshPanel=null,retryAt=0,fieldOrder=null;
+  let refreshPanel=null,retryAt=0,fieldOrder=null,seenBake=false;
   let hero='boy',selected='wheat',toastTimer,canClose=true,dialogOpen=false;
   function toast(message,ms=2150,delivery=false){
     clearTimeout(toastTimer);$('toast').classList.remove('receipt');say('toast',message);
@@ -25,6 +25,7 @@
     update();return true;
   }
   function modal(title,body,closable=true){
+    document.querySelector('.kitchenPrize')?.remove();
     refreshPanel=null;$('panel').className='';
     scene.cancel();dialogOpen=true;canClose=closable;$('toast').hidden=true;
     $('heading').textContent=title;$('content').innerHTML=body;
@@ -33,6 +34,7 @@
     scene.icons($('content'));
   }
   function close(){
+    document.querySelector('.kitchenPrize')?.remove();
     refreshPanel=null;dialogOpen=false;$('shade').hidden=true;$('content').replaceChildren();
     $('titleMenu').inert=$('hud').inert=$('welcome').inert=false;
     $('toast').hidden=true;
@@ -92,6 +94,8 @@
   function update(){
     const s=farm.state;if(!s)return;
     market.hud();
+    if(!seenBake && s.baked)celebrate('pancake','首饼出锅！点亮招牌食谱，去送午餐');
+    seenBake=s.baked;
     const xp=s.level===1?0:(s.xp-10)%30,max=s.level===1?10:30;
     $('money').querySelector('strong').textContent=String(s.coins);
     say('level',String(s.level));$('profile').querySelector('b').textContent=xp+' / '+max;
@@ -149,6 +153,7 @@
     overwrite=false;play();
   }
   function play(pause=false){
+    if(!farm.state?.baked)seenBake=false;
     $('titleMenu').hidden=true;
     retryAt=pause?Infinity:0;close();const s=farm.state;
     $('veil').hidden=$('welcome').hidden=!!s;$('hud').hidden=!s;
@@ -305,21 +310,30 @@
   const recipes=Object.entries(farm.recipes);
   function productionHint(s){
     const {mill,coop,stove}=s.workshops;
-    if(s.baked)return '';
+    if(s.baked && s.town.bridge)return '点灶台 · '+nextMeal(s);
     const first=!mill?'mill':!coop?'coop':!stove?'stove':null;
     if(first){
       const req=farm.requirement(s,first);
-      if(req.go==='warehouse')return req.error+'，去仓库卖些小麦';
-      if(req.go==='wheat')return '建磨坊'+req.error+'，先种些小麦';
+      if(req.hint)return req.error+'，'+req.hint;
+      if(req.go==='wheat')return amount('wheat')+pending('wheat',s)>=2?'建磨坊的麦已种够，等成熟后收获':'建磨坊'+req.error+'，先种些小麦';
       if(first==='mill')return '点河边木牌，建一座水磨坊';
-      if(first==='coop')return req.go?(mill.some(j=>j.item==='feed')?'饲料装袋后，就能去建鸡舍':'去水磨坊筛麦，备 1 份饲料建鸡舍'):'点左下木牌建鸡舍';
+      if(first==='coop'){
+        if(!req.go)return '点木牌建鸡舍';
+        if(mill.some(j=>j.item==='feed'))return s.coins>=12?'饲料装袋后，就能建鸡舍':
+          '饲料正在装袋，建鸡舍还差 '+(12-s.coins)+' 金币';
+        if(!amount('wheat'))return pending('wheat',s)?'麦熟后收获，去磨坊做饲料':'先种 1 格免费麦，筛成饲料建鸡舍';
+        return '去水磨坊筛麦，备 1 份饲料建鸡舍';
+      }
       if(!req.error)return '点右侧木牌建灶台，备好的食材会保留';
     }
     if(stove?.length)return '鸡蛋饼快出锅了，做好自动入库';
     const egg=amount('egg')||coop?.length, flour=amount('flour')||mill.some(j=>j.item==='flour');
     const feed=amount('feed')||mill.some(j=>j.item==='feed');
     const need=Number(!egg && !feed)+2*Number(!flour);
-    if(amount('wheat')<need)return '做饼还差 '+(need-amount('wheat'))+' 份小麦，种麦免费';
+    if(amount('wheat')<need){
+      const more=need-amount('wheat')-pending('wheat',s);
+      return more>0?'做饼再种 '+more+' 格免费麦':'小麦已种够，等成熟后滑收';
+    }
     if(!egg && !feed)return '点水磨坊，用 1 份小麦做饲料';
     if(!egg && amount('feed'))return '点鸡舍，给母鸡喂饲料';
     if(!flour)return '点水磨坊，用 2 份小麦磨面粉';
@@ -375,7 +389,7 @@
     return '<div class="project">'+art(id)+'<section>'+row(unlocked,title)+
       row(s.coins>=site.cost,art('coin')+'金币　'+s.coins+' / '+site.cost)+parts+'</section></div>'+
       '<div class="caption">'+({mill:'建好后可以筛麦做饲料，也能转磨制粉。',coop:'用一份饲料安顿母鸡，再喂食就能玩 30 秒接蛋。',stove:'建成只扣金币，鸡蛋和面粉留给第一张饼。'})[id]+'</div>'+
-      '<div class="build">'+(req.error?'<span class="warn">'+req.error+'</span>'+act('fund',action,'sub'):act('build','建造'+site.name))+'</div>';
+      '<div class="build">'+(req.error?'<span class="warn">'+req.error+(req.hint?'，'+req.hint:'')+'</span>'+act('fund',action,'sub'):act('build','建造'+site.name))+'</div>';
   }
   function goSource(k,needed=null){
     if(k==='wheat'){close();select('wheat');scene.reset();toast('小麦免费，种下后 10 秒成熟');}
@@ -400,9 +414,10 @@
       const missing=Object.keys(r.inputs).find(k=>amount(k)<r.inputs[k]);
       const chips=Object.entries(r.inputs).map(([k,n])=>
         '<span class="'+(amount(k)<n?'warn':'good')+'">'+art(k)+farm.goods[k].name+' '+amount(k)+' / '+n+'</span>').join('');
+      const batch=farm.batchLimit(s,item);
       const button=!jobs?'':jobs.length>=farm.capacity?'<button class="sub" disabled>队列已满</button>':
         missing?act('source-'+item,missing==='wheat'?'去种小麦':'去'+farm.stations[farm.recipes[missing].station].name,'sub'):
-        act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item]);
+        act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item])+(batch>1?act('batch-'+item,'×'+batch,'sub'): '');
       return '<div class="recipe'+(item===needed?' targeted':'')+'">'+art(item)+'<div class="product">'+r.name+
         '<small>'+(item==='egg'?'30 秒':({feed:'装袋',flour:'过筛',pancake:'焖香'})[item]+r.seconds+'秒')+' · 存 '+amount(item)+'</small></div><div class="chips">'+chips+'</div>'+button+'</div>';
     }).join('');
@@ -411,7 +426,7 @@
       controls=project(id);
     }else if(id==='coop'){
       controls='<div class="egg-bonus">'+art('basket')+'接蛋 30 秒　·　满 3 / 7 / 12 分，得 1 / 2 / 3 枚鸡蛋</div>'+
-        '<div class="caption">拖动篮子接蛋，躲开炸弹。失败或退出不扣饲料。</div>';
+        '<div class="caption">成功才扣料　·　亲密 '+farm.kitchen(s).love+'　'+act('poultry','养鸡与升级 ›','sub')+'</div>';
     }else{
       const slots=Array.from({length:farm.capacity},(_,i)=>{
         const job=jobs[i];
@@ -422,7 +437,8 @@
             jobTime(farm.finish(job)-Date.now(),i)+'</small></div>'+
           (i?act('cancel-'+job.id,'退料','refund'):'')+'</div>';
       }).join('');
-      controls='<div class="queue">'+slots+'</div><div class="caption">完成自动入库 · 点「退料」取消等待中的配方</div>';
+      controls='<div class="queue">'+slots+'</div><div class="caption">'+(id==='mill'?(farm.kitchen(s).milled>=3?'原料和空位充足时，点 ×2 或 ×3 批量加工':'磨坊入库 '+farm.kitchen(s).milled+' / 3 份可批量加工')+'　·　排队中可退料':
+        s.baked?nextMeal(s)+'　'+act('breakfast',!s.town.bridge?'修桥午餐 ›':farm.kitchen(s).stall?'早餐摊 ›':'街坊早餐 ›','sub'):'完成自动入库，第一张饼解锁修桥午餐')+'</div>';
     }
     const guide=needed?'<div class="trail tracker">'+art(needed)+s.order.client+'要'+farm.goods[needed].name+
       '　库存 '+amount(needed)+' / '+s.order.items[needed]+'　制作中 '+pending(needed,s)+act('returnOrder','回订单 ›','return')+'</div>':
@@ -437,13 +453,17 @@
       if(!success(result))return;
       if(message && !jobs)scene.rebuild();
       workshop(id,needed);
-      if(message)toast(message,1400);
+      if(message && !jobs)celebrate(id,message);
+      else if(message)toast(message,1400);
       else arrival(result.produced);
     }
+    if($('poultry'))on('poultry',poultry);
+    if($('breakfast'))on('breakfast',breakfast);
     if($('build'))on('build',()=>run(farm.build(id),site.name+'建好了！'));
     if($('fund'))on('fund',()=>goSource(farm.requirement(farm.state,id).go||id));
     for(const [item,r] of list){
       if($('make-'+item))on('make-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,needed)}));
+      if($('batch-'+item))on('batch-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,needed)},farm.batchLimit(s,item)));
       if($('source-'+item))on('source-'+item,()=>{
         const k=Object.keys(r.inputs).find(k=>amount(k)<r.inputs[k]);
         goSource(k==='wheat'?k:k?farm.recipes[k].station:id,needed);
@@ -454,52 +474,211 @@
       on('cancel-'+job.id,()=>run(farm.cancelJob(job.id),'已退回 '+refund));
     }
   }
+  function cookbook(){
+    const s=farm.state,v=s.inventory,k=farm.kitchen(s);
+    const label=s.baked?'★ 首份招牌 · 鸡蛋饼':'从麦田到鸡蛋饼';
+    const line=(icon,title,detail,id,button)=>'<div class="recipe">'+art(icon)+'<div class="product">'+title+
+      '<small>'+detail+'</small></div>'+act(id,button,'sub')+'</div>';
+    modal('小院食谱','<div class="nest">'+art('pancake')+'<div><strong>'+label+'</strong><p>'+
+      (s.baked?'普通 15 · 优秀 19 · 完美 24 金币':'从空地起步共需 32 金币、6 份小麦。')+
+      '<br>1 份面粉 ＋ 1 枚鸡蛋 → 1 张饼</p></div></div><div class="menuBoard">'+
+      line('wheat','小麦 × '+v.wheat,'盖磨坊用 2 份，再用 2 份磨出面粉。','book-mill','去磨坊')+
+      line('feed','饲料 × '+v.feed+'　鸡蛋 × '+v.egg,'1 麦筛 1 袋，建鸡舍和接蛋各用 1 袋。','book-coop','去鸡舍')+
+      line('flour','面粉 × '+v.flour+'　鸡蛋饼 × '+v.pancake,'灶台建造只查验食材，烙饼时才使用。','book-stove','去灶台')+
+      '</div><div class="caption">'+(!s.baked?'第一次出锅，点亮招牌食谱。':
+        k.stall?'招牌升级 · 萝卜脆饼和番茄蛋卷已解锁':'招牌已点亮 · '+nextMeal(s))+'</div>');
+    $('panel').classList.add('wide','poultry');refreshPanel=cookbook;
+    for(const id of ['mill','coop','stove'])on('book-'+id,()=>workshop(id));
+  }
+
   function warehouse(){
     const opened=farm.state.town.bridge;
     const items=goods.filter(([k])=>k!=='cosmos'||opened);
     const recipe=act('cookbook',art('pancake')+'鸡蛋饼食谱 ›','sub');
     modal('小院仓库','<div class="stock">'+items.map(([k,c])=>'<div class="line">'+art(k)+'<div class="summary">'+c.name+' × '+amount(k)+
-      '<small>每份 '+c.price+' 金币'+(farm.state.order?.items[k]?'<b class="reserved">订单 × '+farm.state.order.items[k]+'</b>':'')+'</small></div><button class="primary" id="sell-'+k+'"'+
+      '<small>'+(k==='pancake'?'每份 15–24 金币':'每份 '+c.price+' 金币')+(farm.state.order?.items[k]?'<b class="reserved">订单 × '+farm.state.order.items[k]+'</b>':'')+'</small></div><button class="primary" id="sell-'+k+'"'+
       (amount(k)?'':' disabled')+'>出售</button></div>').join('')+
       (opened?'':recipe)+'</div>'+
       (opened?'<div class="quayFoot">'+recipe+'　波斯菊花种 × '+farm.packets(farm.state)+'</div>':
       '<p class="note">'+(stock()?'小麦能交单、做饲料或磨粉，卖出后会减少库存。':'小麦免费，点空田种下，成熟后划过收获。')+'</p>'));
     $('panel').classList.add('wide');
     refreshPanel=warehouse;
-    on('cookbook',()=>workshop('mill'));
+    on('cookbook',cookbook);
     for(const [k] of items)on('sell-'+k,()=>sale(k));
   }
+  function nextMeal(s){
+    const k=farm.kitchen(s);
+    if(!s.town.bridge)return '给修桥队送一张热饼';
+    if(k.breakfast<3)return '面点师的早餐 · '+k.breakfast+' / 3 张';
+    if(!k.breed)return '去鸡舍挑一只小鸡';
+    if(k.growth<2)return '喂鸡接蛋，让小鸡长大';
+    if(k.coopLevel<2)return '攒 '+farm.upgradePrice(s)+' 金币升级鸡舍';
+    if(!k.stall)return '攒 40 金币开早餐摊';
+    return '早餐摊已开张 · 已卖 '+k.sold+' 份';
+  }
+  // 小鸡插画随毛色和成长阶段改变，轮廓与巢箱使用同一暖色系。
+  function chick(k){
+    const snow=k.breed==='snow',adult=k.growth===2;
+    const light=snow?'#fffef6':'#fff8a2',dark=snow?'#b2c8d3':'#ed861c';
+    return '<svg class="chick" viewBox="0 0 210 190" aria-hidden="true">'+
+      '<defs><radialGradient id="down" cx=".42" cy=".2" r=".85"><stop stop-color="'+light+'"/><stop offset=".57" stop-color="'+(snow?'#fff9e9':'#ffda57')+'"/><stop offset="1" stop-color="'+dark+'"/></radialGradient></defs>'+
+      '<ellipse cx="105" cy="168" rx="75" ry="12" fill="#954903" opacity=".17"/>'+
+      '<g stroke-linecap="round" stroke-linejoin="round" stroke="#8b421c" stroke-width="4" fill="url(#down)">'+
+      '<path d="M75 154v10l-13 6m13-6 6 7m42-17v10l-12 6m12-6 7 7" fill="none" stroke="#d46a19" stroke-width="8"/>'+
+      '<g class="chirp">'+(k.growth?'<path d="M133 120Q148 82 180 71Q195 66 182 94Q213 84 194 113Q209 116 189 129L140 142Z"/>':'')+
+      '<path d="M67 82C48 102 34 153 83 158C141 169 184 148 163 111Q153 88 123 73Z"/>'+
+      '<path d="M116 111Q145 99 158 124Q166 137 152 136Q152 145 141 142Q114 145 109 127" fill="'+dark+'"/>'+
+      '<path d="M39 82C28 38 65 19 95 26Q150 29 144 80C153 111 125 121 91 117C47 121 22 102 39 82Z"/>'+
+      (adult?'<path d="M70 35C40 24 60 2 78 18Q92 -8 104 19Q126 8 123 37Q95 48 70 35Z" fill="#ed4d2a"/>':
+        '<path d="M79 34Q46 12 82 21Q87 2 105 29"/>')+
+      '<g fill="#4a291d" stroke="none"><ellipse cx="61" cy="77" rx="7" ry="10"/><ellipse cx="111" cy="77" rx="7" ry="10"/>'+
+      '<g fill="white"><circle cx="59" cy="74" r="3"/><circle cx="109" cy="74" r="3"/></g>'+
+      '<g fill="#ef8050" opacity=".52"><ellipse cx="54" cy="92" rx="12" ry="6"/><ellipse cx="120" cy="92" rx="12" ry="6"/></g></g>'+
+      '<path d="M72 89Q86 78 99 89L85 99Z" stroke-width="3" fill="#fa8724"/></g></g></svg>';
+  }
+
+  function poultry(){
+    const s=farm.state,k=farm.kitchen(s),hen=farm.hens[k.breed];
+    const buttons=Object.entries(farm.hens).map(([key,b])=>act('adopt-'+key,b.name+' · 8 金币','sub')).join('');
+    const status=hen?hen.name+' · '+(k.growth===2?'成年':k.growth?'长羽中':'幼雏'):'领养一只小鸡';
+    const benefit=hen?(k.growth===2?hen.benefit:'再成功喂鸡 '+(2-k.growth)+' 次，成年后'+hen.benefit):
+      '琥珀鸡让金蛋多加 1 分，雪羽鸡能挡住首枚炸弹。';
+    modal('鸡舍 · '+k.coopLevel+' 级','<div class="nest">'+(hen?chick(k):art('coop'))+'<div><strong>'+status+'</strong>'+
+      '<p>亲密 '+k.love+' / 100　·　金币 '+s.coins+'</p>'+
+      '<div class="heartTrack"><i style="width:'+k.love+'%"></i></div></div></div>'+
+      '<p>'+benefit+'<br>成功接蛋增加亲密，连击 6 次、满 20 分各加 1 点。<br>亲密满 6 点后，升级费减 4 金币。二级鸡舍有更多金蛋。</p>'+
+      '<div class="actions">'+(!hen?buttons:k.growth<2?'':k.coopLevel<2?act('raiseHouse','升级鸡舍 · '+farm.upgradePrice(s)+' 金币'):'')+
+      act('backCoop','去喂鸡',hen?'primary':'sub')+'</div>');
+    $('panel').classList.add('wide','poultry');
+    refreshPanel=poultry;
+    on('backCoop',()=>workshop('coop'));
+    for(const key of Object.keys(farm.hens)){
+      if($('adopt-'+key))on('adopt-'+key,()=>{
+        if(success(farm.kitchenTask(key))){poultry();toast(farm.hens[key].name+'住进小院了！');}
+      });
+    }
+    if($('raiseHouse'))on('raiseHouse',()=>{
+      if(success(farm.kitchenTask('upgrade'))){poultry();celebrate('coop','二级鸡舍落成！');}
+    });
+  }
+  function breakfast(){
+    const s=farm.state,k=farm.kitchen(s),stage=k.breakfast,stock=s.inventory;
+    const goal=nextMeal(s),menu=Object.entries(farm.menu);
+    let body,actions;
+    if(!s.town.bridge)return market.destination('bridge');
+    if(stage<3){
+      const pay=stage===2?40:30;
+      body='<div class="nest">'+art('baker')+'<div><strong>'+goal+'</strong><p>每次送 1 张，第三张额外奖 10 金币。</p></div></div>'+
+        '<p>库存 '+stock.pancake+' 张　·　本次得 '+pay+' 金币'+
+        (s.order?.items.pancake?'　·　交出后会减少订单备货':'')+'</p>';
+      actions=stock.pancake?act('sendCake','送 1 张　+'+pay):'';
+    }else if(!k.stall){
+      body='<div class="nest">'+art('stove')+'<div><strong>'+goal+'</strong><p>升级鸡舍后，在灶台旁开自己的早餐摊。</p></div></div>'+
+        '<p>备好新鲜蔬菜和鸡蛋饼，就能做两种特色早餐。<br>现有 '+s.coins+' 金币</p>';
+      actions=k.coopLevel===2?act('makeStall','开早餐摊 · 40 金币'):act('visitNest','去鸡舍');
+    }else{
+      body='<div class="menuBoard">'+menu.map(([id,r])=>'<div class="recipe">'+art(id)+'<div class="product">'+r.name+
+        '<small>鸡蛋饼 '+stock.pancake+'/1　'+farm.goods[id].name+' '+stock[id]+'/1'+(s.order?.items[id]?' · 订单':'')+'</small></div>'+
+        act('serve-'+id,!stock.pancake?'去烙饼':!stock[id]?'去种菜':'现做现卖 +'+r.price)+'</div>').join('')+
+        '</div><p>已售 '+k.sold+' 份　·　先用普通饼，按菜单定价'+(s.order?.items.pancake?'，注意订单备货':'')+'</p>';
+      actions='';
+    }
+    modal(k.stall?'河畔早餐摊':'街坊早餐',body+'<div class="actions">'+actions+act('backStove','回灶台','sub')+'</div>');
+    $('panel').classList.add('wide','poultry');
+    refreshPanel=breakfast;
+    on('backStove',()=>workshop('stove'));
+    function serve(action,stamp,msg,confirmed=false){
+      const ingredients=action==='stall'?[]:action==='breakfast'?['pancake']:['pancake',action];
+      const atRisk=ingredients.filter(id=>s.order?.items[id]>=stock[id] && stock[id]>0);
+      if(!confirmed && atRisk.length){
+        const missing=atRisk.map(id=>farm.goods[id].name+' × '+(s.order.items[id]+1-stock[id])).join('、');
+        modal('会用到订单备货',portrait(s.order)+'<p>送出这份早餐后，'+s.order.client+'的订单还缺<br><b class="warn">'+missing+'</b>。</p>'+
+          '<div class="actions">'+act('serveAnyway','仍然送出','sub')+act('keepMeal','留给订单')+'</div>');
+        on('keepMeal',breakfast);on('serveAnyway',()=>serve(action,stamp,msg,true));
+        refreshPanel=breakfast;return;
+      }
+      if(success(farm.kitchenTask(action,stamp))){
+        breakfast();
+        if(action==='stall')celebrate('stove',msg);
+        else toast(msg);
+      }
+    }
+    if($('sendCake'))on('sendCake',()=>serve('breakfast',stage,stage===2?'早餐送齐啦！获得 40 金币':'热饼送到！获得 30 金币'));
+    if($('visitNest'))on('visitNest',poultry);
+    if($('makeStall'))on('makeStall',()=>serve('stall',0,'早餐摊开张啦！'));
+    for(const [id,r] of menu)if($('serve-'+id))on('serve-'+id,()=>{
+      if(!stock.pancake)return workshop('stove');
+      if(!stock[id]){close();select(id);scene.reset();return;}
+      serve(id,k.sold,r.name+'卖出，获得 '+r.price+' 金币');
+    });
+  }
+  function celebrate(artKey,msg){
+    document.querySelector('.kitchenPrize')?.remove();
+    const badge=document.createElement('div');
+    badge.className='kitchenPrize';
+    badge.setAttribute('role','status');
+    badge.innerHTML='<div>'+(artKey==='pancake'?'':'<span class="builder">'+art('shovel')+'</span>')+art(artKey)+'<b>'+msg+'</b></div>';
+    // 施工效果放在标题位置，随面板退出，绝不遮挡下一步的工坊按钮。
+    if(dialogOpen && artKey!=='pancake')$('heading').appendChild(badge);
+    else $('ui').appendChild(badge);
+    scene.icons(badge);
+    setTimeout(()=>badge.remove(),2400);
+  }
   function sale(k){
-    const n=amount(k),c=farm.goods[k],current=farm.state.order;
-    const active=!!current?.items[k];
-    // 展示整单相对同批货物直售的增收。查看可换单时仍需玩家明确确认。
+    const s=farm.state,n=amount(k),c=farm.goods[k],current=s.order;
+    const active=!!current?.items[k],price=qty=>farm.quote(s,k,qty);
     const offer=active?current:farm.alternatives().find(o=>o.items[k]&&ready(o));
+    const premium=offer?offer.coins-farm.value(offer.items):0;
     const note=offer?'<div class="saleOffer">'+portrait(offer)+'<div>'+
       (active?'当前订单需要 '+offer.items[k]+' 份'+c.name:offer.client+'的货已备齐')+
-      '<small>整单比直售多赚 '+(offer.coins-farm.value(offer.items))+' 金币</small></div>'+
+      '<small>'+(k==='pancake'?'按约定结算 '+offer.coins+' 金币':'整单比直售多赚 '+premium+' 金币')+'</small></div>'+
       act('inspectOffer',active?'看订单 ›':'看换单 ›','return')+'</div>':'';
     const reserve=current?.items[k]||0,spare=Math.max(0,n-reserve);
-    const extra=reserve && spare ? act('sellExtra','只卖多余 '+spare+' 份　+'+c.price*spare) : '';
-    modal('出售'+c.name,art(k,'big')+'<strong>库存 '+n+' 份 · 单价 '+c.price+' 金币</strong>'+note+extra+
-      '<div class="actions">'+act('sellOne','卖 1 份　+'+c.price,'sub')+(n>1?act('sellAll','全部卖出　+'+c.price*n,extra?'sub':'primary'):'')+'</div>'+act('back','返回仓库','small'));
-    $('panel').classList.add('sale');
+    const cook=farm.reserveForCake(s)[k]||0;
+    const extra=reserve&&spare?act('sellExtra','只卖多余 '+spare+' 份　+'+price(spare),'sub'):'';
+    const lots=k==='pancake'?farm.cakeLots(s,n).map((num,i)=>num?farm.grades[i].name+' × '+num+'（'+farm.grades[i].price+'）':'').filter(Boolean).join('　'):'';
+    const keep=cook?'<div class="cookKeep">制饼需 '+cook+' 份'+(reserve?'，订单另需 '+reserve+' 份':'')+
+      (n>cook?act('sellCook','留 '+cook+' 卖 '+(n-cook)+'　+'+price(n-cook),'sub'):'')+'</div>':'';
+    modal('出售'+c.name,'<div class="saleTitle">'+art(k)+'<span>库存 '+n+' 份'+(lots?' · 优先卖普通饼':' · 单价 '+c.price+' 金币')+
+      (lots?'<small>'+lots+'</small>':'')+'</span></div>'+note+keep+
+      (n>1?'<div class="chooseQty">'+act('minus','−','sub')+'<input id="quantity" aria-label="出售份数" type="range" min="1" max="'+n+'">'+act('plus','＋','sub')+
+        act('half','一半','sub')+act('sellQty','卖出')+'</div>':'')+
+      '<div class="actions">'+act('sellOne','卖 1 份　+'+price(1),n===1?'primary':'sub')+extra+
+      (n>1?act('sellAll','全部卖出　+'+price(n),'sub'):'')+'</div>'+act('back','返回仓库','small'));
+    $('panel').classList.add('sale','wide');
     if(offer)on('inspectOffer',()=>active?order():board(offer.code));
     const sell=qty=>{
       if(!success(farm.sell(k,qty)))return;
-      warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+qty*c.price+' 金币',1400);
+      warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+price(qty)+' 金币',1400);
     };
     const chooseSale=qty=>{
-      if(n-qty>=reserve)return sell(qty);
-      modal('会用到订单备货',portrait(current)+'<p>'+current.client+'需要 '+reserve+' 份'+c.name+
-        '。卖出 '+qty+' 份后，<br>这张订单还差 <b class="warn">'+(reserve-n+qty)+' 份'+c.name+'</b>。</p>'+
-        '<div class="actions">'+act('confirmSale','仍然卖出　+'+qty*c.price,'sub')+act('cancelSale','留给订单')+'</div>');
+      if(n-qty>=reserve+cook)return sell(qty);
+      const orderRisk=n-qty<reserve;
+      modal(orderRisk?'会用到订单备货':'会用到制饼备料',(orderRisk?portrait(current):art('pancake','big'))+
+        '<p>卖出 '+qty+' 份后，'+(orderRisk?'这张订单还差 <b class="warn">'+(reserve-n+qty)+' 份'+c.name+'</b>。':'')+
+        (cook?'<br>留足订单后，制饼还差 '+(cook-Math.max(0,n-qty-reserve))+' 份'+c.name+'。':'')+'</p>'+
+        '<div class="actions">'+act('confirmSale','仍然卖出　+'+price(qty),'sub')+act('cancelSale',orderRisk?'留给订单':'留给制饼')+'</div>');
       $('panel').classList.add('saleConfirm');
       on('confirmSale',()=>sell(qty));on('cancelSale',()=>sale(k));
       refreshPanel=()=>sale(k);
     };
     refreshPanel=()=>sale(k);
-    if(extra)on('sellExtra',()=>sell(spare));
-    on('sellOne',()=>chooseSale(1));if(n>1)on('sellAll',()=>chooseSale(n));on('back',warehouse);
+    if(extra)on('sellExtra',()=>chooseSale(spare));
+    if($('sellCook'))on('sellCook',()=>cook>=reserve?sell(n-cook):chooseSale(n-cook));
+    if(n>1){
+      const range=$('quantity');
+      const set=q=>{
+        range.value=String(Math.max(1,Math.min(n,q)));
+        const v=Number(range.value);
+        say('sellQty','卖 '+v+' 份　+'+price(v));
+      };
+      set(n-reserve-cook);
+      range.oninput=()=>set(+range.value);
+      on('minus',()=>set(+range.value-1));on('plus',()=>set(+range.value+1));
+      on('half',()=>set(Math.floor(n/2)));on('sellQty',()=>chooseSale(+range.value));
+      on('sellAll',()=>chooseSale(n));
+    }
+    on('sellOne',()=>chooseSale(1));on('back',warehouse);
   }
   function profile(){
     const s=farm.state,next=s.level===1?10:10+(s.level-1)*30;
@@ -527,6 +706,7 @@
   function load(){
     const result=farm.load();
     if(result.status==='new')return title('暂无存档，请选择「重新开始」');
+    seenBake=!!result.state?.baked&&!result.produced?.includes('pancake');
     play(result.error);
     if(result.error){
       const broken=result.status==='broken';
