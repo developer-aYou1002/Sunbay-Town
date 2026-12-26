@@ -45,6 +45,8 @@
     refresh:fn=>refreshPanel=fn});
   const fair=SunbayFestival({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,
     refresh:fn=>refreshPanel=fn});
+  const book=SunbayHandbook({farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
+    play:result=>{seenBake=result.state.baked;play();}});
   function tick(){
     const s=farm.state;
     if(!s)return;
@@ -99,7 +101,9 @@
     else if(s.coins===0&&!s.inventory.wheat&&!s.plots.some(t=>t?.crop==='wheat')&&!stock()&&!Object.values(s.workshops).some(q=>q?.length))
       line='种免费小麦，去仓库出售赚金币';
     else line=market.hint(s)||productionHint(s)||'点左侧订单，查看缺料和报酬';
+    $('hint').hidden=!SunbayComfort.options.tips;
     say('hint',line);
+    $('hint').setAttribute('aria-label',line+'，打开新手手册');
   }
   function update(){
     const s=farm.state;if(!s)return;
@@ -153,7 +157,7 @@
   function moveIn(confirmed=false){
     if(overwrite&&!confirmed){
       modal('重新开始？','<p>新小院有 12 块空田和 20 金币。<br>鸡舍、水磨坊和灶台都要亲手建造。</p>'+
-        '<p class="warn">确认后会替换主线的现有进度，无法撤销。<br>历史试玩存档会保留。</p>'+
+        '<p class="warn">替换前会保留原档，可在存档簿查看。<br>历史试玩存档会保留。</p>'+
         '<div class="actions">'+act('cancelStart','取消','sub')+act('confirmStart','确认重新开始')+'</div>');
       on('cancelStart',close);on('confirmStart',()=>moveIn(true));
       $('cancelStart').focus({preventScroll:true});
@@ -182,13 +186,14 @@
           toast('还没成熟，'+Math.ceil(farm.remaining(plant)/1000)+' 秒后再滑收',1350);
           return;
         }
-        scene.celebrate([first],'water');
+        SunbayComfort.play('water');scene.celebrate([first],'water');
         toast(farm.crops[plant.crop].name+' · 还需 '+Math.ceil(farm.remaining(plant)/1000)+' 秒',1100);
       }
       return;
     }
     const result=mode==='harvest'?farm.harvest(ids):farm.plant(ids,key);
     if(!success(result))return;
+    SunbayComfort.play(mode==='harvest'?'harvest':'plant');
     scene.celebrate(result.ids,mode,s.plots);
     if(mode==='harvest'){
       const warehouse=$('warehouse');
@@ -260,7 +265,7 @@
     }
     if(full)on('deliver',()=>{
       if(!success(farm.deliver(o.id)))return;
-      close();receipt(o,farm.state.level>s.level);
+      SunbayComfort.play('coins');close();receipt(o,farm.state.level>s.level);
     });
   }
   function board(choice){
@@ -319,7 +324,7 @@
     if(fn)on('go',fn);
     else on('buy',()=>{
       if(!success(farm.expand(n)))return;
-      close();scene.reset();scene.celebrate([n],'buy');
+      SunbayComfort.play('build');close();scene.reset();scene.celebrate([n],'buy');
       toast('第 '+(n+1)+' 块田已开垦'+(n===12?'，新订单来了！':'！'));
     });
   }
@@ -436,9 +441,12 @@
       const chips=Object.entries(r.inputs).map(([k,n])=>
         '<span class="'+(amount(k)<n?'warn':'good')+'">'+art(k)+farm.goods[k].name+' '+amount(k)+' / '+n+'</span>').join('');
       const batch=farm.batchLimit(s,item);
+      const queue=missing&&farm.recipes[missing]&&s.workshops[farm.recipes[missing].station]?.find(j=>j.item===missing);
+      const wait=queue?'<button class="sub" disabled>'+farm.goods[missing].name+' <span data-until="'+farm.finish(queue)+'">'+
+        jobTime(Math.max(0,farm.finish(queue)-Date.now()),false)+'</span></button>':'';
       const button=!jobs?'':jobs.length>=farm.capacity?'<button class="sub" disabled>队列已满</button>':
-        missing?act('source-'+item,missing==='wheat'?'去种小麦':'去'+farm.stations[farm.recipes[missing].station].name,'sub'):
-        act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item])+(batch>1?act('batch-'+item,'×'+batch,'sub'): '');
+        wait|| (missing?act('source-'+item,missing==='wheat'?'去种小麦':'去'+farm.stations[farm.recipes[missing].station].name,'sub'):
+        act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item])+(batch>1?act('batch-'+item,'×'+batch,'sub'): ''));
       return '<div class="recipe'+(item===needed?' targeted':'')+'">'+art(item)+'<div class="product">'+r.name+
         '<small>'+(item==='egg'?'30 秒':({feed:'装袋',flour:'过筛',pancake:'焖香'})[item]+r.seconds+'秒')+' · 存 '+amount(item)+'</small></div><div class="chips">'+chips+'</div>'+button+'</div>';
     }).join('');
@@ -472,7 +480,7 @@
     for(const key of Object.keys(farm.stations))on('tab-'+key,()=>workshop(key,target));
     function run(result,message){
       if(!success(result))return;
-      if(message && !jobs)scene.rebuild();
+      if(message && !jobs){SunbayComfort.play('build');scene.rebuild();}
       workshop(id,target);
       if(message && !jobs)celebrate(id,message);
       else if(message)toast(message,1400);
@@ -669,7 +677,7 @@
     if(offer)on('inspectOffer',()=>active?order():board(offer.code));
     const sell=qty=>{
       if(!success(farm.sell(k,qty)))return;
-      warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+price(qty)+' 金币',1400);
+      SunbayComfort.play('coins');warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+price(qty)+' 金币',1400);
     };
     const chooseSale=qty=>{
       if(n-qty>=reserve+cook)return sell(qty);
@@ -692,7 +700,9 @@
         const v=Number(range.value);
         say('sellQty','卖 '+v+' 份　+'+price(v));
       };
-      set(n-reserve-cook);
+      const budget=farm.workshopBudget(s);
+      const suggested=k==='wheat'&&s.unlocks.orders&&!budget.missing&&budget.qty>0;
+      set(suggested?budget.qty:n-reserve-cook);
       range.oninput=()=>set(+range.value);
       on('minus',()=>set(+range.value-1));on('plus',()=>set(+range.value+1));
       on('half',()=>set(Math.floor(n/2)));on('sellQty',()=>chooseSale(+range.value));
@@ -707,14 +717,28 @@
     on('home',close);
   }
   function settings(){
-    modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
-      '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
-      '<p class="note">点木牌建造，点住宅进屋，点街坊查看委托。<br>扩田后可换单。送饼修桥，去集市买花种。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.10</p>');
+    const {options,forced,toggle}=SunbayComfort;
+    const switches={sound:'操作音效',quiet:'减弱动效',tips:'新手提示'};
+    const buttons=Object.entries(switches).map(([id,name])=>{
+      const system=id==='quiet'&&forced,enabled=options[id]||system;
+      return '<button class="cream" id="'+id+'" aria-pressed="'+enabled+'" '+(system?'disabled':'')+'>'+name+
+        '<b>'+(system?'系统已开启':enabled?'已开启':'已关闭')+'</b></button>';
+    }).join('');
+    modal('小镇设置','<div class="switches">'+buttons+'</div>'+
+      '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在本浏览器，离开后种植与加工继续。</p>'+
+      '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 主线 0.11</p>');
+    $('panel').classList.add('options');
+    for(const id of Object.keys(switches))on(id,()=>{
+      const saved=toggle(id);
+      tick();settings();
+      if(!saved)toast('偏好无法保存，仅本页生效');
+    });
+    on('guideBook',book.guide);on('saves',book.saves);
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){
-    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、街坊、车站、衣橱与节庆都将重置。</p><div class="actions">'+
+    modal('清除存档？','<p class="warn">清除主线进度前会保留一份自动备份。</p><p>本版角色、农田、金币、仓库、工坊、街坊、车站、衣橱与节庆都将重置。</p><div class="actions">'+
       act('erase','确认清除','sub warn')+act('keep','保留存档')+'</div>',false);
     on('keep',broken?load:settings);
     on('erase',()=>{
@@ -751,6 +775,7 @@
       select(key);
     });
     on('boy',()=>choose('boy'));on('girl',()=>choose('girl'));
+    on('titleSaves',book.saves);on('hint',book.guide);
     on('continueFarm',load);on('newFarm',newFarm);
     on('backTitle',()=>title());on('start',()=>moveIn());
     on('order',order);on('expand',expand);on('warehouse',warehouse);on('profile',profile);

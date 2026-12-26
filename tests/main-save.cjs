@@ -7,8 +7,8 @@ const main='qingwan.farm.main';
 const open=(storage,version='main')=>{
   const window={localStorage:{
     getItem:k=>storage.get(k)??null,
-    setItem(k,v){if(storage.locked)throw Error('quota');storage.set(k,v);},
-    removeItem:k=>storage.delete(k)
+    setItem(k,v){if(storage.locked||storage.denied===k)throw Error('quota');storage.set(k,v);},
+    removeItem(k){if(storage.locked||storage.denied===k)throw Error('quota');storage.delete(k);}
   }};
   const files=target.yard(version)?['paths','layout','craft','farm']:version>='0.3'?['craft','farm']:['farm'];
   const script=files.map(f=>fs.readFileSync(path.join(target.dir(version),f+'.js'),'utf8')).join('\n');
@@ -73,4 +73,75 @@ test('0.5 优先于早期存档，重开只覆盖主线',()=>{
   assert.ok(f.start('girl',true).ok);
   assert.equal(storage.get(old.key),raw);
   assert.equal(storage.get('qingwan.farm.v3'),'{');
+});
+
+for(const v of ['0.1','0.2','0.3','0.4','0.5'])test(v+' 的原始文件可在空白环境预览、导入和重读',()=>{
+  const source=new Map(),old=seed(source,v);
+  const text=source.get(old.key),storage=new Map(),f=open(storage);
+  const plan=f.ledger().preview(text);
+  assert.equal(plan.ok,true,plan.error);
+  assert.equal(f.state,null);assert.equal(storage.size,0);
+  assert.deepEqual(plain(plan.data),plain(open(source).load().state));
+  assert.ok(plan.apply().ok);
+  assert.equal(plan.apply().ok,false);
+  assert.deepEqual(plain(open(storage).load().state),plain(plan.data));
+  assert.deepEqual([...storage.keys()],[main]);
+  assert.equal(source.get(old.key),text);
+});
+
+test('备份或主档写入失败均回滚原文、进度与到期产出，同一次确认可重试',()=>{
+  const store=new Map(),f=open(store);
+  f.load();assert.ok(f.start('boy').ok);
+  const next={...plain(f.state),hero:'girl',coins:74,nextJob:2};
+  next.workshops.mill=[{id:1,item:'feed',start:Date.now()-8000}];
+  const old=store.get(main);assert.ok(f.ledger().pin().ok);
+  store.set(main+'.auto','prior');
+  const p=f.ledger().preview(JSON.stringify(next));
+  assert.equal(p.data.inventory.feed,0);
+  const before=f.state;
+  for(const denied of [main+'.auto',main]){
+    store.denied=denied;
+    assert.match(p.apply().error,/保存失败/);
+    assert.equal(f.state,before);assert.equal(store.get(main),old);
+    assert.equal(store.get(main+'.auto'),'prior');assert.equal(store.get(main+'.manual'),old);
+  }
+  delete store.denied;
+  assert.ok(p.apply().ok);assert.equal(f.state.inventory.feed,1);
+  assert.equal(f.load().state.inventory.feed,1);
+  assert.equal(store.get(main+'.auto'),old);
+  const ledger=f.ledger(),tmp=store.get(main);
+  assert.ok(ledger.preview(ledger.entries.manual.raw).apply().ok);
+  assert.equal(store.get(main),old);assert.equal(store.get(main+'.auto'),tmp);
+  assert.equal(store.get(main+'.manual'),old);
+  assert.ok(f.ledger().preview(tmp).apply().ok);
+  store.denied=main;
+  assert.equal(f.reset().ok,false);assert.equal(store.get(main),tmp);
+  assert.equal(store.get(main+'.auto'),old);
+  delete store.denied;
+  assert.ok(f.reset().ok);assert.equal(f.load().status,'new');
+  assert.equal(f.ledger().entries.auto.raw,tmp);
+});
+test('坏档、清档、跨标签、过大文件和未来版本不能静默替换',()=>{
+  const store=new Map(),f=open(store);
+  f.load();f.start('girl');const raw=store.get(main);
+  const ledger=f.ledger();
+  for(const text of ['{','null',raw+' '.repeat(524288),JSON.stringify({version:9,cleared:true}),
+    ...[{version:10},{hero:'<img>'},{coins:1.5},{xp:20},{extra:true},{inventory:null},{outfit:'none'},
+        {layout:{}},{town:null},{book:null}].map(p=>JSON.stringify({...f.state,...p}))]){
+    assert.equal(ledger.preview(text).ok,false);
+    assert.equal(store.get(main),raw);
+  }
+  const p=ledger.preview(raw),other=open(store);
+  other.load();assert.ok(other.wear('daily').ok);
+  assert.match(p.apply().error,/其他页面/);assert.match(ledger.pin().error,/其他页面/);
+  assert.match(f.ledger().error,/其他页面/);
+  f.load();const plan=f.ledger().preview(raw);assert.ok(other.ledger().pin().ok);
+  assert.match(plan.apply().error,/其他页面/);
+  const good=store.get(main);store.set(main+'.auto',good);
+  store.set(main,'{');assert.equal(f.load().status,'broken');
+  const records=f.ledger();
+  assert.equal(records.entries.current.raw,'{');
+  assert.ok(records.preview(records.entries.manual.raw).apply().ok);
+  assert.equal(store.get(main),good);assert.equal(store.get(main+'.damaged'),'{');
+  assert.equal(store.get(main+'.auto'),good);
 });

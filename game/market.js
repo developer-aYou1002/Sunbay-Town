@@ -76,24 +76,24 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     on('later',close);
     if(ready)on('repair',()=>{
       if(!success(farm.repair()))return;
-      travel('parade');
+      SunbayComfort.play('build');travel('parade');
       toast('修桥队收下了热饼　+'+fair.reward+' 金币',1850,true);
     });
     else if(!job)on('prepareMeal',()=>!s.completed?order():s.unlocks.orders?workshop(missing||'stove'):expand());
     refresh(lunch);
   }
   function shop(){
-    const s=farm.state,price=farm.seedPrice(s),seeds=farm.packets(s);
-    const offer=n=>act('pack'+n,'买 '+n+' 包　'+art('coin')+price*n,n===1?'primary':'sub');
+    const s=farm.state,seeds=farm.packets(s);
+    const offer=n=>act('pack'+n,n+' 包 '+art('coin')+farm.packetCost(s,n),n===2&&!s.town.bought?'primary':'sub');
     panel('花桥集市 · 花种摊',s.town.vendor?'flowershop':'stall',
-      '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>一束迎接摊主，再留两束赠礼、做委托。</p>'+
+      '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>一束迎摊主，一束接游客，还能赠礼。</p>'+
       '<div class="fairBill">'+art('cosmos')+'随身 '+seeds+' 包　'+art('coin')+'余额 '+s.coins+'</div>'+
-      '<p class="note">'+(s.town.fountain?'喷泉已通水，花种半价。':'广场喷泉修好后，花种半价。')+'</p>',
-      offer(1)+offer(3)+act('takeHome','回院种花','sub'));
-    for(const n of [1,3])on('pack'+n,()=>{
+      '<p class="note">'+(!s.town.bought?'开集礼 · 首次买两包省 2 金币':s.town.fountain?'喷泉已通水，花种半价。':'广场喷泉修好后，花种半价。')+'</p>',
+      offer(1)+offer(2)+offer(3)+act('takeHome','回院种花','sub'));
+    for(const n of [1,2,3])on('pack'+n,()=>{
       if(!success(farm.buySeeds(s.town.bought,n)))return;
       shop();
-      for(const id of ['pack1','pack3']){
+      for(const id of ['pack1','pack2','pack3']){
         const el=byId(id);el.disabled=true;setTimeout(()=>el.disabled=false,450);
       }
       toast('波斯菊花种 +'+n+' 包',1200);
@@ -158,5 +158,5 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
   on('returnYard',()=>travel(''));
   on('replayCart',()=>travel('parade'));
   on('skipCart',()=>travel('market'));
-  return {hud,hint,destination};
+  return {hud,hint,destination,travel,book:street.book};
 };

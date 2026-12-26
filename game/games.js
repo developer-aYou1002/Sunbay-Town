@@ -13,7 +13,6 @@
   };
   const button=(id,text,cls='primary')=>'<button id="'+id+'" class="'+cls+'">'+text+'</button>';
   const say=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function open(item,ui,qty=1){
     const [title,art,goal,baseRule,start]=info[item];
     const rule=item==='feed'?(qty>1?'限时 12 秒，':'')+'避开青苗和石子，错两次重来。':
@@ -64,6 +63,7 @@
         $('leaveGame').onclick=back;$('retrySave').onclick=()=>finish(s);
         return;
       }
+      SunbayComfort.play(fishing?'water':'done');
       ui.update();
       if(fishing){
         const {order,inventory,unlocks,replaced}=Farm.state;
@@ -140,7 +140,7 @@
     };
     return paint;
     function paint(s){
-      const bite=s.biteIn<=0, t=reduced?0:s.elapsed, age=s.elapsed-(s.effect?.at??0);
+      const bite=s.biteIn<=0, t=SunbayComfort.reduced?0:s.elapsed, age=s.elapsed-(s.effect?.at??0);
       say($('score'),'收线 '+s.step+' / 2 次');
       say($('meter'),bite?'鱼咬钩了！':s.step?'鱼在挣扎':'留意浮漂');
       say($('gameTip'),bite?'现在点一下收线！':s.step?'稳住，等它再把浮漂拉下去':'浮漂下沉时，点一次收线');
@@ -148,8 +148,8 @@
       const mode=bite?'primary':'sub';
       if(btn.className!==mode)btn.className=mode;
       sprite(c,'pool',500,417,1002);
-      const cast=reduced||s.step?1:Math.min(1,age/450);
-      const shift=!s.step?0:reduced?1:Math.min(1,age/420);
+      const cast=SunbayComfort.reduced||s.step?1:Math.min(1,age/450);
+      const shift=!s.step?0:SunbayComfort.reduced?1:Math.min(1,age/420);
       const x=500-128*shift+Math.sin(t/490)*13, y=221+26*shift;
       const away=Math.min(1,Math.max(0,s.biteIn/1700));
       const dart=s.step?Math.min(1,age/520):1;
@@ -227,7 +227,7 @@
       }
       for(const d of s.falling){
         c.save();c.translate(d.x,d.y);
-        if(!reduced)c.rotate(Math.sin(d.y*.037)*.16);
+        if(!SunbayComfort.reduced)c.rotate(Math.sin(d.y*.037)*.16);
         if(d.gold){c.shadowColor='#ffd322';c.shadowBlur=32;
           c.fillStyle='#ffdb37';c.beginPath();c.ellipse(0,0,33,39,0,0,Math.PI*2);c.fill();
           c.filter='sepia(1) saturate(5) brightness(1.2)';}
@@ -239,7 +239,7 @@
         if(u<1){
           c.save();c.globalAlpha=1-u*u;c.textAlign='center';c.lineWidth=7;c.lineJoin='round';
           c.font='1000 50px system-ui';c.strokeStyle='#58280f';c.fillStyle=s.effect.bomb?'#ff826a':'#fff482';
-          const text=s.effect.points<0?'−2':s.effect.points?'+'+s.effect.points:'挡住！',y=316-(reduced?0:u*64);
+          const text=s.effect.points<0?'−2':s.effect.points?'+'+s.effect.points:'挡住！',y=316-(SunbayComfort.reduced?0:u*64);
           c.strokeText(text,s.effect.x,y);c.fillText(text,s.effect.x,y);c.restore();
         }
       }
@@ -321,14 +321,14 @@
       if(step===0){
         c.save();c.globalAlpha=.4;sprite(c,'egg',168,270,88);sprite(c,'flour',265,264,102);c.restore();return;
       }
-      if(step===1 && age<400 && !reduced){
+      if(step===1 && age<400 && !SunbayComfort.reduced){
         c.save();c.strokeStyle='#f6bb47';c.lineWidth=22;c.lineCap='round';
         c.beginPath();c.moveTo(150,36);c.quadraticCurveTo(183,105,188,202);c.stroke();
         c.translate(127,78);c.rotate(.42);sprite(c,'flour',0,0,110);c.restore();
       }
-      const flip=!reduced&&step===2&&s.effect?.good&&age<420?Math.PI*age/420:0;
+      const flip=!SunbayComfort.reduced&&step===2&&s.effect?.good&&age<420?Math.PI*age/420:0;
       c.save();c.translate(189,219-Math.sin(flip)*68);c.scale(1,Math.max(.14,Math.abs(Math.cos(flip))));
-      if(step===1 && !reduced){
+      if(step===1 && !SunbayComfort.reduced){
         const pour=Math.min(1,.35+age/500);c.scale(pour,pour);
       }
       const g=c.createRadialGradient(-36,-40,5,0,0,147);
@@ -340,7 +340,7 @@
         else{c.beginPath();c.ellipse(0,0,3+j%8,3+j%4,0,0,2*Math.PI);c.fillStyle=step===1?'#fff5ae':'#b957128c';c.fill();}
         c.restore();
       }
-      if(!reduced)for(let i=0;i<12;i++){
+      if(!SunbayComfort.reduced)for(let i=0;i<12;i++){
         const f=(s.elapsed/850+i*.29)%1;
         c.strokeStyle='rgba(255,253,205,'+(1-f)+')';c.lineWidth=2.6;
         c.beginPath();c.arc(Math.cos(i*2)*109,Math.sin(i*2)*109,2+f*8,0,Math.PI*2);c.stroke();

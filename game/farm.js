@@ -17,6 +17,8 @@
   const fair = freeze({reward:30, fountainCost:12, price:4, discount:2, maxSeeds:99});
   const packets = s => s.town.bought - s.town.sown;
   const seedPrice = s => s.town.fountain ? fair.discount : fair.price;
+  // 开集时两包够送花和迎客，第一次合购省两币，单包与喷泉价不变。
+  const packetCost=(s,n)=>n===2&&!s.town.bought?6:n*seedPrice(s);
   const stations = freeze({
     mill: { name: '水磨坊', cost: 10, parts: { wheat:2 } },
     coop: { name: '鸡舍', cost: 12, parts: { feed:1 }, requires:'mill' },
@@ -252,6 +254,14 @@
     hold.wheat+=Math.max(0,hold.feed-stock.feed);
     return hold;
   }
+  function workshopBudget(s){
+    const cost=Object.entries(s.workshops).reduce((n,[id,q])=>n+(q?0:stations[id].cost),0);
+    const reserve=reserveForCake(s).wheat;
+    const qty=Math.ceil(Math.max(0,cost-s.coins)/crops.wheat.price);
+    const field=s.plots.filter(t=>t?.crop==='wheat').length;
+    const missing=Math.max(0,qty+reserve-s.inventory.wheat);
+    return {cost,reserve,qty,field,missing};
+  }
   const upgradePrice=s=>kitchen(s).love>=6?20:24;
   function kitchenTask(s,now,action,stamp){
     const k={...kitchen(s)}, inventory={...s.inventory};
@@ -459,7 +469,7 @@
   }
   // 站前街按首次开工写入。繁荣只取决于已完成的工程和首班记录，不能靠刷新累积。
   const projects=freeze([
-    {id:'nursery',name:'春芽温室',need:2,cost:6,benefit:'免费育一盘麦苗，12 秒收 4 份小麦。'},
+    {id:'nursery',name:'春芽温室',need:2,cost:6,benefit:'免费育苗，首盘 8 秒收 4 份小麦，之后每盘 12 秒。'},
     {id:'cafe',name:'面包商街',need:4,cost:6,benefit:'给面包房送 2 份小麦，赚 9 金币。'},
     {id:'coach',name:'晴湾客运站',need:6,cost:8,benefit:'用一束波斯菊迎客，每班收 14 金币。'},
     {id:'depot',name:'跨镇货栈',need:9,cost:8,benefit:'给三个邻镇发货，换取比直售更高的报酬。'},
@@ -479,7 +489,7 @@
     const {bridge,vendor,fountain,baker}=s.town,{stage,trips,shipments}=street(s);
     return 2*bridge+vendor+fountain+baker+stage+Number(trips>0)+Number(shipments>0);
   };
-  const nurseryTime=s=>street(s).stage>=6?6:12;
+  const nurseryTime=s=>street(s).stage>=6?6:street(s).trays?12:8;
   const receipt=s=>{
     const {stage,readyAt,trays,supplied,trips,shipments}=street(s);
     return stage+Number(!!readyAt)+2*trays+supplied+trips+shipments;
@@ -661,12 +671,8 @@
     }
     if (status === 'broken') {
       try {
-        const { raw, source } = snapshot, data = JSON.parse(raw);
-        const original = source < 3 || (source === 3 && !has(data,'book'));
-        if (valid(data, source, original)) {
-          state = freeze(source===version ? data : upgrade(data));
-          status = 'ok';
-        }
+        state = decode(snapshot.raw,snapshot.source);
+        status = 'ok';
       } catch { /* 原始内容保留供玩家处理 */ }
     }
     if (state) {
@@ -676,25 +682,102 @@
     return { status, state, error: errors[status] };
   }
   const fail = error => ({ ok: false, state, error });
+  // 文件与同源存档共用校验。先按原版检查，迁移后再次按当前结构检查。
+  function decode(raw,expected){
+    const data=JSON.parse(raw), source=data?.version;
+    if(!Number.isInteger(source)||source<1||source>version||(expected!==undefined&&expected!==source))
+      throw Error('version');
+    if(!valid(data,source,source<3||(source===3&&!has(data,'book'))))throw Error('data');
+    const result=source===version?data:upgrade(data);
+    if(source!==version&&!valid(result))throw Error('upgrade');
+    return freeze(result);
+  }
+  const backups={manual:key+'.manual',auto:key+'.auto',damaged:key+'.damaged'};
+  const matches=(a,b)=>a.slot===b.slot&&a.raw===b.raw;
+  const put=(storage,k,raw)=>raw===null?storage.removeItem(k):storage.setItem(k,raw);
+  // 危险操作先保留原文。主档是最后的提交点，主档写失败则还原旧备份。
+  function commit(storage,before,encoded,protect,readCurrent){
+    if(!matches(before,readCurrent()))return fail(errors.stale);
+    let slot,prior;
+    if(protect && before.slot===key && before.raw!==null && !isCleared(before.raw)){
+      try{decode(before.raw);slot=backups.auto;}catch{slot=backups.damaged;}
+      prior=storage.getItem(slot);
+      storage.setItem(slot,before.raw);
+    }
+    try{
+      if(slot&&!matches(before,readCurrent()))throw Error('stale');
+      put(storage,key,encoded);
+    }catch(e){
+      if(slot&&storage.getItem(slot)===before.raw)put(storage,slot,prior);
+      return fail(e.message==='stale'?errors.stale:errors.write);
+    }
+    snapshot={raw:encoded,source:version,slot:key};
+    return {ok:true};
+  }
   function save(next, ids) {
     if (status === 'unavailable') return fail(errors.unavailable);
     if (next && status === 'broken') return fail(errors.broken);
     if (next && !valid(next)) return fail('数据异常，本次操作未生效。');
     try {
-      const storage = window.localStorage;
-      const current = status === 'choosing' ? { raw: storage.getItem(key), source: version, slot: key } : read(storage);
-      if (current.slot !== snapshot.slot || current.raw !== snapshot.raw) return fail(errors.stale);
-      const older = !next && archives.some(([k]) => storage.getItem(k) !== null);
-      const encoded = next ? JSON.stringify(next) : (older ? cleared : null);
-      if (encoded !== null) storage.setItem(key, encoded);
-      else storage.removeItem(key);
-      snapshot = { raw: encoded, source: version, slot: key };
-    } catch {
-      return fail(errors.write);
-    }
-    state = freeze(next);
-    status = next ? 'ok' : 'new';
-    return { ok: true, state, ids };
+      const storage=window.localStorage, choosing=status==='choosing';
+      const older=!next&&archives.some(([k])=>storage.getItem(k)!==null);
+      const encoded=next?JSON.stringify(next):(older?cleared:null);
+      const saved=commit(storage,snapshot,encoded,choosing||!next||snapshot.source!==version,
+        ()=>choosing?{raw:storage.getItem(key),slot:key}:read(storage));
+      if(!saved.ok)return saved;
+    }catch{return fail(errors.write);}
+    state=freeze(next);
+    status=next?'ok':'new';
+    return {ok:true,state,ids};
+  }
+
+  // 只有玩家打开存档簿时才读取这些位置。确认动作绑定当时看到的主档、源档与备份。
+  function ledger(){
+    try{
+      const storage=window.localStorage,before=read(storage);
+      if(state&&!matches(before,snapshot))return fail(errors.stale);
+      const raw={current:before.raw};
+      for(const [id,k] of Object.entries(backups))raw[id]=storage.getItem(k);
+      const entries={};
+      for(const [id,text] of Object.entries(raw)){
+        if(text===null||isCleared(text))continue;
+        try{
+          entries[id]={raw:text,data:decode(text,id==='current'?before.source:undefined)};
+        }catch{entries[id]={raw:text};}
+      }
+      function unchanged(){
+        return matches(before,read(storage))&&Object.entries(backups).every(([id,k])=>storage.getItem(k)===raw[id]);
+      }
+      function pin(){
+        if(!entries.current?.data)return fail(errors.broken);
+        try{
+          if(!unchanged())return fail(errors.stale);
+          storage.setItem(backups.manual,before.raw);
+          return {ok:true};
+        }catch{return fail(errors.write);}
+      }
+      function preview(text){
+        let data;
+        try{
+          if(typeof text!=='string'||text.length>524288)throw Error('size');
+          data=decode(text);
+        }catch{return fail('无法导入。请选择完整的晴湾小镇存档（v1 至 v9）。');}
+        let applied=false;
+        function apply(){
+          try{
+            if(applied||!unchanged())return fail(errors.stale);
+            const {settled,produced}=settlement(data,Date.now());
+            if(!valid(settled))return fail(errors.broken);
+            const saved=commit(storage,before,JSON.stringify(settled),true,()=>read(storage));
+            if(!saved.ok)return saved;
+            applied=true;active=null;status='ok';state=freeze(settled);
+            return {ok:true,state,produced};
+          }catch{return fail(errors.write);}
+        }
+        return {ok:true,data,source:JSON.parse(text).version,apply};
+      }
+      return {ok:true,entries:freeze(entries),pin,preview};
+    }catch{return fail(errors.unavailable);}
   }
   function start(hero, confirmed = false) {
     if (!isHero(hero)) return fail('请选择一位主角。');
@@ -716,14 +799,25 @@
   function transact(action, ...args) {
     if (!state) return fail(errors[status] || '请先选择主角。');
     const now = Date.now(), produced = [];
-    let settled = state;
+    const {settled}=settlement(state,now,produced);
+    const result = action ? action(settled, now, ...args) : {};
+    const next = result.next ? consumeCakes(settled,result.next) : settled;
+    if (next !== state) {
+      const saved = save(next, result.ids);
+      if (!saved.ok) return saved;
+    }
+    if (result.error) return { ...fail(result.error), produced };
+    return { ok: true, state, produced, ids: result.ids };
+  }
+  function settlement(initial,now,produced=[]){
+    let settled = initial;
     // 早期 0.3 的自动产蛋不再生效。连同过期未结算项，原量退回饲料。
-    const legacyEggs=state.workshops.coop?.length;
-    if(legacyEggs)settled={...state,inventory:{...state.inventory,feed:state.inventory.feed+legacyEggs},
-      workshops:{...state.workshops,coop:[]}};
-    for (const [id, jobs] of Object.entries(state.workshops)) {
+    const legacyEggs=initial.workshops.coop?.length;
+    if(legacyEggs)settled={...initial,inventory:{...initial.inventory,feed:initial.inventory.feed+legacyEggs},
+      workshops:{...initial.workshops,coop:[]}};
+    for (const [id, jobs] of Object.entries(initial.workshops)) {
       if (id==='coop' || !jobs?.length || finish(jobs[0]) > now) continue;
-      if (settled === state) settled = { ...state, inventory: { ...state.inventory }, workshops: { ...state.workshops } };
+      if (settled === initial) settled = { ...initial, inventory: { ...initial.inventory }, workshops: { ...initial.workshops } };
       let n = 0;
       while (n < jobs.length && finish(jobs[n]) <= now) {
         const job=jobs[n++], {item,grade=0}=job, qty=yieldOf(job);
@@ -742,14 +836,7 @@
     // 首次观察到离线过期或时钟回拨即封存。后续回拨不能让旧邀请重新生效。
     if(settled.festival && !settled.festival.closed && festivalPhase(settled,now)==='missed')
       settled={...settled,festival:{...settled.festival,closed:true}};
-    const result = action ? action(settled, now, ...args) : {};
-    const next = result.next ? consumeCakes(settled,result.next) : settled;
-    if (next !== state) {
-      const saved = save(next, result.ids);
-      if (!saved.ok) return saved;
-    }
-    if (result.error) return { ...fail(result.error), produced };
-    return { ok: true, state, produced, ids: result.ids };
+    return {settled,produced};
   }
   const settle = () => transact(null);
   const withQueue = (s, id, jobs) => ({ ...s, workshops: { ...s.workshops, [id]: jobs } });
@@ -870,8 +957,8 @@
     let coins=s.coins;
     if(id==='seeds'){
       if(receipt!==town.bought)return reject('这笔花种已经买过了。');
-      if(![1,3].includes(qty) || packets(s)+qty>fair.maxSeeds)return reject('请核对数量，最多携带 99 包。');
-      coins-=qty*seedPrice(s);
+      if(![1,2,3].includes(qty) || packets(s)+qty>fair.maxSeeds)return reject('请核对数量，最多携带 99 包。');
+      coins-=packetCost(s,qty);
       town.bought+=qty;
     }else if(id==='vendor'){
       if(town.vendor)return reject('摊主已经入住了。');
@@ -977,11 +1064,11 @@
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),
-    fair, packets, seedPrice, repair: () => transact(repair),
+    fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),
     restoreFountain: () => transact(market,'fountain'),
-    kitchen, grades, hens, menu, upgradePrice, batchLimit, quote, cakeLots, reserveForCake,
+    kitchen, grades, hens, menu, upgradePrice, batchLimit, quote, cakeLots, reserveForCake, workshopBudget,
     kitchenTask: (action,stamp)=>transact(kitchenTask,action,stamp),
     arrange: cmd => transact(arrange,cmd),
     key, saveKeys, previousKey, workshopKey, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
@@ -989,7 +1076,7 @@
     estimate: (o,now=Date.now()) => estimate(state,o,now),
     value, message: o => requests[identify(o)][2], title: o => notes[identify(o)][0],
     thanks: o => notes[identify(o)][1 + Math.floor((state.completed - 1) / 4) % 2],
-    load, leave, prepareStart, start, expandCost, remaining, finish, yieldOf, settle, order: s => s.order,
+    ledger, load, leave, prepareStart, start, expandCost, remaining, finish, yieldOf, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),
     requirement, beginGame, cancelJob: id => transact(cancelJob, id),

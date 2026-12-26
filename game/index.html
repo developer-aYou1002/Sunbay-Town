@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="decor.css">
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="festival.css">
+<link rel="stylesheet" href="handbook.css">
 </head>
 <body>
 <main id="play">
@@ -18,6 +19,7 @@
   <div id="veil" hidden></div>
   <div id="ui">
     <section id="titleMenu" aria-label="晴湾小镇 · 开始游戏" hidden>
+      <button class="cream" id="titleSaves">存档簿</button>
       <div class="title-scene">
         <img class="title-logo" src="assets/logo.png" alt="晴湾小镇" draggable="false">
         <div class="title-people" aria-hidden="true">
@@ -50,7 +52,7 @@
       </button>
       <button id="wardrobe" class="cream"><svg viewBox="0 0 48 44" aria-hidden="true"><path d="M16 4 3 11 8 23 14 20 14 39 Q24 43 34 39 L34 20 40 23 45 11 32 4 Q24 18 16 4Z" fill="#5bb09c" stroke="#633819" stroke-width="3" stroke-linejoin="round"/><path d="M16 9Q24 22 32 9M17 34H31" stroke="#fdf6d5" stroke-width="3" fill="none"/></svg>衣橱</button>
       <button id="festival" class="gold" hidden><canvas data-art="wheat"></canvas><span>丰收节</span></button>
-      <div id="hint" role="status"></div>
+      <button id="hint" aria-label="打开新手手册"></button>
       <div class="resources">
         <span id="money" class="cream"><canvas data-art="coin"></canvas><strong>20</strong></span>
         <button class="cream circle" id="focus" aria-label="回到农田" title="镜头复位"><svg viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="10.2"/><path d="M16 2v5 M16 25v5 M2 16h5 M25 16h5"/><circle cx="16" cy="16" r="4.5" fill="currentColor" stroke="none"/></svg></button>
@@ -101,6 +103,7 @@
 <script src="boulevard.js"></script>
 <script src="quay.js"></script>
 <script src="daily.js"></script>
+<script src="comfort.js"></script>
 <script src="world.js"></script>
 <script src="games.js"></script>
 <script src="decor.js"></script>
@@ -108,6 +111,7 @@
 <script src="market.js"></script>
 <script src="life.js"></script>
 <script src="festival.js"></script>
+<script src="handbook.js"></script>
 <script src="town.js"></script>
 </body>
 </html>

@@ -10,9 +10,9 @@ function fixture(){
   const env={now:1800000000000,raw:null,deny:false};
   function open(){
     const window={localStorage:{
-      getItem:k=>k==='qingwan.farm.main'?env.raw:null,
-      setItem(k,v){assert.equal(k,'qingwan.farm.main');if(env.deny)throw Error('quota');env.raw=v;},
-      removeItem(){env.raw=null;}
+      getItem:k=>k==='qingwan.farm.main'?env.raw:env[k]??null,
+      setItem(k,v){if(env.deny)throw Error('quota');if(k==='qingwan.farm.main')env.raw=v;else env[k]=v;},
+      removeItem(k){if(k==='qingwan.farm.main')env.raw=null;else delete env[k];}
     }};
     vm.runInNewContext(source,{window,performance,Date:class extends Date{static now(){return env.now;}}});
     return window.Farm;
@@ -84,7 +84,7 @@ test('重进、跨页面、写失败和同凭单重复操作只收支一次，�
 });
 test('温室离线成熟需手动收取，供电不改在种时间，下一盘六秒，回拨、重复和失败不多收',()=>{
   const {f,env,run,doIt}=fixture();unlock(f,run);run('grain');run('tram');run('sow');
-  const end=f.state.street.readyAt,wheat=f.state.inventory.wheat;assert.equal(end-env.now,12000);
+  const end=f.state.street.readyAt,wheat=f.state.inventory.wheat;assert.equal(end-env.now,8000);
   run('solar');assert.equal(f.state.street.readyAt,end);assert.equal(doIt('sow').ok,false);
   env.now=end-1;ok(f.load());assert.equal(doIt('reap').ok,false);
   env.now+=86400000;ok(f.load());assert.equal(f.state.inventory.wheat,wheat);
@@ -104,4 +104,12 @@ test('无效车站数据不降级，保留旧清档标记和损坏档原文',()=
   }
   env.raw=JSON.stringify({version:7,cleared:true});assert.equal(f.load().status,'new');
   assert.equal(f.prepareStart().overwrite,false);
+});
+
+test('首盘八秒，未供电的后续麦苗十二秒。收麦失败不能跳过首盘',()=>{
+  const {f,env,run,doIt}=fixture();run('nursery');run('sow');
+  assert.equal(f.state.street.readyAt-env.now,8000);
+  env.now+=7999;assert.equal(doIt('reap').ok,false);
+  env.now++;run('reap');run('sow');
+  assert.equal(f.state.street.readyAt-env.now,12000);
 });

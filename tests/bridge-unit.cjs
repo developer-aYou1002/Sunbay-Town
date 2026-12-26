@@ -72,7 +72,7 @@ test('桥、花种、种收、入住与喷泉写失败回滚，重试只扣一�
   retry(()=>f.repair());assert.match(stale.repair().error,/其他页面/);
   assert.equal(f.state.coins,before.coins+30);assert.equal(f.state.inventory.pancake,1);
   for(const key of ['order','completed','xp','book','layout','workshops','replaced'])assert.deepEqual(f.state[key],before[key]);
-  for(const n of [-1,0,2,'1',4,1.1,1e24])no(f.buySeeds(0,n));
+  for(const n of [-1,0,'2','1',4,1.1,1e24])no(f.buySeeds(0,n));
   no(f.invite('vendor'));no(f.restoreFountain());no(f.invite('baker'));no(f.invite('seeds'));
   retry(()=>f.buySeeds(0,3));assert.equal(f.packets(f.state),3);
   const paid=f.state.coins;
@@ -98,4 +98,16 @@ test('余额不足与篡改状态保留原文，错误存档不会降级',()=>{
     const corrupt=JSON.stringify({...s,town:{...s.town,...bad}});
     store.set(main,corrupt);assert.equal(f.load().status,'broken');assert.equal(store.get(main),corrupt);
   }
+});
+
+test('开集首次两包 6 金币，一次凭单不能再扣。之后恢复原价',()=>{
+  const {f}=fixture();
+  ok(f.repair());
+  const coins=f.state.coins;
+  ok(f.buySeeds(0,2));
+  assert.equal(f.state.coins,coins-6);
+  no(f.buySeeds(0,2));
+  ok(f.buySeeds(2,2));
+  assert.equal(f.state.coins,coins-14);
+  assert.equal(f.packets(f.state),4);
 });

@@ -1,0 +1,128 @@
+// 提示按当前进度计算，手册只负责带路，交易仍在原界面确认。
+'use strict';
+window.SunbayHandbook=({farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,play,settings})=>{
+
+  const $=id=>document.getElementById(id);
+  const chapters=[['wheat','木匠首单'],['shovel','扩田'],['mill','做热饼'],['cosmos','修桥开集'],['tram','轻轨通车']];
+  function stage(s){
+    return !s.completed?0:!s.unlocks.orders?1:!s.town.bridge&&!s.inventory.pancake?2:
+      !s.town.baker?3:farm.street(s).stage<5?4:5;
+  }
+  function guide(){
+    const s=farm.state,i=stage(s),stock=s.inventory;
+    const field=(crop='wheat')=>{if(scene.inside())market.destination('return');close();scene.reset();select(crop);};
+    const marketSite=id=>()=>{market.destination('market');market.destination(id);};
+    const build=()=>{market.travel('street');market.book();};
+    const target=()=>{
+      if(!i){
+        const n=Math.max(0,4-stock.wheat);
+        const growing=s.plots.filter(t=>t?.crop==='wheat');
+        if(n&&growing.length>=n)return ['收麦交给木匠','麦子种够了。等穗子变成金黄色再滑收，轻点幼苗只能浇水。','去收麦',()=>field()];
+        return ['给木匠送 4 份麦，赚 30 金币',n?'还差 '+n+' 份。沿菱形田滑种免费麦，10 秒后再滑一次收获。多种的麦能建磨坊。':'麦子齐了！点左边的订单，核对货物再交给木匠。',
+          n?'去麦田':'看首单',n?()=>field():order];
+      }
+      if(i===1)return ['开出第 13 格，解锁工坊',s.coins>=40?'右下角点「扩田」。花 40 金币开田，剩 '+(s.coins-40)+' 金币。':
+        '还差 '+(40-s.coins)+' 金币。种免费麦，收进仓库卖，每份 2 金币。','看扩田',expand];
+      if(i===2){
+        const {mill,coop,stove}=s.workshops;
+        const feed=stock.feed||mill?.some(job=>job.item==='feed');
+        const station=!mill?'mill':!coop||!stock.egg?(feed?'coop':'mill'):!stock.flour?'mill':'stove';
+        const {cost,reserve,qty,field:planted,missing}=farm.workshopBudget(s);
+        const extra=missing>planted?'再种 '+(missing-planted)+' 格。':missing?'田里够了，等收麦。':'';
+        const help=qty?'建造还差 '+(cost-s.coins)+' 金币。留 '+reserve+' 份麦，卖 '+qty+' 份。'+extra:
+          '磨坊筛两份饲料，一份建鸡舍，一份接蛋。再磨一份面粉，去灶台烙饼。';
+        if(stove?.length)return ['等热饼焖香','焖好自动进仓库，再去桥头交午餐。','去桥头',()=>market.destination('bridge')];
+        if(qty)return ['筹齐工坊建造费',help,missing?'去麦田':'去仓库',missing?()=>field():warehouse];
+        if(missing)return ['备好鸡蛋和面粉','还需要 '+missing+' 份小麦。'+extra,'去麦田',()=>field()];
+        return ['备好鸡蛋和面粉',help,'去'+farm.stations[station].name,()=>workshop(station)];
+      }
+      if(!s.town.bridge)return ['把热饼送到旧桥','给修桥队一张鸡蛋饼，收 30 金币。跟花车过桥，集市就开张了。','去桥头',()=>market.destination('bridge')];
+      if(!s.town.vendor&&!stock.cosmos){
+        const planted=s.plots.some(p=>p?.crop==='cosmos');
+        return ['种花迎接新邻居','两包波斯菊够迎接摊主和第一班游客。回院种下，15 秒后收花。',
+          planted?'回院收花':farm.packets(s)?'去种花':'看花摊',planted||farm.packets(s)?()=>field('cosmos'):marketSite('stall')];
+      }
+      if(!s.town.vendor)return ['欢迎摊主入住','去集市的蓝门小楼送一束花。之后修复喷泉，花种就半价了。','去小楼',marketSite('lodging')];
+      if(!s.town.fountain)return ['让广场喷泉通水','准备 12 金币。修好后再给面点师送一份面粉。','去喷泉',marketSite('fountain')];
+      if(!s.town.baker)return ['请面点师搬来','带一份面粉去蓝门小楼，收下乔迁饼。两户到齐后去站前街。',stock.flour?'去小楼':'去磨坊',
+        stock.flour?marketSite('lodging'):()=>{if(scene.inside())market.destination('return');workshop('mill');}];
+      return [i===5?'两岸通车了！':'把轻轨开到晴湾',i===5?'跨镇每单多赚 6 金币。还可以建电站、交街坊委托、开丰收节。':
+        '温室免费育麦，商街收麦。用一束花迎客，再从货栈发一单，就能开通轻轨。','看建设册',build];
+    };
+    const [name,desc,label,go]=target();
+    modal('小镇手册 · '+i+' / 5','<div class="trailMap">'+chapters.map(([img,text],j)=>
+      '<div class="'+(j<i?'past':j===i?'here':'')+'">'+art(img)+(j<i?'✓ ':'')+text+'</div>').join('')+'</div>'+
+      '<div class="task"><strong>'+name+'</strong><p>'+desc+'</p></div>'+
+      '<p class="note">拖空地平移，双指缩放。右上角复位，点上方提示再看手册。</p>'+
+      '<div class="actions">'+act('wander','自己逛逛','sub')+act('nextTask',label)+'</div>');
+    $('panel').classList.add('wide','handbook');
+    on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
+  }
+  const summary=s=>s?(s.hero==='girl'?'女':'男')+'主角 · '+s.level+' 级 · '+s.plots.length+' 格 · '+s.coins+' 金币':'格式异常，保留原文';
+  function download(text,kind){
+    const a=document.createElement('a');
+    const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    a.href=url;a.download='晴湾小镇-'+kind+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }
+  function saves(){
+    const ledger=farm.ledger();
+    if(!ledger.ok)return toast(ledger.error,3400);
+    const {entries}=ledger,cur=entries.current;
+    const row=(id,name)=>{
+      const entry=entries[id];
+      return '<div class="line saveLine"><div>'+name+'<small>'+(!entry?'空位':summary(entry.data))+'</small></div>'+
+        (entry?act('export-'+id,entry.data?'导出':'下载原文','sub'):'')+
+        (id==='current'?(entry?.data?act('pin','备份'):''):entry?.data?act('restore-'+id,'恢复'):'')+'</div>';
+    };
+    modal('晴湾存档簿',row('current','当前进度')+row('manual','手动备份')+row('auto','替换前自动备份')+
+      (entries.damaged?row('damaged','异常原档'):'')+
+      '<p class="note">备份留在本浏览器。换设备前请导出文件。<br>支持 v1 至 v9 原始 JSON，限 512 KB。导入前可预览。</p>'+
+      '<input hidden type="file" accept=".json,application/json" id="saveFile">'+
+      '<div class="actions">'+act('backSave','返回','sub')+act('importFile','导入文件')+'</div>');
+    $('panel').classList.add('wide','saves');
+    on('backSave',farm.state?settings:close);
+    for(const [id,entry] of Object.entries(entries)){
+      on('export-'+id,()=>download(entry.raw,entry.data?'存档':'异常原文'));
+      if($('restore-'+id))on('restore-'+id,()=>preview(entry.raw,'恢复'));
+    }
+    function confirm(title,info,action,label){
+      modal(title,info+'<div class="actions">'+act('cancelFile','取消','sub')+act('acceptFile',label)+'</div>');
+      $('panel').classList.add('wide','saves');
+      on('cancelFile',saves);on('acceptFile',action);
+      $('cancelFile').focus({preventScroll:true});
+    }
+    if(cur?.data)on('pin',()=>confirm('建立手动备份','<strong>'+summary(cur.data)+'</strong><p>'+
+      (entries.manual?'会替换手动备份。原备份可先返回导出。':'可随时从标题页恢复。')+'</p>',()=>{
+        const result=ledger.pin();
+        if(!result.ok)return toast(result.error,3400);
+        saves();toast('手动备份已保存');
+      },'确认备份'));
+    function preview(text,verb){
+      const plan=ledger.preview(text);
+      if(!plan.ok)return toast(plan.error,3600);
+      const s=plan.data;
+      confirm(verb+'存档 · v'+plan.source+(plan.source<9?' → v9':''),
+        '<strong>'+summary(s)+'</strong><p>'+farm.suits[farm.outfit(s)]+' · 已交 '+s.completed+' 单 · '+(s.town.bridge?'已开集':'未修桥')+
+        ' · 站前街 '+farm.street(s).stage+' / 6</p><p class="note">'+(cur?'现有进度　'+summary(cur.data)+'<br>':'')+
+        (cur?.data?'替换前会更新自动备份，手动备份保留。':cur?'确认后会单独保留异常原档。':'确认后搬入小院。')+'</p>',()=>{
+          const result=plan.apply();
+          if(!result.ok)return toast(result.error,3600);
+          play(result);toast(verb+'成功 · '+result.state.coins+' 金币');
+        },'确认'+verb);
+    }
+    const file=$('saveFile');
+    on('importFile',()=>file.click());
+    file.onchange=async()=>{
+      const item=file.files[0];file.value='';
+      if(!item)return;
+      if(item.size>524288)return toast('文件超过 512 KB，请选择晴湾小镇存档。');
+      try{
+        const text=await item.text();
+        if(file.isConnected)preview(text,'导入');
+      }catch{if(file.isConnected)toast('文件读取失败，请重新选择。');}
+    };
+  }
+  return {guide,saves};
+};

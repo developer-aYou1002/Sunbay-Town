@@ -99,12 +99,25 @@
     c.restore();return cv;
   }
   const soils=Array.from({length:6},(_,i)=>soil(i));
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let reduced=SunbayComfort.reduced;
   const cam={x:836,y:470,z:1}, far=.91;
   let w,h,pixel,base,groundW,groundH,ready=false,playing=false,dirty=true;
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
-  const quay=Quay.quay({sprite,shade,glint,sign,images,oval,reduced,pathStone});
+  const docks=()=>Quay.quay({sprite,shade,glint,sign,images,oval,reduced,pathStone});
+  let quay=docks();
+  function motion(value){
+    if(value===reduced)return;
+    reduced=value;
+    const away=quay.inside(),street=quay.abroad(),crossing=quay.crossing();
+    quay=docks();
+    if(playing){
+      buildYard(true);
+      if(away)quay.enter(street);
+      if(crossing)quay.depart();
+    }
+    bursts=[];dirty=true;
+  }
   function goBridge(){return farmer.go(H.entry(Farm.state.layout,'bridge'));}
   function travel(mode){
     if(!quay.inside()&&!quay.crossing())homeCamera={...cam};
@@ -808,9 +821,9 @@
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
+  window.Qingwan=Object.freeze({init,motion,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
     camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
-    travel,goBridge,abroad:quay.abroad,inside:quay.inside,crossing:quay.crossing,actor:()=>quay.actor()||farmer?.inspect()});
+    travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
 })();

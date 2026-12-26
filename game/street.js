@@ -48,6 +48,7 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
   }
   function submit(s,id,msg){
     if(!success(farm.operate(id,receipt(s))))return;
+    SunbayComfort.play(services[id]?'coins':id==='sow'?'plant':id==='reap'?'harvest':'build');
     if(id==='tram')scene.reset();
     close();toast(msg,2150);
   }

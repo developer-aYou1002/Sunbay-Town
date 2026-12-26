@@ -10,9 +10,9 @@ function fixture(){
   const env={now:1800000000000,raw:null,deny:false};
   function open(){
     const window={localStorage:{
-      getItem:k=>k==='qingwan.farm.main'?env.raw:null,
-      setItem(k,v){assert.equal(k,'qingwan.farm.main');if(env.deny)throw Error('quota');env.raw=v;},
-      removeItem(){env.raw=null;}
+      getItem:k=>k==='qingwan.farm.main'?env.raw:env[k]??null,
+      setItem(k,v){if(env.deny)throw Error('quota');if(k==='qingwan.farm.main')env.raw=v;else env[k]=v;},
+      removeItem(k){if(k==='qingwan.farm.main')env.raw=null;else delete env[k];}
     }};
     vm.runInNewContext(src,{window,Date:class extends Date{static now(){return env.now;}},performance});
     return window.Farm;
