@@ -32,6 +32,7 @@ async function run(browser,{width,height,hero}){
   const open=async version=>{
     await page.goto('http://sunbay.test/'+version+'/index.html');
     await page.locator('#loading').waitFor({state:'hidden'});
+    if(version>='0.3')await page.locator('#continueFarm').tap();
   };
   const state=()=>page.evaluate(()=>Farm.state);
   const actor=()=>page.evaluate(()=>Qingwan.actor());

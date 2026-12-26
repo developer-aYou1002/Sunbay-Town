@@ -66,12 +66,14 @@ async function run(browser,hero){
     const ready=()=>page.waitForFunction(()=>document.getElementById('loading').hidden,null,{polling:20,timeout:6000});
     await ready();
     await page.evaluate(hero=>{
+      document.getElementById('newFarm')?.click();
       document.getElementById(hero).click();document.getElementById('start').click();
       const s=JSON.parse(localStorage.getItem(Farm.key));
       for(const i of [4,8])s.plots[i]={crop:'wheat',plantedAt:Date.now()-11000};
       localStorage.setItem(Farm.key,JSON.stringify(s));
     },hero);
     await page.reload();await ready();
+    if(current>='0.3')await page.evaluate(()=>document.getElementById('continueFarm').click());
     const frames=n=>page.evaluate(n=>advance(n),n);
     const tap=async i=>{
       const p=await page.evaluate(i=>Qingwan.center(i),i);

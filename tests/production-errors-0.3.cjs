@@ -37,6 +37,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   const open=async(v=version)=>{
     await page.goto('http://sunbay.test/'+v+'/index.html');
     await page.locator('#loading').waitFor({state:'hidden'});
+    if(v>='0.3')await page.locator('#continueFarm').click();
   };
   const shot=async name=>{if(out)await page.screenshot({path:path.join(out,name+'.png')});};
   const click=id=>page.locator('#'+id).click();

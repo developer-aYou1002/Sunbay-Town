@@ -99,6 +99,7 @@ async function run(browser, config) {
   }
   try {
     await open();
+    if(version >= '0.3') await press('#newFarm');
     await page.locator('#boy').waitFor();
     await page.locator('#girl').waitFor();
     await screenshot('01-select');
@@ -173,6 +174,7 @@ async function run(browser, config) {
     await sleep(550);
     await screenshot('07-expanded');
     await page.reload();
+    if(version >= '0.3') await press('#continueFarm');
     await waitForGame();
     assert.deepEqual(await inspect(),expanded);
     await sleep(400);
@@ -189,6 +191,7 @@ async function run(browser, config) {
     await sleep(Math.max(0,wakeAfter-Date.now()));
     const closedMs = Date.now()-closeAt;
     await open();
+    if(version >= '0.3') await press('#continueFarm');
     await waitForGame();
     assert.deepEqual(await inspect(),before);
     assert.equal(await page.evaluate(()=>Farm.remaining(Farm.state.plots[12])),0);

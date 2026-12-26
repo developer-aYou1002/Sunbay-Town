@@ -30,6 +30,7 @@ async function run(browser,hero){
   });
   try{
     await page.goto(pathToFileURL(path.join(root,'可玩版本',version,'index.html')).href);
+    if(version>='0.3')await page.click('#newFarm');
     await page.click('#'+hero);await page.click('#start');
     await page.locator('#tray').waitFor();
     const center=i=>page.evaluate(i=>Qingwan.center(i),i);

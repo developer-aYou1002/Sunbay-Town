@@ -179,6 +179,18 @@
     stale: '存档已在其他页面更改，请刷新后继续。',
     write: '本地保存失败，本次操作未生效。请检查存储空间和权限。'
   };
+  // 首页不访问浏览器存储。点重新开始后只保留本版原文供覆盖前比对，不导入或结算。
+  function leave() {
+    active=null;state=null;status='unavailable';snapshot=null;
+  }
+  function prepareStart() {
+    leave();
+    try {
+      snapshot={raw:window.localStorage.getItem(key),source:version};
+      status='choosing';
+      return {ok:true, overwrite:snapshot.raw!==null && snapshot.raw!==cleared};
+    } catch { return fail(errors.unavailable); }
+  }
   function load() {
     active=null;
     state = null;
@@ -212,9 +224,9 @@
     if (next && !valid(next)) return fail('数据异常，本次操作未生效。');
     try {
       const storage = window.localStorage;
-      const current = read(storage);
+      const current = status === 'choosing' ? { raw: storage.getItem(key), source: version } : read(storage);
       if (current.raw !== snapshot.raw || current.source !== snapshot.source) return fail(errors.stale);
-      const older = storage.getItem(previousKey) !== null || storage.getItem(legacyKey) !== null;
+      const older = !next && (storage.getItem(previousKey) !== null || storage.getItem(legacyKey) !== null);
       const encoded = next ? JSON.stringify(next) : (older ? cleared : null);
       if (encoded !== null) storage.setItem(key, encoded);
       else storage.removeItem(key);
@@ -226,9 +238,11 @@
     status = next ? 'ok' : 'new';
     return { ok: true, state, ids };
   }
-  function start(hero) {
+  function start(hero, confirmed = false) {
     if (!isHero(hero)) return fail('请选择一位主角。');
-    if (status !== 'new') return fail(errors[status] || '已有农场存档。');
+    if (status === 'choosing') {
+      if (snapshot.raw !== null && snapshot.raw !== cleared && confirmed !== true) return fail('请先确认替换本版存档。');
+    } else if (status !== 'new') return fail(errors[status] || '已有农场存档。');
     return save(upgrade({
       version: 1, hero, coins: 20, xp: 0, level: 1,
       inventory: { wheat: 0, carrot: 0, tomato: 0 },
@@ -419,7 +433,7 @@
     key, previousKey, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
     alternatives: () => alternatives(state), replace: (id, code) => transact(replace, id, code),
     value, message: o => requests[identify(o)][2],
-    load, start, expandCost, remaining, finish, settle, order: s => s.order,
+    load, leave, prepareStart, start, expandCost, remaining, finish, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),
     requirement, beginGame, cancelJob: id => transact(cancelJob, id),

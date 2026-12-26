@@ -14,7 +14,22 @@
   <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏"></canvas>
   <div id="veil" hidden></div>
   <div id="ui">
+    <section id="titleMenu" aria-label="晴湾小镇 · 开始游戏" hidden>
+      <div class="title-scene">
+        <img class="title-logo" src="assets/logo.png" alt="晴湾小镇" draggable="false">
+        <div class="title-people" aria-hidden="true">
+          <img src="assets/boy.png" alt="" draggable="false">
+          <img src="assets/girl.png" alt="" draggable="false">
+        </div>
+        <div class="title-actions">
+          <button class="primary" id="continueFarm"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 6Q9 2 14 5L35 17Q39 20 35 23L14 35Q9 38 9 33Z" fill="currentColor"/></svg>继续游戏</button>
+          <button class="sub" id="newFarm"><svg viewBox="0 0 44 44" aria-hidden="true"><path fill="#67a238" d="M21 27C7 28 3 19 3 10C16 10 22 16 21 27ZM22 22C20 8 31 4 42 4C41 18 35 24 22 22Z"/><path d="M10 16Q24 23 22 37M22 28Q23 20 34 11" fill="none" stroke="#40721d" stroke-width="3.8" stroke-linecap="round"/><path d="M6 40Q19 27 38 40Z" fill="#a76428"/></svg>重新开始</button>
+        </div>
+        <p id="titleNote" role="status"></p>
+      </div>
+    </section>
     <section id="welcome" hidden aria-label="选择主角">
+      <button id="backTitle" class="cream" aria-label="返回首页"><svg class="next"><use href="#chevron"/></svg>返回</button>
       <div class="opening">
         <img class="logo" src="assets/logo.png" alt="晴湾小镇" draggable="false">
         <h1>选择你的主角</h1>

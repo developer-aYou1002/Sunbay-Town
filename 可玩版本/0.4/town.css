@@ -208,3 +208,26 @@ h1:before,h1:after{content:"";display:inline-block;width:62px;height:6px;border-
 .saleOffer canvas{width:93px;height:93px}
 .saleOffer small{display:block;font-size:23px;margin-top:7px;color:#598017}
 .saleOffer .return{font-size:25px;margin:0;white-space:nowrap}
+/* 标题页使用空小院的背景。角色、标题与菜单均在横屏安全区内。 */
+#titleMenu{position:absolute;inset:0;display:grid;place-items:center;pointer-events:auto}
+.title-scene{width:1210px;height:800px;position:relative;text-align:center}
+.title-logo{position:relative;width:848px;z-index:1;filter:drop-shadow(0 8px 0 #8237125c) drop-shadow(0 13px 16px #5c330f47)}
+.title-people{position:absolute;inset:203px 23px 82px;display:flex;justify-content:space-between;align-items:end}
+.title-people:before,.title-people:after{content:"";position:absolute;bottom:-10px;width:226px;height:53px;border-radius:50%;background:#314b1394;filter:blur(7px)}
+.title-people:before{left:-27px}
+.title-people:after{right:-13px}
+.title-people img{position:relative;z-index:1;height:100%;filter:drop-shadow(0 7px 6px #4c2c0059);transform-origin:bottom}
+.title-actions{display:grid;justify-items:center;gap:32px;margin:71px auto 0}
+.title-actions button{width:473px;height:117px;font-size:46px;letter-spacing:5px;padding-left:84px}
+.title-actions svg{position:absolute;left:78px;width:49px;height:49px}
+#continueFarm svg{color:#9e520d;filter:drop-shadow(0 3px #ffffae)}
+#newFarm svg{width:54px;height:54px}
+#titleNote{display:inline-block;color:#fffdea;font-size:27px;letter-spacing:1px;margin-top:39px;padding:10px 28px;background:#40591fde;border:3px solid #fff2b4;border-radius:48px;text-shadow:0 2px 1px #305411}
+#titleNote:empty{display:none}
+#backTitle{position:absolute;left:30px;top:28px;height:82px;padding:0 30px;display:flex;align-items:center;gap:10px;border-radius:50px;font-size:32px}
+#backTitle svg{transform:rotate(180deg);width:21px}
+@media (prefers-reduced-motion:no-preference){
+  .title-people img{animation:breathe 3.8s ease-in-out infinite}
+  .title-people img+img{animation-delay:-1.6s}
+  @keyframes breathe{50%{transform:translateY(-3px)}}
+}

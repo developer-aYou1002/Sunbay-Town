@@ -57,12 +57,12 @@ async function run(browser,route){
   };
   const reload=async()=>{
     const before=await raw();
-    await page.reload();await page.locator('#tray').waitFor();
+    await page.reload();await tap('continueFarm');await page.locator('#tray').waitFor();
     assert.equal(await raw(),before);
     assert.deepEqual(await state(),JSON.parse(before));
   };
   try{
-    await open();await tap(hero);await tap('start');await tap('order');await fits();
+    await open();await tap('newFarm');await tap(hero);await tap('start');await tap('order');await fits();
     assert.equal(await page.locator('#replace').count(),0);
     await snap('01-first');await tap('need-wheat');
     const crop=async(n,kind='wheat')=>{
@@ -131,14 +131,16 @@ async function run(browser,route){
     }else{
       await build('mill');await map('mill');
       await craft(page,'feed');await craft(page,'feed');await craft(page,'flour');
-      const jobs=(await state()).workshops.mill;
-      assert.deepEqual(jobs.map(j=>j.item),['feed','feed','flour']);
+      // 慢设备在转磨期间可能已经装完第一袋，已入库与排队中的总量都要核对。
+      const milled=await state(),jobs=milled.workshops.mill;
+      assert.deepEqual([milled.inventory.flour,milled.inventory.wheat,milled.coins],[0,0,22]);
+      assert.deepEqual([...Array(milled.inventory.feed).fill('feed'),...jobs.map(j=>j.item)],['feed','feed','flour']);
       await snap('03-mill');
       await page.close();
       const left=Date.now();
-      await sleep(Math.max(0,jobs[2].start+6300-Date.now()));
+      await sleep(Math.max(0,jobs.at(-1).start+6300-Date.now()));
       report.closedMs=Date.now()-left;
-      await open();
+      await open();await tap('continueFarm');
       const ready=await state();
       assert.deepEqual([ready.inventory.feed,ready.inventory.flour,ready.inventory.wheat,ready.coins],[2,1,0,22]);
       assert.deepEqual(ready.workshops.mill,[]);assert.deepEqual(ready.order,before.order);

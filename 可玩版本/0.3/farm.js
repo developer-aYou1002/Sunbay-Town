@@ -113,6 +113,18 @@
     stale: '存档已在其他页面更改，请刷新后继续。',
     write: '本地保存失败，本次操作未生效。请检查存储空间和权限。'
   };
+  // 首页不访问浏览器存储。点重新开始后只保留本版原文供覆盖前比对，不导入或结算。
+  function leave() {
+    active=null;state=null;status='unavailable';raw=legacyRaw=null;
+  }
+  function prepareStart() {
+    leave();
+    try {
+      raw=window.localStorage.getItem(key);
+      status='choosing';
+      return {ok:true, overwrite:raw!==null && raw!==cleared};
+    } catch { return fail(errors.unavailable); }
+  }
   function load() {
     active=null;
     state = null;
@@ -145,7 +157,7 @@
     if (next && !valid(next)) return fail('数据异常，本次操作未生效。');
     try {
       const storage = window.localStorage;
-      if (storage.getItem(key) !== raw || (raw === null && storage.getItem(legacyKey) !== legacyRaw))
+      if (storage.getItem(key) !== raw || (status !== 'choosing' && raw === null && storage.getItem(legacyKey) !== legacyRaw))
         return fail(errors.stale);
       const encoded = next ? JSON.stringify(next) : (storage.getItem(legacyKey) === null ? null : cleared);
       if (encoded !== null) storage.setItem(key, encoded);
@@ -158,9 +170,11 @@
     status = next ? 'ok' : 'new';
     return { ok: true, state, ids };
   }
-  function start(hero) {
+  function start(hero, confirmed = false) {
     if (!isHero(hero)) return fail('请选择一位主角。');
-    if (status !== 'new') return fail(errors[status] || '已有农场存档。');
+    if (status === 'choosing') {
+      if (raw !== null && raw !== cleared && confirmed !== true) return fail('请先确认替换本版存档。');
+    } else if (status !== 'new') return fail(errors[status] || '已有农场存档。');
     return save(upgrade({
       version, hero, coins: 20, xp: 0, level: 1,
       inventory: { wheat: 0, carrot: 0, tomato: 0 },
@@ -344,7 +358,7 @@
   }
   window.Farm = Object.freeze({
     key, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
-    load, start, expandCost, remaining, finish, settle, order: s => s.order,
+    load, leave, prepareStart, start, expandCost, remaining, finish, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),
     requirement, beginGame, cancelJob: id => transact(cancelJob, id),

@@ -24,11 +24,13 @@ const {setTimeout:sleep} = require('node:timers/promises');
   }
   async function reload(prev){
     await page.reload();
+    if(version>='0.3')await button('continueFarm');
     await page.locator('#seed-wheat').waitFor();
     assert.deepEqual(await read(),prev);
   }
   try {
     await page.goto(pathToFileURL(path.join(__dirname,'../可玩版本/'+version+'/index.html')).href);
+    if(version>='0.3')await button('newFarm');
     await page.locator('#girl').waitFor();
     const start=Date.now();
     await button('girl'); await button('start'); await button('seed-wheat');

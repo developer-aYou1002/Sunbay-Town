@@ -32,9 +32,10 @@ if(out)fs.mkdirSync(out,{recursive:true});
       return write.call(this,key,value);
     };
   });
-  const open=async(v='0.4')=>{
+  const open=async(v='0.4',fresh=false)=>{
     await page.goto('http://sunbay.test/'+v+'/index.html');
     await page.locator('#loading').waitFor({state:'hidden'});
+    await page.locator(fresh?'#newFarm':'#continueFarm').tap();
     await page.addStyleTag({content:'#play{padding:0 32px 20px}'});
     await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
   };
@@ -65,7 +66,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await shot('blocked-'+id);await block(false);
   };
   try{
-    await open('0.3');await tap('girl');await tap('start');
+    await open('0.3',true);await tap('girl');await tap('start');
     for(let i=0;i<12;i++)await map(i);
     await advance(10000);
     for(let i=0;i<12;i++)await map(i);

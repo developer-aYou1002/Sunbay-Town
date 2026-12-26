@@ -29,12 +29,12 @@
     scene.cancel();dialogOpen=true;canClose=closable;$('toast').hidden=true;
     $('heading').textContent=title;$('content').innerHTML=body;
     $('close').hidden=!closable;$('shade').hidden=false;
-    $('hud').inert=$('welcome').inert=true;
+    $('titleMenu').inert=$('hud').inert=$('welcome').inert=true;
     scene.icons($('content'));
   }
   function close(){
     refreshPanel=null;dialogOpen=false;$('shade').hidden=true;$('content').replaceChildren();
-    $('hud').inert=$('welcome').inert=false;
+    $('titleMenu').inert=$('hud').inert=$('welcome').inert=false;
     $('toast').hidden=true;
   }
   function tick(){
@@ -102,7 +102,37 @@
     hero=id;
     for(const k of ['boy','girl'])$(k).setAttribute('aria-pressed',String(k===id));
   }
+  let overwrite=false;
+  function title(note=''){
+    close();farm.leave();overwrite=false;retryAt=Infinity;
+    $('welcome').hidden=$('hud').hidden=true;
+    $('veil').hidden=$('titleMenu').hidden=false;
+    say('titleNote',note);scene.show(null);
+    $('continueFarm').disabled=!!note;
+    $('continueFarm').className=note?'sub':'primary';
+    $('newFarm').className=note?'primary':'sub';
+  }
+  function newFarm(){
+    const plan=farm.prepareStart();
+    if(!plan.ok)return toast(plan.error,3600);
+    overwrite=plan.overwrite;
+    play();
+  }
+  function moveIn(confirmed=false){
+    if(overwrite&&!confirmed){
+      modal('重新开始？','<p>新小院有 12 块空田和 20 金币。<br>鸡舍、水磨坊和灶台都要亲手建造。</p>'+
+        '<p class="warn">确认后会替换 0.4 的现有进度，无法撤销。<br>其他版本的存档会保留。</p>'+
+        '<div class="actions">'+act('cancelStart','取消','sub')+act('confirmStart','确认重新开始')+'</div>');
+      on('cancelStart',close);on('confirmStart',()=>moveIn(true));
+      $('cancelStart').focus({preventScroll:true});
+      return;
+    }
+    const result=farm.start(hero,confirmed);
+    if(!result.ok)return toast(result.error,3600);
+    overwrite=false;play();
+  }
   function play(pause=false){
+    $('titleMenu').hidden=true;
     retryAt=pause?Infinity:0;close();const s=farm.state;
     $('veil').hidden=$('welcome').hidden=!!s;$('hud').hidden=!s;
     if(s){
@@ -402,8 +432,8 @@
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
       '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>扩田后可换单，点缺货旁的按钮去备料。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','重新选角','sub')+act('resume','继续游戏')+'</div><p class="note">晴湾小镇 · 0.4</p>');
-    on('again',()=>confirmReset(false));on('resume',close);
+      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 0.4</p>');
+    on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){
     modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库和工坊都将重置。</p><div class="actions">'+
@@ -416,11 +446,14 @@
     });
   }
   function load(){
-    const result=farm.load();play(result.error);
+    const result=farm.load();
+    if(result.status==='new')return title('暂无存档，请选择「重新开始」');
+    play(result.error);
     if(result.error){
       const broken=result.status==='broken';
       modal('存档提示','<p>'+result.error+'</p><div class="actions">'+
-        (broken?act('discard','清档重开','sub'):'')+act('retry','重新读取')+'</div>',false);
+        (broken?act('discard','清档重开','sub'):'')+act('retry','重新读取')+'</div>'+act('goTitle','返回首页','small'),false);
+      on('goTitle',()=>title());
       if(broken)on('discard',()=>confirmReset(true));on('retry',load);
     }else if(result.returned)toast('旧鸡舍已退回饲料 × '+result.returned+'，去鸡舍接蛋吧',3500);
     else arrival(result.produced);
@@ -432,13 +465,22 @@
     scene.icons();
     for(const [key] of seeds)on('seed-'+key,()=>{scene.cancel();select(key);});
     on('boy',()=>choose('boy'));on('girl',()=>choose('girl'));
-    on('start',()=>{const result=farm.start(hero);if(result.ok)play();else toast(result.error,3800);});
+    on('continueFarm',load);on('newFarm',newFarm);
+    on('backTitle',()=>title());on('start',()=>moveIn());
     on('order',order);on('expand',expand);on('warehouse',warehouse);on('profile',profile);
     on('settings',settings);on('focus',()=>{scene.cancel();scene.reset();});
     on('close',close);on('shade',e=>{if(canClose && e.target===$('shade'))close();});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dialogOpen&&canClose)close();});
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='Escape')return;
+      if(dialogOpen){if(canClose)close();}
+      else if(!$('welcome').hidden)title();
+    });
+    window.addEventListener('storage',e=>{
+      if(!$('titleMenu').hidden && $('continueFarm').disabled &&
+         [farm.key,farm.previousKey,farm.legacyKey].includes(e.key))title();
+    });
     document.addEventListener('contextmenu',e=>e.preventDefault());
-    load();$('loading').hidden=true;
+    title();$('loading').hidden=true;
   }
   boot().catch(error=>{
     console.error(error);
