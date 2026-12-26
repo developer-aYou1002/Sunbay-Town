@@ -11,9 +11,9 @@
     tomato: { name: '番茄',   cost: 4, seconds: 60, price: 12 }
   });
   const stations = freeze({
-    mill: { name: '水磨坊', cost: 4 },
-    coop: { name: '鸡舍', cost: 3 },
-    stove: { name: '灶台', cost: 3 }
+    mill: { name: '水磨坊', cost: 10, parts: { wheat:2 } },
+    coop: { name: '鸡舍', cost: 12, parts: { feed:1 }, requires:'mill' },
+    stove: { name: '灶台', cost: 10, parts: {}, requires:'coop', stock:{ flour:1, egg:1 } }
   });
   const recipes = freeze({
     feed: { name: '饲料', station: 'mill', inputs: { wheat: 1 }, seconds: 4, price: 3 },
@@ -105,6 +105,7 @@
       && Object.entries(expected.items).every(([k, n]) => s.order.items[k] === n);
   }
 
+  let active=null;
   let state = null, raw = null, legacyRaw = null, status = 'unavailable';
   const errors = {
     unavailable: '无法读取本地存档，请允许浏览器保存数据后刷新。',
@@ -113,6 +114,7 @@
     write: '本地保存失败，本次操作未生效。请检查存储空间和权限。'
   };
   function load() {
+    active=null;
     state = null;
     try {
       raw = window.localStorage.getItem(key);
@@ -130,7 +132,10 @@
         }
       } catch { /* 原始内容保留供玩家处理 */ }
     }
-    if (state) return { status, ...settle() };
+    if (state) {
+      const returned=state.workshops.coop?.length||0;
+      return { status, returned, ...settle() };
+    }
     return { status, state, error: errors[status] };
   }
   const fail = error => ({ ok: false, state, error });
@@ -172,8 +177,12 @@
     if (!state) return fail(errors[status] || '请先选择主角。');
     const now = Date.now(), produced = [];
     let settled = state;
+    // 早期 0.3 的自动产蛋不再生效。连同过期未结算项，原量退回饲料。
+    const legacyEggs=state.workshops.coop?.length;
+    if(legacyEggs)settled={...state,inventory:{...state.inventory,feed:state.inventory.feed+legacyEggs},
+      workshops:{...state.workshops,coop:[]}};
     for (const [id, jobs] of Object.entries(state.workshops)) {
-      if (!jobs?.length || finish(jobs[0]) > now) continue;
+      if (id==='coop' || !jobs?.length || finish(jobs[0]) > now) continue;
       if (settled === state) settled = { ...state, inventory: { ...state.inventory }, workshops: { ...state.workshops } };
       let n = 0;
       while (n < jobs.length && finish(jobs[n]) <= now) {
@@ -195,26 +204,67 @@
   }
   const settle = () => transact(null);
   const withQueue = (s, id, jobs) => ({ ...s, workshops: { ...s.workshops, [id]: jobs } });
-  function build(s, now, id) {
-    if (typeof id !== 'string' || !has(stations, id)) return reject('请选择建筑。');
-    if (s.workshops[id]) return reject('已经建好了。');
-    const cost = stations[id].cost;
-    if (s.coins < cost) return reject('还差 ' + (cost - s.coins) + ' 金币，去仓库出售小麦吧。');
-    return change({ ...withQueue(s, id, []), coins: s.coins - cost });
-  }
-  function enqueue(s, now, item) {
-    if (typeof item !== 'string' || !has(recipes, item)) return reject('未知配方。');
-    const { station, inputs } = recipes[item], jobs = s.workshops[station];
-    if (!jobs) return reject('请先建造' + stations[station].name + '。');
-    if (jobs.length >= capacity) return reject('队列已满，请稍等。');
-    const inventory = { ...s.inventory };
-    for (const [k, n] of Object.entries(inputs)) {
-      if (inventory[k] < n) return reject('还差 ' + (n - inventory[k]) + ' 份' + goods[k].name + '。');
-      inventory[k] -= n;
+  function requirement(s,id){
+    if(typeof id!=='string'||!has(stations,id))return {error:'请选择建筑。'};
+    if(s.workshops[id])return {error:'已经建好了。'};
+    const site=stations[id];
+    if(id==='mill' && s.plots.length<13)return {error:'完成首单，开出第 13 格田',go:'expand'};
+    if(site.requires && !s.workshops[site.requires])
+      return {error:'先建造'+stations[site.requires].name,go:site.requires};
+    for(const [k,n] of Object.entries(site.stock||site.parts)){
+      if(s.inventory[k]<n)return {error:'还差 '+(n-s.inventory[k])+' 份'+goods[k].name,
+        go:k==='wheat'?'wheat':recipes[k].station};
     }
-    const start = jobs.length ? finish(jobs.at(-1)) : now;
-    const queue = [...jobs, { id: s.nextJob, item, start }];
-    return change({ ...withQueue(s, station, queue), inventory, nextJob: s.nextJob + 1 });
+    if(s.coins<site.cost)return {error:'还差 '+(site.cost-s.coins)+' 金币',go:'warehouse'};
+    return {};
+  }
+  function build(s, now, id) {
+    const {error}=requirement(s,id);
+    if(error)return reject(error);
+    const {parts,cost}=stations[id],inventory={...s.inventory};
+    for(const [k,n] of Object.entries(parts))inventory[k]-=n;
+    return change({ ...withQueue(s,id,[]),inventory,coins:s.coins-cost });
+  }
+  function available(s,item){
+    if(typeof item!=='string'||!has(recipes,item))return '未知配方。';
+    const {station,inputs}=recipes[item],jobs=s.workshops[station];
+    if(!jobs)return '请先建造'+stations[station].name+'。';
+    if(jobs.length>=capacity)return '队列已满，请稍等。';
+    for(const [k,n] of Object.entries(inputs)){
+      if(s.inventory[k]<n)return '还差 '+(n-s.inventory[k])+' 份'+goods[k].name+'。';
+    }
+  }
+  function complete(s,now,item,reward){
+    const error=available(s,item);
+    if(error)return reject(error);
+    const {station,inputs}=recipes[item],jobs=s.workshops[station],inventory={...s.inventory};
+    for(const [k,n] of Object.entries(inputs))inventory[k]-=n;
+    if(item==='egg'){
+      inventory.egg+=reward;
+      return change({...s,inventory});
+    }
+    const start=jobs.length?finish(jobs.at(-1)):now;
+    const queue=[...jobs,{id:s.nextJob,item,start}];
+    return change({...withQueue(s,station,queue),inventory,nextJob:s.nextJob+1});
+  }
+  // 局内不预扣。只有当前未领取的一局可以提交，写入失败时可以重试原结果。
+  function beginGame(item){
+    const result=settle();
+    if(!result.ok)return result;
+    const error=available(state,item);
+    if(error)return {...fail(error),produced:result.produced};
+    const round=window.SunbayRound(item);
+    active=round;
+    function claim(){
+      if(active!==round)return fail('这一局已结束。');
+      const {done,reward}=round.read();
+      if(!done||!reward)return fail('本局还未过关。');
+      const saved=transact(complete,item,reward);
+      if(saved.ok)active=null;
+      return saved;
+    }
+    const abort=()=>{if(active===round)active=null;};
+    return {...result,game:Object.freeze({...round,claim,abort})};
   }
   function cancelJob(s, now, jobId) {
     for (const [id, jobs] of Object.entries(s.workshops)) {
@@ -297,9 +347,9 @@
     load, start, expandCost, remaining, finish, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),
-    enqueue: item => transact(enqueue, item), cancelJob: id => transact(cancelJob, id),
+    requirement, beginGame, cancelJob: id => transact(cancelJob, id),
     plant: (ids, crop) => transact(tend, ids, crop, false), harvest: ids => transact(tend, ids, null, true),
     // 仅由界面在玩家明确确认清档后调用。
-    reset: () => save(null)
+    reset: () => {const r=save(null);if(r.ok)active=null;return r;}
   });
 })();

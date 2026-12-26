@@ -134,8 +134,8 @@ async function run(browser,{width,height,hero}){
     for(const [x,y] of [[460,265],[145,508],[327,729],[1460,375],[1130,332]]){
       const p=map(x,y);await page.touchscreen.tap(p.x,p.y);
       assert.deepEqual(await actor(),landed);
-      if(current==='0.3' && (x===327||x===1460)){
-        assert.equal(await page.locator('#heading').textContent(),x===327?'鸡舍':'水磨坊');
+      if(current==='0.3' && x===327){
+        assert.equal(await page.locator('#heading').textContent(),'鸡舍');
         await tap('close');
       }
     }

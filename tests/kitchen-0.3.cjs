@@ -1,136 +1,151 @@
-// WORK-036 · 真实计时。整段路线上只用触屏点按，读取存档仅用于断言。
+// WORK-036 修订 · 真实计时、触控输入。通过实际画到画布的落物位置操纵篮子。
 'use strict';
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { setTimeout: sleep } = require('node:timers/promises');
-const engine = process.argv[2] || 'chromium';
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const {setTimeout:sleep}=require('node:timers/promises');
+const engine=process.argv[2]||'chromium',out=process.argv[3];
 assert.ok(['chromium','webkit'].includes(engine));
-const out = process.argv[3];
-const url = pathToFileURL(path.resolve(process.argv[4] || path.join(__dirname,'../可玩版本/0.3/index.html'))).href;
-const browserType = require('playwright-core')[engine];
-const hero = engine === 'chromium' ? 'girl' : 'boy';
-const viewport = hero === 'girl' ? {width:844,height:390} : {width:852,height:393};
+const url=pathToFileURL(fs.realpathSync(process.argv[4]||path.join(__dirname,'../可玩版本/0.3/index.html'))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
-  const browser = await browserType.launch();
-  const ctx = await browser.newContext({viewport,deviceScaleFactor:2,isMobile:true,hasTouch:true,offline:true});
-  const report = {engine,version:browser.version(),hero,viewport,clock:'real',events:[],errors:[],pass:false};
-  const t0 = Date.now();
-  const record = (step,extra={}) => {
-    const ms = Date.now()-t0;
-    report.events.push({step,ms,...extra});
-    console.log(ms,step);
-  };
-  let page;
-  ctx.setDefaultTimeout(6000);
+  const browser=await require('playwright-core')[engine].launch();
+  const hero=engine==='chromium'?'girl':'boy';
+  const viewport=hero==='girl'?{width:844,height:390}:{width:852,height:393};
+  const ctx=await browser.newContext({viewport,hasTouch:true,isMobile:true,deviceScaleFactor:2,offline:true});
+  const report={engine,version:browser.version(),hero,viewport,clock:'real',events:[],errors:[],pass:false};
+  ctx.setDefaultTimeout(8500);
   ctx.on('request',r=>{if(/^https?:/.test(r.url()))report.errors.push(r.url());});
-  const open = async()=>{
+  await ctx.addInitScript(()=>{
+    window.drops=[];
+    const draw=CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
+      if(this.canvas.id==='catch'){
+        const m=this.getTransform(),src=img.src.split('/').pop();
+        if(src==='henhouse.png')window.drops=[];
+        else if(src==='workshops.png'||args[0]===741)
+          window.drops.push({x:m.e/2,y:m.f/2,bomb:src==='tools.png'});
+      }
+      return draw.call(this,img,...args);
+    };
+  });
+  const t0=Date.now();
+  let page;
+  const record=(step,values={})=>{
+    const ms=Date.now()-t0;
+    report.events.push({step,ms,...values});console.log(ms,step);
+  };
+  async function open(){
     page=await ctx.newPage();
     page.on('pageerror',e=>report.errors.push(e.message));
     await page.goto(url);await page.locator('#loading').waitFor({state:'hidden'});
-  };
-  const shot = async name=>{
+  }
+  const state=()=>page.evaluate(()=>Farm.state);
+  const tap=id=>page.locator('#'+id).tap();
+  async function snap(name){
     if(out)await page.screenshot({path:path.join(out,name+'.png')});
-  };
-  const state = ()=>page.evaluate(()=>Farm.state);
-  const raw = ()=>page.evaluate(()=>localStorage.getItem(Farm.key));
-  const tap = id=>page.locator('#'+id).tap();
-  const map = async target=>{
-    const p=await page.evaluate(i=>typeof i==='string'?Qingwan.site(i):Qingwan.center(i),target);
-    assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y).id,p),'world');
-    await page.touchscreen.tap(p.x,p.y);
-    if(typeof target==='string'){
-      await page.locator('#tab-'+target+'[aria-pressed=true]').waitFor();
-      const fits=await page.evaluate(()=>['#heading','#close','#panel',...Array.from(document.querySelectorAll('#content button'),b=>'#'+b.id)]
-        .every(sel=>{const a=document.querySelector(sel).getBoundingClientRect();return a.top>=0&&a.bottom<=innerHeight&&a.left>=0&&a.right<=innerWidth;}));
-      assert.ok(fits,'工坊和按钮必须完整可见');
+  }
+  async function map(i){
+    const {x,y}=await page.evaluate(i=>typeof i==='number'?Qingwan.center(i):Qingwan.site(i),i);
+    assert.equal(await page.evaluate(p=>document.elementFromPoint(p.x,p.y).id,{x,y}),'world');
+    await page.touchscreen.tap(x,y);
+    if(typeof i==='string')await page.locator('#tab-'+i+'[aria-pressed=true]').waitFor();
+  }
+  async function wheat(n){
+    for(let i=0;i<n;i++)await map(i);
+    const s=await state();
+    assert.equal(s.plots.filter(Boolean).length,n);
+    await sleep(Math.max(0,s.plots[n-1].plantedAt+10100-Date.now()));
+    for(let i=0;i<n;i++)await map(i);
+    assert.equal((await state()).inventory.wheat,s.inventory.wheat+n);
+  }
+  async function play(k){
+    await tap('make-'+k);await tap('startGame');
+    await page.locator('#pauseGame').waitFor();
+    if(k==='feed'){
+      await snap('03-sieve');
+      for(let i=0;i<5;i++)await page.locator('.kernel:not(:disabled)[aria-label="金色麦穗"]').first().tap();
+    }else if(k==='flour'){
+      await snap('04-mill');
+      for(let i=1;i<=12;i++)await page.locator('#quarter-'+(i%4)+'.next-turn').tap();
+    }else if(k==='egg'){
+      const start=Date.now();
+      const box=await page.locator('#catch').boundingBox();
+      let snapped=false,hitBomb=false,chosen=0;
+      while(await page.locator('#catch').count()){
+        assert.ok(Date.now()-start<34000,'鸡舍未按时结束');
+        const d=await page.evaluate(()=>window.drops.find(d=>d.y>242&&d.y<335));
+        if(d){
+          const x=d.bomb&&hitBomb?(d.x<500?874:126):d.x;
+          await page.touchscreen.tap(box.x+box.width*x/1000,box.y+box.height*.88);
+          if(d.bomb)chosen=Date.now();
+        }
+        const score=await page.locator('#score').textContent({timeout:180}).catch(()=>'');
+        if(/炸弹 [1-9]/.test(score))hitBomb=true;
+        if(!snapped && chosen){await snap('06-eggs');snapped=true;}
+        await sleep(52);
+      }
+      report.eggMs=Date.now()-start;
+      assert.ok(report.eggMs>=29700);
+      assert.ok(hitBomb,'需要实测炸弹命中');
+      await snap('07-egg-prize');
+    }else{
+      for(let i=0;i<3;i++){
+        if(i===1)await snap('09-cooking');
+        await page.waitForFunction(()=>{
+          const tip=document.querySelector('#heat b').getBoundingClientRect();
+          const zone=document.querySelector('#heat i').getBoundingClientRect();
+          return Math.abs(tip.x+tip.width/2-zone.x-zone.width/2)<zone.width*.19;
+        });
+        await tap('hitHeat');await sleep(520);
+      }
     }
-  };
-  const reload = async()=>{
-    const before=await raw();
-    await page.reload();await page.locator('#tray').waitFor();
-    assert.equal(await raw(),before);
-    assert.deepEqual(await state(),JSON.parse(before));
-  };
+    await page.locator('#finishGame').waitFor();await tap('finishGame');
+  }
   try{
     await open();await tap(hero);await tap('start');await tap('seed-wheat');
-    await shot('01-yard');
-    for(let i=0;i<7;i++)await map(i);
-    let s=await state();
-    assert.equal(s.coins,20);assert.equal(s.plots.filter(Boolean).length,7);
-    record('新档免费种 7 格小麦');
-    await sleep(Math.max(0,s.plots[6].plantedAt+10300-Date.now()));
-    await shot('02-wheat');
-    for(let i=0;i<7;i++)await map(i);
-    assert.equal((await state()).inventory.wheat,7);
-    await tap('order');await tap('deliver');await tap('expand');await tap('buy');
-    s=await state();
-    assert.deepEqual([s.plots.length,s.coins,s.inventory.wheat],[13,10,3]);
-    record('收获、交首单、扩田，剩小麦 3 份、金币 10');
-    for(const [id,cost] of [['mill',4],['coop',3],['stove',3]]){
-      await map(id);
-      if(id==='mill')await shot('03-build');
-      await tap('build');
-      const next=await state();
-      assert.equal(next.coins,s.coins-cost);assert.deepEqual(next.workshops[id],[]);
-      s=next;await tap('close');
-    }
-    assert.equal(s.coins,0);
-    record('逐座点地图建造，余额为零');
-    await page.waitForTimeout(180);await shot('04-built');
-    const empty=await raw();
-    await map('stove');await tap('source-pancake');
-    assert.equal(await page.locator('#tab-mill').getAttribute('aria-pressed'),'true');
-    assert.equal(await raw(),empty);
-    await tap('make-feed');await tap('make-flour');
-    await shot('05-queue');
-    s=await state();
-    assert.deepEqual(s.workshops.mill.map(j=>j.item),['feed','flour']);
-    assert.equal(s.inventory.wheat,0);
-    await tap('cancel-2');
-    assert.equal((await state()).inventory.wheat,2);
-    await tap('make-flour');
-    s=await state();
-    assert.equal(s.inventory.wheat,0);
-    assert.equal(s.workshops.mill[1].start,s.workshops.mill[0].start+4000);
-    record('缺料引导去磨坊，拌饲料、排队磨粉、退回 2 麦、重新排队');
-    const wake=s.workshops.mill[1].start+6400;
-    await page.close();
-    const closed=Date.now();
-    await sleep(Math.max(0,wake-Date.now()));
-    const offlineMs=Date.now()-closed;
-    await open();
-    s=await state();assert.deepEqual(s.workshops.mill,[]);
-    assert.deepEqual([s.inventory.wheat,s.inventory.feed,s.inventory.flour,s.coins],[0,1,1,0]);
-    await shot('06-offline');
-    await reload();await reload();
-    record('关闭页面后连续两项完成，重载两次未重复入库',{offlineMs});
-    await map('coop');await tap('make-egg');
-    assert.equal((await state()).inventory.feed,0);await shot('07-egg');await tap('close');
-    await page.waitForFunction(()=>Farm.state.inventory.egg===1,null,{timeout:11000});
-    record('饲料喂鸡，鸡蛋入库');
-    await map('stove');await shot('08-recipe');await tap('make-pancake');
-    s=await state();assert.deepEqual([s.inventory.egg,s.inventory.flour,s.coins],[0,0,0]);
-    await tap('close');await page.waitForTimeout(300);await shot('09-baking');
-    await page.waitForFunction(()=>Farm.state.inventory.pancake===1,null,{timeout:9000});
-    s=await state();
-    assert.deepEqual(Object.values(s.inventory),[0,0,0,0,0,0,1]);
-    assert.ok(s.baked);assert.equal(s.coins,0);
-    assert.equal(await page.locator('#warehouse b').textContent(),'1');
-    await reload();await tap('warehouse');await shot('10-pancake');
-    assert.match(await page.locator('#content').textContent(),/鸡蛋饼 × 1/);
+    await snap('01-yard');
+    await map('mill');await snap('02-requirements');
+    assert.equal(await page.locator('#build').count(),0);await tap('close');
+    assert.deepEqual((await state()).workshops,{mill:null,coop:null,stove:null});
+    await wheat(12);await tap('order');await tap('deliver');await tap('expand');await tap('buy');
+    await wheat(9);
+    assert.equal((await state()).inventory.wheat,17);
+    await tap('warehouse');
+    for(let i=0;i<11;i++){await tap('sell-wheat');await tap('sellOne');}
+    await tap('close');
+    assert.equal((await state()).coins,32);
+    record('新档两轮种收 21 麦，交 4、卖 11、扩田，余 32 金币和 6 麦');
+    await map('mill');await tap('build');await play('feed');await play('feed');await play('flour');
+    const pending=await state();assert.equal(pending.inventory.wheat,0);
+    await snap('05-queue');
+    const wake=pending.workshops.mill.at(-1).start+6300;
+    await page.close();const closed=Date.now();await sleep(Math.max(0,wake-Date.now()));report.offlineMs=Date.now()-closed;
+    await open();let s=await state();
+    assert.deepEqual([s.inventory.feed,s.inventory.flour,s.coins],[2,1,22]);
+    await page.reload();await page.locator('#tray').waitFor();assert.deepEqual(await state(),s);
+    record('筛麦两次，转磨三圈，关闭页面后装袋和过筛完成，刷新无重复');
+    await map('coop');await tap('build');
+    assert.equal((await state()).inventory.feed,1);
+    await play('egg');s=await state();
+    assert.ok(s.inventory.egg>=1&&s.inventory.egg<=3);assert.equal(s.inventory.feed,0);
+    record('喂鸡接蛋满 30 秒，命中炸弹后继续接蛋',{eggs:s.inventory.egg});
+    await tap('close');await map('stove');await snap('08-stove');
+    await tap('build');
+    assert.deepEqual((await state()).inventory,s.inventory);assert.equal((await state()).coins,0);
+    await play('pancake');await tap('close');
+    await snap('10-built');await page.waitForFunction(()=>Farm.state.inventory.pancake===1);
+    await page.reload();await page.locator('#tray').waitFor();await tap('warehouse');await snap('11-pancake');
+    const end=await state();
+    assert.equal(end.inventory.pancake,1);assert.equal(end.inventory.flour,0);assert.equal(end.inventory.egg,s.inventory.egg-1);
+    assert.equal(end.coins,0);assert.ok(end.baked);
     report.firstCakeMs=Date.now()-t0;
-    record('零金币烙成一份鸡蛋饼，刷新后库存不变',{inventory:s.inventory});
-    await tap('sell-pancake');await tap('sellOne');
-    s=await state();assert.equal(s.coins,15);assert.equal(s.inventory.pancake,0);
-    await reload();record('仓库售饼，重载后仍有 15 金币');
-    assert.deepEqual(report.errors,[]);
-    report.pass=true;
+    record('建灶保留食材，三次控火后鸡蛋饼入库，刷新一致',{inventory:end.inventory});
+    await tap('sell-pancake');await tap('sellOne');assert.equal((await state()).coins,15);
+    assert.deepEqual(report.errors,[]);report.pass=true;
   }catch(e){
     report.errors.push(e.message);
-    if(page&&!page.isClosed())await shot('failure').catch(()=>{});
+    if(page&&!page.isClosed())await snap('failure').catch(()=>{});
     throw e;
   }finally{
     if(out)fs.writeFileSync(path.join(out,'kitchen.json'),JSON.stringify(report,null,2)+'\n');

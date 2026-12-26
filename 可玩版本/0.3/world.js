@@ -11,6 +11,8 @@
     coin:[1118,403,286,286], barn:[10,729,378,347], shovel:[426,738,274,323],
     list:[733,730,304,329], daisy:[1081,747,364,296],
     glass:[41,98,563,520,'garden'], coop:[632,78,578,552,'garden'],
+    basket:[35,180,576,360,'tools'],bomb:[741,55,478,493,'tools'],
+    stone:[47,693,494,491,'tools'],pan:[630,713,609,460,'tools'],
     mill:[12,95,637,648,'workshops'], stove:[651,136,583,607,'workshops'],
     feed:[12,852,302,315,'workshops'], flour:[333,859,294,307,'workshops'],
     egg:[650,890,218,269,'workshops'], pancake:[886,894,360,274,'workshops'],
@@ -105,7 +107,7 @@
       size:55+(i*17)%18
     }));
     const tiles=Farm.state.plots.map((_,i)=>tile(i,g));
-    const paths=YardPaths(tiles,r,flowers);
+    const paths=YardPaths(tiles,r,flowers,Farm.state.workshops);
     const home=rows===3?{x:377,y:518}:{x:346,y:527};
     const hero=Farm.state.hero;
     farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-field'],paths,home,reduced,images.back);
@@ -179,7 +181,7 @@
     sprite(c,'home',intro?278:416,intro?445:411,intro?566:563);
     shade(c,147,546,136,62);sprite(c,'glass',147,588,247);
     if(intro){
-      shade(c,313,789,148,69);sprite(c,'coop',312,858,277);
+      sprite(c,'daisy',297,800,120);sprite(c,'daisy',374,809,78);
       sprite(c,'fence',579,845,300);
       sprite(c,'fence',1090,845,300,Infinity,true);
       sprite(c,'mailbox',1270,478,158);
@@ -197,9 +199,18 @@
     coop: {x:311,y:802,size:246},
     stove:{x:1492,y:693,size:204}
   };
+  const markers={mill:{x:1245,y:385},coop:{x:315,y:703},stove:{x:1455,y:613}};
+  function siteCenter(id){
+    const {x,y,size}=sites[id];
+    return screen(Farm.state.workshops[id]?{x,y:y-size*.44}:markers[id]);
+  }
   function siteAt(p){
     const pos=world(p);
     return Object.keys(sites).find(id=>{
+      if(!Farm.state.workshops[id]){
+        const p=markers[id];
+        return Math.abs(p.x-pos.x)<108 && Math.abs(p.y-pos.y)<55;
+      }
       const {x,y,size}=sites[id], dx=Math.abs(pos.x-x), dy=y-pos.y;
       return (dx<=size*.48 && dy>=0 && dy<size*.92) || (dx<96 && dy>=-48 && dy<=22);
     });
@@ -208,16 +219,25 @@
     for(const [id,{x,y,size}] of Object.entries(sites)){
       const jobs=Farm.state.workshops[id], job=jobs?.[0], built=!!jobs;
       const name=Farm.stations[id].name;
-      c.save();c.translate(x,y);
-      shade(c,0,-22,size*.57,size*.23);
       if(!built){
-        // 地基与小比例样图留在地块上，建成后换成实景。
-        diamond(c,0,-28,size*.237);
-        c.fillStyle='#fee7a680';c.fill();
-        c.strokeStyle='#fff9cf';c.lineWidth=4;c.setLineDash([11,7]);c.stroke();c.setLineDash([]);
-        c.globalAlpha=.89;
+        // 地图未建造时只放施工木牌，不绘制缩小图、半透明建筑或地基。
+        const m=markers[id], width=94+name.length*30;
+        c.save();c.translate(m.x,m.y);
+        shade(c,0,48,54,11);
+        c.fillStyle='#82431a';c.fillRect(-10,12,20,38);
+        c.fillStyle='#d89040';c.fillRect(-6,13,9,34);
+        c.beginPath();c.roundRect(-width/2,-29,width,60,19);
+        const wood=c.createLinearGradient(0,-29,0,31);
+        wood.addColorStop(0,'#fff9cc');wood.addColorStop(1,'#ffc966');
+        c.fillStyle=wood;c.lineWidth=6;c.strokeStyle='#914714';c.fill();c.stroke();
+        sprite(c,'shovel',-width/2+28,23,54,61);
+        c.textAlign='center';c.textBaseline='middle';
+        c.font='900 28px "PingFang SC",system-ui';c.fillStyle='#743812';
+        c.fillText('建'+name,24,1);c.restore();
+        continue;
       }
-      sprite(c,id,0,built?0:-18,size*(built?1:.78));c.globalAlpha=1;
+      c.save();c.translate(x,y);
+      shade(c,0,-22,size*.57,size*.23);sprite(c,id,0,0,size);
       if(job && !reduced){
         if(id==='stove'){
           for(let n=0;n<3;n++){
@@ -232,25 +252,21 @@
         }
       }
       c.translate(0,10);
-      const width=job?166:built?name.length*30+54:name.length*30+88;
+      const width=job?166:name.length*30+54;
       c.beginPath();c.roundRect(-width/2,-24,width,54,26);
       c.fillStyle='#7e421a';c.fill();c.translate(0,-4);
       c.beginPath();c.roundRect(-width/2,-24,width,52,25);
       const fill=c.createLinearGradient(0,-23,0,27);
-      fill.addColorStop(0,built?'#fffef6':'#fff999');fill.addColorStop(1,built?'#ffe5aa':'#ffb516');
+      fill.addColorStop(0,'#fffef6');fill.addColorStop(1,'#ffe5aa');
       c.fillStyle=fill;c.fill();c.lineWidth=4;c.strokeStyle='#87471e';c.stroke();
       c.textAlign='center';c.textBaseline='middle';c.font='900 29px "PingFang SC",system-ui';
-      if(!built){
-        oval(c,-width/2+28,1,20,20,'#72b61c');c.lineWidth=3;c.strokeStyle='#fffbe5';c.stroke();
-        c.fillStyle='#fff';c.fillRect(-width/2+25,-12,6,26);c.fillRect(-width/2+15,-2,26,6);
-      }
       c.fillStyle='#6a3514';
       if(job){
         sprite(c,job.item,-47,21,49,46);
         const left=Math.max(0,Farm.finish(job)-Date.now());
         c.fillText(Math.ceil(left/1000)+' 秒',23,0);
         c.fillStyle='#80bd1f';c.fillRect(-57,19,114*clamp(1-left/(1000*Farm.recipes[job.item].seconds),0,1),6);
-      }else c.fillText(name,built?0:18,1);
+      }else c.fillText(name,0,1);
       c.restore();
     }
   }
@@ -485,7 +501,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['river','home','garden','produce','workshops','girl-actions','boy-actions','back','boy-field','girl-field','boy','girl','logo'].map(async name=>{
+    await Promise.all(['river','home','garden','produce','workshops','tools','henhouse','girl-actions','boy-actions','back','boy-field','girl-field','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();
@@ -511,5 +527,5 @@
     paint(performance.now());
   }
   window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
-    site:id=>{const {x,y,size}=sites[id];return screen({x,y:y-size*.44});},actor:()=>farmer?.inspect()});
+    site:siteCenter, rebuild:()=>{buildYard();dirty=true;},sprite,actor:()=>farmer?.inspect()});
 })();

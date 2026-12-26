@@ -169,7 +169,15 @@
   function productionHint(s){
     const {mill,coop,stove}=s.workshops;
     if(s.baked)return '';
-    if(!mill)return '点河边的水磨坊，开始做鸡蛋饼';
+    const first=!mill?'mill':!coop?'coop':!stove?'stove':null;
+    if(first){
+      const req=farm.requirement(s,first);
+      if(req.go==='warehouse')return req.error+'，去仓库卖些小麦';
+      if(req.go==='wheat')return '建磨坊'+req.error+'，先种些小麦';
+      if(first==='mill')return '点河边木牌，建一座水磨坊';
+      if(first==='coop')return req.go?(mill.some(j=>j.item==='feed')?'饲料装袋后，就能去建鸡舍':'去水磨坊筛麦，备 1 份饲料建鸡舍'):'点左下木牌建鸡舍';
+      if(!req.error)return '点右侧木牌建灶台，备好的食材会保留';
+    }
     if(stove?.length)return '鸡蛋饼快出锅了，做好自动入库';
     const egg=amount('egg')||coop?.length, flour=amount('flour')||mill.some(j=>j.item==='flour');
     const feed=amount('feed')||mill.some(j=>j.item==='feed');
@@ -179,7 +187,7 @@
     if(!egg && amount('feed'))return '点左下鸡舍，给母鸡喂饲料';
     if(!flour)return '点水磨坊，用 2 份小麦磨面粉';
     if(!coop)return '点左下鸡舍，准备养鸡';
-    if(!stove)return '点右侧灶台，准备烙饼';
+
     if(!egg)return '饲料做好后，在鸡舍喂鸡';
     if(!amount('egg')||!amount('flour'))return '等鸡蛋和面粉入库，就能烙饼了';
     return '材料齐了！点右侧灶台做鸡蛋饼';
@@ -208,6 +216,25 @@
     }
     tick();
   }
+  function project(id){
+    const s=farm.state,site=farm.stations[id],req=farm.requirement(s,id);
+    const prev=site.requires,unlocked=prev?!!s.workshops[prev]:s.plots.length>=13;
+    const title=prev?'建成'+farm.stations[prev].name:'开出第 13 格田';
+    const row=(ok,text)=>'<p class="'+(ok?'good':'warn')+'">'+(ok?'✓':'○')+' '+text+'</p>';
+    const parts=Object.entries(site.stock||site.parts).map(([k,n])=>
+      row(amount(k)>=n,art(k)+farm.goods[k].name+'　'+amount(k)+' / '+n+(site.stock?'<small>仅查验</small>':''))).join('');
+    const action=({wheat:'去种麦',expand:'去扩田',warehouse:'去出售',mill:'去磨坊',coop:'去鸡舍'})[req.go];
+    return '<div class="project">'+art(id)+'<section>'+row(unlocked,title)+
+      row(s.coins>=site.cost,art('coin')+'金币　'+s.coins+' / '+site.cost)+parts+'</section></div>'+
+      '<div class="caption">'+({mill:'建好后可以筛麦做饲料，也能转磨制粉。',coop:'用一份饲料安顿母鸡，再喂食就能玩 30 秒接蛋。',stove:'建成只扣金币，鸡蛋和面粉留给第一张饼。'})[id]+'</div>'+
+      '<div class="build">'+(req.error?'<span class="warn">'+req.error+'</span>'+act('fund',action,'sub'):act('build','建造'+site.name))+'</div>';
+  }
+  function goSource(k){
+    if(k==='wheat'){close();select('wheat');scene.reset();toast('小麦免费，种下后 10 秒成熟');}
+    else if(k==='expand')expand();
+    else if(k==='warehouse')warehouse();
+    else workshop(k);
+  }
   function workshop(id){
     const s=farm.state, site=farm.stations[id], jobs=s.workshops[id];
     const tabs=Object.entries(farm.stations).map(([key,station])=>{
@@ -222,15 +249,16 @@
         '<span class="'+(amount(k)<n?'warn':'good')+'">'+art(k)+farm.goods[k].name+' '+amount(k)+' / '+n+'</span>').join('');
       const button=!jobs?'':jobs.length>=farm.capacity?'<button class="sub" disabled>队列已满</button>':
         missing?act('source-'+item,missing==='wheat'?'去种小麦':'去'+farm.stations[farm.recipes[missing].station].name,'sub'):
-        act('make-'+item,jobs.length?'加入队列':({feed:'拌饲料',flour:'磨面粉',egg:'喂鸡',pancake:'烙饼'})[item]);
+        act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item]);
       return '<div class="recipe">'+art(item)+'<div class="product">'+r.name+
-        '<small>'+r.seconds+' 秒 · 库存 '+amount(item)+'</small></div><div class="chips">'+chips+'</div>'+button+'</div>';
+        '<small>'+(item==='egg'?'30 秒':({feed:'装袋',flour:'过筛',pancake:'焖香'})[item]+r.seconds+'秒')+' · 存 '+amount(item)+'</small></div><div class="chips">'+chips+'</div>'+button+'</div>';
     }).join('');
     let controls;
     if(!jobs){
-      const short=site.cost-s.coins;
-      controls='<div class="build"><div class="reward">'+art('coin')+'建造需 '+site.cost+' 金币　现有 '+s.coins+'</div>'+
-        (short>0?act('fund','还差 '+short+' 金币 · 去出售','sub'):act('build','建造'+site.name))+'</div>';
+      controls=project(id);
+    }else if(id==='coop'){
+      controls='<div class="egg-bonus">'+art('basket')+'接蛋 30 秒　·　满 3 / 7 / 12 分，得 1 / 2 / 3 枚鸡蛋</div>'+
+        '<div class="caption">拖动篮子接蛋，躲开炸弹。失败或退出不扣饲料。</div>';
     }else{
       const slots=Array.from({length:farm.capacity},(_,i)=>{
         const job=jobs[i];
@@ -245,24 +273,24 @@
     }
     modal(site.name,'<div class="tabs">'+tabs+'</div>'+
       '<div class="trail">'+art('wheat')+'1 小麦 → 饲料 → 鸡蛋　＋　2 小麦 → 面粉　＝'+art('pancake')+'鸡蛋饼</div>'+
-      '<div class="book"><div class="legend">每次产出 1 份　·　原料显示「库存 / 所需」</div>'+cards+'</div>'+controls);
+      (jobs?'<div class="book"><div class="legend">过关才消耗原料　·　库存 / 所需</div>'+cards+'</div>':'')+controls);
     $('panel').classList.add('wide','workshop');
     refreshPanel=()=>workshop(id);
     for(const key of Object.keys(farm.stations))on('tab-'+key,()=>workshop(key));
     function run(result,message){
       if(!success(result))return;
+      if(message && !jobs)scene.rebuild();
       workshop(id);
       if(message)toast(message,1400);
       else arrival(result.produced);
     }
     if($('build'))on('build',()=>run(farm.build(id),site.name+'建好了！'));
-    if($('fund'))on('fund',warehouse);
+    if($('fund'))on('fund',()=>goSource(farm.requirement(farm.state,id).go||id));
     for(const [item,r] of list){
-      if($('make-'+item))on('make-'+item,()=>run(farm.enqueue(item)));
+      if($('make-'+item))on('make-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id)}));
       if($('source-'+item))on('source-'+item,()=>{
         const k=Object.keys(r.inputs).find(k=>amount(k)<r.inputs[k]);
-        if(k==='wheat'){close();select('wheat');scene.reset();toast('小麦免费，种下后 10 秒成熟');}
-        else workshop(k?farm.recipes[k].station:id);
+        goSource(k==='wheat'?k:k?farm.recipes[k].station:id);
       });
     }
     for(const job of jobs?.slice(1)||[]){
@@ -302,7 +330,7 @@
   function settings(){
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
-      '<p class="note">点建筑建造和加工，仓库可查鸡蛋饼食谱。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
+      '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('again','重新选角','sub')+act('resume','继续游戏')+'</div><p class="note">晴湾小镇 · 0.3</p>');
     on('again',()=>confirmReset(false));on('resume',close);
   }
@@ -323,7 +351,8 @@
       modal('存档提示','<p>'+result.error+'</p><div class="actions">'+
         (broken?act('discard','清档重开','sub'):'')+act('retry','重新读取')+'</div>',false);
       if(broken)on('discard',()=>confirmReset(true));on('retry',load);
-    }else arrival(result.produced);
+    }else if(result.returned)toast('旧鸡舍已退回饲料 × '+result.returned+'，去鸡舍接蛋吧',3500);
+    else arrival(result.produced);
   }
   async function boot(){
     $('tray').innerHTML=seeds.map(([k,c])=>act('seed-'+k,art(k)+'<span>'+c.name+'<small>'+

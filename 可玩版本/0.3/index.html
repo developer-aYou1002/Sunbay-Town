@@ -7,10 +7,11 @@
 <title>晴湾小镇 · 河畔小院</title>
 <link rel="icon" href="assets/girl.png">
 <link rel="stylesheet" href="town.css">
+<link rel="stylesheet" href="games.css">
 </head>
 <body>
 <main id="play">
-  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点水磨坊、鸡舍与灶台建造和加工"></canvas>
+  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏"></canvas>
   <div id="veil" hidden></div>
   <div id="ui">
     <section id="welcome" hidden aria-label="选择主角">
@@ -53,10 +54,12 @@
   <div id="rotate"><img src="assets/logo.png" alt="晴湾小镇"><svg viewBox="0 0 100 80" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><rect x="9" y="25" width="82" height="46" rx="8"/><path d="M81 45v6M23 14Q45 -4 69 12m-1-8 2 10-11 1"/></svg>横过屏幕，来晴湾种田吧</div>
 </main>
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0"><symbol viewBox="0 0 30 40" id="chevron"><path d="M7 7 21 20 7 33" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/></symbol></svg>
+<script src="craft.js"></script>
 <script src="farm.js"></script>
 <script src="paths.js"></script>
 <script src="farmer.js"></script>
 <script src="world.js"></script>
+<script src="games.js"></script>
 <script src="town.js"></script>
 </body>
 </html>

@@ -7,7 +7,8 @@ const { resolve } = require('node:path');
 const vm = require('node:vm');
 const version = process.env.SUNBAY_VERSION || '0.1';
 assert.ok(['0.1','0.2','0.3'].includes(version));
-const game = readFileSync(resolve(__dirname, '../可玩版本', version, 'farm.js'), 'utf8');
+const game = (version==='0.3'?['craft.js','farm.js']:['farm.js'])
+  .map(file=>readFileSync(resolve(__dirname,'../可玩版本',version,file),'utf8')).join('\n');
 const key = version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
@@ -32,7 +33,7 @@ function setup() {
           }
         }
       };
-      vm.runInNewContext(game, { window, Date: class extends Date { static now() { return time; } } });
+      vm.runInNewContext(game, { window, performance:{now:()=>time}, Date: class extends Date { static now() { return time; } } });
       return window.Farm;
     }
   };
@@ -261,122 +262,134 @@ test('另一标签页修改或损坏存档后拒绝旧快照写入', () => {
 });
 
 if (version === '0.3') {
-  function kitchen(n=12) {
-    const env = setup(), f = env.open();
-    f.load();
-    success(f.start('girl'));
-    success(f.plant(ids(n), 'wheat'));
-    env.tick(10000);
-    success(f.harvest(ids(n)));
-    for (const id of ['mill','coop','stove']) success(f.build(id));
-    return { env, f };
+  function fresh(){
+    const env=setup(),f=env.open();f.load();success(f.start('girl'));
+    return {env,f};
   }
-  test('建造去重、拒绝缺钱与未建先做，非法配方或缺料不扣款', () => {
-    const env = setup(), f = env.open();
-    f.load();success(f.start('boy'));
-    rejected(f.enqueue('feed'));
-    rejected(f.build('__proto__'));
-    success(f.build('coop'));
-    const s = success(f.plant(ids(4), 'tomato'));
-    assert.equal(s.coins,1);
-    const writes=env.writes;
-    rejected(f.build('coop'));rejected(f.build('mill'));rejected(f.enqueue('egg'));
-    for (const item of ['toString','wheat','__proto__',null,['egg']]) rejected(f.enqueue(item));
-    assert.equal(f.state,s);assert.equal(env.writes,writes);
-  });
-  test('三格排队、取消中间项退原料、后续提前、已开工与重复取消拒绝', () => {
-    const {env,f}=kitchen();
-    const before=f.state;
-    for(const item of ['feed','flour','feed']) success(f.enqueue(item));
-    rejected(f.enqueue('flour'));rejected(f.cancelJob(1));
-    const [a,b,c]=f.state.workshops.mill;
-    assert.equal(c.start,b.start+6000);
-    env.tick(3999);
-    const after=success(f.cancelJob(b.id));
-    assert.equal(after.inventory.wheat,before.inventory.wheat-2);
-    assert.equal(after.workshops.mill[1].start,a.start+4000);
-    rejected(f.cancelJob(b.id));
-    env.tick(1);
-    rejected(f.cancelJob(c.id));
+  // 用早期合法存档单独测试每个环节，真实新档建造路线另由浏览器跑通。
+  function kitchen(){
+    const {env,f}=fresh();
+    const s=JSON.parse(env.store.get(key));
+    s.workshops={mill:[],coop:[],stove:[]};
+    Object.assign(s.inventory,{wheat:8,feed:2,flour:2,egg:2});
+    env.store.set(key,JSON.stringify(s));success(f.load());
+    return {env,f};
+  }
+  const start=(f,item)=>{
+    const result=f.beginGame(item);success(result);return result.game;
+  };
+  const pick=g=>g.read().grain.forEach((k,i)=>{if(k==='wheat')g.input('pick',i);});
+  const turn=g=>{for(let i=1;i<=12;i++)g.input('quarter',i%4);};
+  function cook(g,env){
+    for(let i=0;i<500&&!g.read().done;i++){
+      const r=g.read();
+      if(Math.abs(r.pointer-r.target)<.07)g.input('heat');
+      env.tick(20);
+    }
+  }
+  function catchEggs(g,env,n=30000){
+    for(let t=0;t<n;t+=50){
+      const d=g.read().falling.find(d=>d.y>240&&d.y<340);
+      if(d)g.input('move',d.bomb?(d.x<500?874:126):d.x);
+      env.tick(50);
+    }
+  }
+  function play(f,item){
+    const g=start(f,item);
+    if(item==='feed')pick(g);else turn(g);
+    return success(g.claim());
+  }
+  test('开局空地、扩田与材料门槛、建造去重、缺金币和缺料保护',()=>{
+    const {env,f}=fresh();
+    for(const id of ['mill','coop','stove','__proto__'])rejected(f.build(id));
+    assert.equal(f.state.coins,20);rejected(f.beginGame('feed'));
+    finishFirst(env,f);rejected(f.build('mill'));
+    success(f.plant(ids(5),'wheat'));env.tick(10000);success(f.harvest(ids(5)));
+    env.denyWrite=true;rejected(f.build('mill'));env.denyWrite=false;
+    assert.equal(f.state.inventory.wheat,5);
+    success(f.build('mill'));rejected(f.build('mill'));
+    assert.deepEqual([f.state.inventory.wheat,f.state.coins],[3,0]);
+    play(f,'feed');env.tick(4000);rejected(f.build('coop'));
     assert.equal(f.state.inventory.feed,1);
-    assert.equal(f.state.inventory.wheat,10);
-    assert.equal(f.state.workshops.mill[0].id,c.id);
+    rejected(f.beginGame('egg'));rejected(f.beginGame('__proto__'));
   });
-  test('到期先结算，正好到点可投喂、跨工坊做饼、即刻售出，每次仅写一笔', () => {
-    const {env,f}=kitchen(3);
-    success(f.enqueue('feed'));success(f.enqueue('flour'));
-    const writes=env.writes;
-    env.tick(4000);success(f.enqueue('egg'));
-    assert.equal(env.writes,writes+1);
-    env.tick(8000);success(f.enqueue('pancake'));
-    assert.equal(env.writes,writes+2);
-    env.tick(6000);success(f.sell('pancake',1));
-    assert.equal(env.writes,writes+3);assert.equal(f.state.coins,25);
-    assert.deepEqual(Object.values(f.state.inventory),Array(7).fill(0));
-    assert.equal(f.state.baked,true);
-    rejected(f.sell('pancake',1));
+  test('筛错两次、退出、未过关与过期票据都无奖励，写入失败可以重试',()=>{
+    const {env,f}=kitchen(),s=f.state;
+    const bad=start(f,'feed');
+    bad.read().grain.forEach((k,i)=>{if(k==='shoot')bad.input('pick',i);});
+    assert.equal(bad.read().reward,0);rejected(bad.claim());
+    const a=start(f,'feed');rejected(a.claim());pick(a);a.abort();rejected(a.claim());
+    const old=start(f,'feed');pick(old);const b=start(f,'feed');rejected(old.claim());
+    pick(b);env.denyWrite=true;rejected(b.claim());assert.equal(f.state,s);
+    env.denyWrite=false;success(b.claim());rejected(b.claim());
+    assert.equal(f.state.inventory.wheat,7);assert.equal(f.enqueue,undefined);
   });
-  test('材料只够一半时保留面粉，等待中的鸡蛋饼取消后两种原料都退回', () => {
-    const {env,f}=kitchen(6);
-    success(f.enqueue('flour'));success(f.enqueue('flour'));success(f.enqueue('feed'));
-    env.tick(12000);rejected(f.enqueue('pancake'));
-    assert.equal(f.state.inventory.flour,2);
-    env.tick(4000);success(f.enqueue('egg'));success(f.enqueue('feed'));
-    env.tick(4000);success(f.enqueue('egg'));
-    env.tick(12000);success(f.enqueue('pancake'));
-    const before=f.state;
-    const two=success(f.enqueue('pancake'));
-    const after=success(f.cancelJob(two.workshops.stove[1].id));
-    assert.deepEqual(after.inventory,before.inventory);
-    assert.deepEqual(after.workshops,before.workshops);
-    assert.equal(after.coins,before.coins);
-  });
-  test('离线多队列一次入库，重复刷新与时钟回拨不重复生产', () => {
+  test('转磨反转和来回抖动不累计，三圈成功，取消中间项和到点拒退',()=>{
     const {env,f}=kitchen();
-    success(f.enqueue('feed'));success(f.enqueue('feed'));
-    env.tick(8000);
-    success(f.enqueue('egg'));success(f.enqueue('egg'));
-    success(f.enqueue('flour'));success(f.enqueue('feed'));
-    const writes=env.writes;
-    env.tick(86400000);
-    const restored=env.open();
-    const s=success(restored.load());
-    assert.deepEqual(Object.values(s.inventory),[7,0,0,1,1,2,0]);
-    env.tick(-3600000);success(restored.settle());success(restored.load());
-    assert.equal(env.writes,writes+1);
-    assert.deepEqual(restored.state,s);
-    rejected(f.settle());
-    assert.deepEqual(JSON.parse(env.store.get(key)),JSON.parse(JSON.stringify(s)));
-  });
-  test('队列写入、退料、离线结算与连带操作写失败均回滚，重试只结算一次', () => {
-    const {env,f}=kitchen();
-    success(f.enqueue('feed'));success(f.enqueue('flour'));
-    const initial=f.state, raw=env.store.get(key);
-    env.denyWrite=true;
-    rejected(f.enqueue('flour'));rejected(f.cancelJob(2));
-    env.tick(4000);
-    rejected(f.enqueue('egg'));rejected(f.settle());
-    assert.equal(f.state,initial);assert.equal(env.store.get(key),raw);
-    const retry=env.open();rejected(retry.load());
-    assert.equal(retry.state.inventory.feed,0);
-    env.denyWrite=false;success(retry.enqueue('egg'));
-    assert.equal(retry.state.inventory.feed,0);
-    env.tick(8000);success(retry.load());success(retry.load());
-    assert.equal(retry.state.inventory.egg,1);assert.equal(retry.state.inventory.flour,1);
-  });
-  test('坏队列不会自动发货或覆盖原文', () => {
-    const {env,f}=kitchen();
-    success(f.enqueue('feed'));success(f.enqueue('flour'));
+    play(f,'feed');
+    const g=start(f,'flour');
+    for(let i=0;i<30;i++){g.input('turn',0);g.input('turn',.5);}
+    rejected(g.claim());g.input('release');
+    for(let i=0;i<=60;i++)g.input('turn',i*Math.PI/10);
+    success(g.claim());play(f,'feed');
+    rejected(f.beginGame('flour'));
+    env.tick(3999);success(f.cancelJob(2));
     const [a,b]=f.state.workshops.mill;
-    const base=env.store.get(key);
-    env.tick(99999);
-    for(const jobs of [[a,a],[a,{...b,id:a.id}],[a,{...b,start:a.start}], [{...a,item:'egg'}],
-        [{...a,item:'toString'}],[{...a,start:-1}],[null],{},[a,b,a,b]]){
-      const s=JSON.parse(base);
-      s.workshops.mill=jobs;
-      const raw=JSON.stringify(s);
-      env.store.set(key,raw);
-      assert.equal(f.load().status,'broken');rejected(f.settle());
+    assert.equal(b.start,a.start+4000);assert.equal(f.state.inventory.wheat,6);
+    env.tick(1);rejected(f.cancelJob(b.id));
+    assert.equal(f.state.inventory.feed,3);assert.equal(f.state.workshops.mill[0].id,3);
+  });
+  test('鸡舍不离线发蛋，暂停停止计时，30 秒有效时间后只领取一次',()=>{
+    const {env,f}=kitchen();
+    const empty=start(f,'egg');env.tick(30000);rejected(empty.claim());
+    assert.equal(f.state.inventory.feed,2);assert.equal(f.state.inventory.egg,2);
+    const g=start(f,'egg');
+    g.pause(true);env.tick(120000);g.pause(false);
+    assert.equal(g.read().elapsed,0);
+    catchEggs(g,env,29950);env.tick(49);rejected(g.claim());
+    assert.equal(g.read().done,false);env.tick(1);
+    assert.equal(g.read().reward,3);
+    env.denyWrite=true;rejected(g.claim());assert.equal(f.state.inventory.egg,2);
+    env.denyWrite=false;success(g.claim());rejected(g.claim());
+    assert.deepEqual([f.state.inventory.feed,f.state.inventory.egg],[1,5]);
+  });
+  test('旧鸡舍过期和未开工项都退料，落盘失败不生效，普通队列照常结算',()=>{
+    const {env,f}=kitchen();
+    play(f,'feed');play(f,'flour');
+    const raw=JSON.parse(env.store.get(key));
+    const start=raw.workshops.mill[0].start;
+    raw.workshops.coop=[{id:3,item:'egg',start},{id:4,item:'egg',start:start+8000}];
+    raw.nextJob=5;const text=JSON.stringify(raw);
+    env.store.set(key,text);env.tick(10000);env.denyWrite=true;
+    rejected(f.load());assert.equal(env.store.get(key),text);
+    env.denyWrite=false;const before=env.writes;success(f.load());success(f.load());
+    assert.equal(env.writes,before+1);
+    assert.deepEqual([f.state.inventory.feed,f.state.inventory.egg,f.state.inventory.flour],[5,2,3]);
+    assert.equal(f.state.workshops.coop.length,0);
+  });
+  test('三次失手不扣料，控火成功后取消第二张饼退回两种料，过期连带出售失败回滚',()=>{
+    const {env,f}=kitchen(),s=f.state;
+    const bad=start(f,'pancake');
+    for(let i=0;i<3;i++){bad.input('heat');env.tick(3000);}
+    rejected(bad.claim());assert.equal(f.state,s);
+    const a=start(f,'pancake');cook(a,env);const one=success(a.claim());
+    const b=start(f,'pancake');cook(b,env);success(b.claim());
+    rejected(f.beginGame('pancake'));success(f.cancelJob(2));
+    assert.deepEqual(f.state.inventory,one.inventory);
+    env.tick(6000);const before=f.state;
+    env.denyWrite=true;rejected(f.sell('pancake',1));assert.equal(f.state,before);
+    env.denyWrite=false;success(f.sell('pancake',1));rejected(f.sell('pancake',1));
+    assert.equal(f.state.coins,35);
+  });
+  test('坏队列保留原文，多页同时完成不能覆盖新进度',()=>{
+    const {env,f}=kitchen(),other=env.open();other.load();
+    const a=start(other,'flour');turn(a);
+    play(f,'feed');play(f,'flour');rejected(a.claim());
+    const base=env.store.get(key),[x,y]=f.state.workshops.mill;
+    for(const jobs of [[x,x],[x,{...y,id:x.id}],[x,{...y,start:x.start}],[{...x,item:'egg'}],
+      [{...x,item:'toString'}],[{...x,start:-1}],[null],{},[x,y,x,y]]){
+      const s=JSON.parse(base);s.workshops.mill=jobs;const raw=JSON.stringify(s);
+      env.store.set(key,raw);assert.equal(f.load().status,'broken');rejected(f.settle());
       assert.equal(env.store.get(key),raw);
     }
   });
