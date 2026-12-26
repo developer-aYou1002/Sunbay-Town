@@ -143,7 +143,10 @@
     cam.z=clamp(z,far,2.25);
     cam.x=anchor.x-(p.x-w/2)/zoom();cam.y=anchor.y-(p.y-h/2)/zoom();keepInBounds();
   }
-  function cancel(){pointers.clear();gesture=null;hover=-1;dirty=true;lastTick=-1;}
+  function cancel(){
+    gesture?.handle?.rollback?.();
+    pointers.clear();gesture=null;hover=-1;dirty=true;lastTick=-1;
+  }
   function resize(){
     w=innerWidth;h=innerHeight;pixel=Math.min(2,devicePixelRatio||1);
     canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
@@ -569,6 +572,7 @@
   // 一指从哪个表面起手就归哪个表面。第二指即使落在按钮上也撤销预览。
   // 缩放中替换触点时重设基准，最后一指抬起前不会变回耕作或单击。
   function pinch(){
+    gesture?.handle?.rollback?.();
     const [a,b]=pointers.values();
     gesture={kind:'pinch',anchor:world(middle(a,b)),z:cam.z,d:Math.max(1,distance(a,b))};
     lastTick=-1;
@@ -716,6 +720,7 @@
     paint(performance.now());
   }
   window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
+    camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,actor:()=>farmer?.inspect()});
 })();

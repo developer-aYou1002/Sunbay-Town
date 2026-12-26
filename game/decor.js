@@ -39,7 +39,7 @@
       const old=l.sites[cmd.id];
       if(paint)cmd.cells=[];
       else if(old)Object.assign(cmd,old);
-      draft={cmd,quote:{},old};
+      draft={cmd,quote:{},old,view:Qingwan.camera()};
       const target=kind==='expand'?{x:836,y:H.land[l.land]+135}:old||{x:836,y:H.land[l.land]-180};
       focus(target);
       $('tool').textContent=names[id].name;
@@ -58,24 +58,51 @@
         kind==='paint'&&!cmd.cells.length;
       const quote=draft.quote=blank?{}:H.plan(Farm.state,cmd);
       const help=kind==='place'?'点空地选址，拖建筑微调，圆点是入口':kind==='paint'?
-        '点格子增减选区，拖空地平移':kind==='expand'?'浅绿区域是新增土地，可摆放建筑和花路':'红瓦小院换成两层住宅，保留原有位置';
+        (cmd.cells.length?(id==='erase'?'拖已选格连收，拖空地平移':'拖已选格连铺，拖空地平移'):'点格子选起点，拖空地平移'):kind==='expand'?'浅绿区域是新增土地，可摆放建筑和花路':'红瓦小院换成两层住宅，保留原有位置';
       $('advice').textContent=quote.error||help;
       $('guidance').classList.toggle('invalid',!!quote.error);
       const cost=quote.cost??(kind==='place'?(old?0:H.catalogue[id].cost):kind==='expand'?H.landCost[Farm.state.layout.land]:
         kind==='upgrade'?H.upgradeCost:(H.decor[id]?.cost||0)*cmd.cells.length);
       $('quote').textContent=(kind==='paint'?cmd.cells.length+' 格 · ':'')+(cost<0?'退 '+(-cost):'花 '+cost)+' / 持有 '+Farm.state.coins;
+      if(!blank&&!quote.error){
+        const amount=cost===0?'免费':cost<0?'退 '+(-cost):'花 '+cost;
+        $('quote').textContent=(kind==='paint'?cmd.cells.length+' 格 · ':'')+amount+' · 余 '+(Farm.state.coins-cost);
+      }
       $('applyEdit').disabled=blank||!!quote.error;
       $('undoEdit').disabled=!cmd.cells?.length;
     }
     function handle(p){
       const c=draft.cmd;
+      if(c.kind==='paint'&&c.cells.length){
+        const start=H.snap(c.id,p);
+        if(c.cells.some(t=>!H.distance(t,start))){
+          const original=c.cells.slice();
+          return {start,original,rollback(){
+            if(draft?.cmd===c){c.cells=original;refresh();}
+          }};
+        }
+      }
       if(c.kind==='place'&&Number.isFinite(c.x)&&Math.abs(p.x-c.x)<H.catalogue[c.id].size*.48
          &&p.y<c.y+H.catalogue[c.id].r&&p.y>c.y-H.catalogue[c.id].size*.63)
         return {x:p.x-c.x,y:p.y-c.y};
     }
     function place(p,offset){
       const cmd=draft.cmd;
-      if(cmd.kind==='paint'){
+      if(cmd.kind==='paint'&&offset?.start){
+        // 从选中格沿最近的菱形轴画直线。每次由起点重算，往回拖就能收短。
+        const {start,original}=offset;
+        const dx=(p.x-start.x)/56,dy=(p.y-start.y)/28;
+        const axis=dx*dy>=0?1:-1;
+        const n=Math.round((dx+axis*dy)/2);
+        if(offset.n===n&&offset.axis===axis)return;
+        offset.n=n;offset.axis=axis;
+        cmd.cells=original.slice();
+        for(let i=1;i<=Math.abs(n);i++){
+          const step=i*Math.sign(n);
+          const cell={x:start.x+56*step,y:start.y+28*axis*step};
+          if(!cmd.cells.some(t=>!H.distance(t,cell)))cmd.cells.push(cell);
+        }
+      }else if(cmd.kind==='paint'){
         const cell=H.snap(cmd.id,p),i=cmd.cells.findIndex(t=>!H.distance(cell,t));
         if(i>=0)cmd.cells.splice(i,1);
         else cmd.cells.push(cell);
@@ -88,7 +115,8 @@
       draft=null;Qingwan.cancel();$('hud').hidden=false;$('editor').hidden=true;
     }
     function cancel(){
-      finish();Qingwan.reset();
+      const view=draft.view;
+      finish();Qingwan.focus(view,view.z);
     }
     $('cancelEdit').onclick=cancel;
     $('visit').onclick=()=>focus(south?{x:836,y:470}:{x:836,y:H.land[Farm.state.layout.land]-85});
