@@ -100,7 +100,7 @@ test('v6 完美饼先出一张，v7 完美饼再出两张。写失败、刷新�
   delete old.inventory.fish;
   old.version=6;old.nextJob=2;
   old.workshops.stove=[{id:1,item:'pancake',grade:2,start:1800000010001}];
-  ok(load(old));assert.equal(f.state.version,7);assert.equal(read(),JSON.stringify(old));
+  ok(load(old));assert.equal(f.state.version,8);assert.equal(read(),JSON.stringify(old));
   const g=f.beginGame('pancake').game;
   for(const t of [570,1225,1218]){tick(t);g.input('heat');g.input('heat');}
   assert.equal(g.read().grade,2);

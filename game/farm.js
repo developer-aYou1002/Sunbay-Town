@@ -5,7 +5,7 @@
   // 主线沿用同一个存档位置，结构版本与发布标签分别管理。历史试玩进度只读。
   const key = 'qingwan.farm.main', yardKey = 'qingwan.farm.v4';
   const previousKey = 'qingwan.farm.v3', workshopKey = 'qingwan.farm.v2', legacyKey = 'qingwan.farm.v1';
-  const version = 7, cleared = JSON.stringify({ version, cleared: true });
+  const version = 8, cleared = JSON.stringify({ version, cleared: true });
   const archives = [[yardKey, 4], [previousKey, 3], [workshopKey, 2], [legacyKey, 1]];
   const saveKeys = Object.freeze([key, ...archives.map(([k]) => k)]);
   const staples = freeze({
@@ -445,6 +445,7 @@
       town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
   }
   function upgrade(s,modern=true) {
+    if (s.version === 7) return {...s,version};
     if (s.version === 6 || s.version === 5)
       return {...s,version,life:s.life??newLife(),inventory:{...s.inventory,fish:0}};
     if (s.version === 4) return addTown(s);
@@ -456,6 +457,71 @@
       book: s.book ?? { basic:0, combo:Math.max(0,s.completed-1), craft:0, meal:0, recent:[],
         honored:!!(s.order && s.completed && tier(identify(s.order)) !== 'combo') } });
   }
+  // 站前街按首次开工写入。繁荣只取决于已完成的工程和首班记录，不能靠刷新累积。
+  const projects=freeze([
+    {id:'nursery',name:'春芽温室',need:2,cost:6,benefit:'免费育一盘麦苗，12 秒收 4 份小麦。'},
+    {id:'cafe',name:'面包商街',need:4,cost:6,benefit:'给面包房送 2 份小麦，赚 9 金币。'},
+    {id:'coach',name:'晴湾客运站',need:6,cost:8,benefit:'用一束波斯菊迎客，每班收 14 金币。'},
+    {id:'depot',name:'跨镇货栈',need:9,cost:8,benefit:'给三个邻镇发货，换取比直售更高的报酬。'},
+    {id:'tram',name:'河畔轻轨',need:11,cost:16,benefit:'通车后每笔跨镇货款多 6 金币，客车照常经营。'},
+    {id:'solar',name:'向阳电站',need:12,cost:10,benefit:'太阳能为温室供电。新一盘麦苗只需 6 秒，夜雨天也能用。'}
+  ]);
+  const services=freeze({
+    supply:{name:'面包房',item:'wheat',qty:2,pay:9,at:2},
+    welcome:{name:'赏花客运',item:'cosmos',qty:1,pay:14,at:3},
+    grain:{name:'松林镇',item:'wheat',qty:4,pay:16,at:4},
+    fresh:{name:'月泉镇',item:'fish',qty:2,pay:18,at:4},
+    snack:{name:'白石镇',item:'pancake',qty:1,pay:32,at:4}
+  });
+  const emptyStreet=freeze({stage:0,readyAt:0,trays:0,supplied:0,trips:0,shipments:0});
+  const street=s=>s.street||emptyStreet;
+  const prosperity=s=>{
+    const {bridge,vendor,fountain,baker}=s.town,{stage,trips,shipments}=street(s);
+    return 2*bridge+vendor+fountain+baker+stage+Number(trips>0)+Number(shipments>0);
+  };
+  const nurseryTime=s=>street(s).stage>=6?6:12;
+  const receipt=s=>{
+    const {stage,readyAt,trays,supplied,trips,shipments}=street(s);
+    return stage+Number(!!readyAt)+2*trays+supplied+trips+shipments;
+  };
+  const freight=(s,id)=>services[id].pay+(services[id].at===4&&street(s).stage>=5?6:0);
+  function validStreet(s){
+    const a=s.street;
+    if(!sameKeys(a,Object.keys(emptyStreet))||!Object.values(a).every(count))return false;
+    const {stage,readyAt,supplied,trips,shipments}=a;
+    return stage>=1 && stage<=projects.length && s.town.bridge && count(receipt(s))
+      && Number.isFinite(new Date(readyAt).getTime())
+      && (!supplied||stage>=2) && (!trips||stage>=3) && (!shipments||stage>=4)
+      && (stage<2||s.town.vendor) && (stage<3||s.town.fountain)
+      && (stage<4||(s.town.baker&&trips>0)) && (stage<5||shipments>0)
+      && s.town.sown>=trips+Number(s.town.vendor)+s.inventory.cosmos+s.plots.filter(p=>p?.crop==='cosmos').length;
+  }
+  function operate(s,now,id,stamp){
+    if(!s.town.bridge)return reject('请先修桥开集。');
+    if(stamp!==receipt(s))return reject('这张凭单已失效，请重新查看。');
+    const a={...street(s)},plan=projects[a.stage],inventory={...s.inventory};
+    let coins=s.coins;
+    if(plan && id===plan.id){
+      if(prosperity(s)<plan.need)return reject('繁荣度不足，先完成站前街的目标。');
+      if(coins<plan.cost)return reject('还差 '+(plan.cost-coins)+' 金币。');
+      coins-=plan.cost;
+      a.stage++;
+    }else if(id==='sow'&&a.stage&&!a.readyAt){
+      a.readyAt=now+nurseryTime(s)*1000;
+    }else if(id==='reap'&&a.readyAt&&a.readyAt<=now){
+      a.readyAt=0;a.trays++;inventory.wheat+=4;
+    }else if(typeof id==='string'&&has(services,id)){
+      const {item,qty,at}=services[id];
+      if(a.stage<at)return reject('请先建好对应的设施。');
+      if(inventory[item]<qty)return reject('还缺 '+(qty-inventory[item])+' 份'+goods[item].name+'。');
+      inventory[item]-=qty;coins+=freight(s,id);
+      if(id==='supply')a.supplied++;
+      else if(id==='welcome')a.trips++;
+      else a.shipments++;
+    }else return reject('请检查设施进度或温室的收获时间。');
+    return change({...s,street:a,coins,inventory});
+  }
+
   function validTown(s) {
     const m=s.town;
     if (!sameKeys(m,['bridge','bought','sown','vendor','baker','fountain'])
@@ -469,6 +535,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
+        ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
         ...(source >= 4 ? ['layout'] : []), ...(source >= 5 ? ['town'] : []), ...(source>=6 ? ['life'] : [])])
@@ -486,6 +553,7 @@
     if(source<5 ? s.plots.some(t=>t?.crop==='cosmos') : !validTown(s))return false;
     if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
     if(source>=6 && !validLife(s))return false;
+    if(has(s,'street') && !validStreet(s))return false;
     return validOrder(s, source);
   }
 
@@ -495,9 +563,9 @@
     for (const [k, source] of [[key, version], ...archives]) {
       const raw = storage.getItem(k);
       if (raw !== null) {
-        // 主线旧进度与 v4 至 v6 清档标记也在 main。坏档绝不降级到历史位置。
+        // 主线旧进度与 v4 至 v7 清档标记也在 main。坏档绝不降级到历史位置。
         if (k===key) {
-          try { const v=JSON.parse(raw)?.version; if ([4,5,6].includes(v)) return {raw,source:v,slot:k}; }
+          try { const v=JSON.parse(raw)?.version; if ([4,5,6,7].includes(v)) return {raw,source:v,slot:k}; }
           catch { /* 交给 load 保留原文并提示 */ }
         }
         return { raw, source, slot: k };
@@ -516,7 +584,7 @@
   function leave() {
     active=null;state=null;status='unavailable';snapshot=null;
   }
-  const isCleared = raw => raw===cleared || [4,5,6].some(v=>raw===JSON.stringify({version:v,cleared:true}));
+  const isCleared = raw => raw===cleared || [4,5,6,7].some(v=>raw===JSON.stringify({version:v,cleared:true}));
   function prepareStart() {
     leave();
     try {
@@ -847,6 +915,8 @@
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
+    street,projects,services,prosperity,nurseryTime,receipt,freight,
+    operate:(id,stamp)=>transact(operate,id,stamp),
     fair, packets, seedPrice, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),

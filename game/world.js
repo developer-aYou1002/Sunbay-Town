@@ -6,7 +6,7 @@
   const ctx = canvas.getContext('2d', {alpha:false});
   const images = {};
   const frames = {
-    ...Quay.frames,...SunbayDay.frames,
+    ...Boulevard.frames,...Quay.frames,...SunbayDay.frames,
     apple:[0,0,679,705,'trees'],cherry:[684,0,774,707,'trees'],hedge:[1460,25,712,648,'trees'],
     road:[0,0,224,224,'road'], cottage:[0,10,705,579,'yard'],pavilion:[727,8,513,565,'yard'],
     well:[68,608,512,608,'yard'],pink:[625,656,624,523,'yard'],
@@ -104,18 +104,22 @@
   let w,h,pixel,base,groundW,groundH,ready=false,playing=false,dirty=true;
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
-  const quay=Quay.quay({sprite,shade,glint,sign,images,oval,reduced});
+  const quay=Quay.quay({sprite,shade,glint,sign,images,oval,reduced,pathStone});
   function goBridge(){return farmer.go(H.entry(Farm.state.layout,'bridge'));}
   function travel(mode){
+    if(!quay.inside()&&!quay.crossing())homeCamera={...cam};
     cancel();reset();
     if(mode==='parade'){
       quay.depart();
       Object.assign(cam,{x:1295,y:232,z:2.12});
       keepInBounds();
-    }else if(mode==='market')quay.enter();
-    else quay.leave();
+    }else if(mode==='market'||mode==='street')quay.enter(mode==='street');
+    else{
+      quay.leave();
+      if(homeCamera){Object.assign(cam,homeCamera);keepInBounds();}
+    }
   }
-  let farmer=null,flowers=[],buildings=[],faded=[];
+  let homeCamera=null,farmer=null,flowers=[],buildings=[],faded=[];
   function buildYard(keepPosition=false){
     const {plots,hero,layout,workshops}=Farm.state,n=plots.length;
     const area=H.field(n),paths=H.navigation(layout,workshops,n);
@@ -130,7 +134,7 @@
   const coords=H.coords;
   const grid=()=>H.grid(Farm.state?.plots.length||12);
   const tile=(i,g=grid())=>H.tile(i,g);
-  const zoom=()=>quay.inside()?Math.min(w/1500,h/895):base*cam.z;
+  const zoom=()=>quay.inside()?Math.min(w/1500,h/895)*cam.z:base*cam.z;
   function screen({x,y}){return {x:(x-cam.x)*zoom()+w/2,y:(y-cam.y)*zoom()+h/2};}
   function world({x,y}){return {x:cam.x+(x-w/2)/zoom(),y:cam.y+(y-h/2)/zoom()};}
   function pick(p){
@@ -147,6 +151,11 @@
     return Math.abs(pos.x-a.x)*.5+Math.abs(pos.y-a.y)<=g.r;
   }
   function keepInBounds(){
+    if(quay.inside()){
+      const dx=Math.max(0,835-w/zoom()/2),dy=Math.max(0,469-h/zoom()/2);
+      cam.x=clamp(cam.x,836-dx,836+dx);cam.y=clamp(cam.y,470-dy,470+dy);dirty=true;
+      return;
+    }
     const dx=Math.max(0,(groundW-w/zoom())/2),dy=Math.max(0,(groundH-h/zoom())/2);
     cam.x=clamp(cam.x,836-dx,836+dx);cam.y=clamp(cam.y,470-dy,470+dy+(playing?890:0));dirty=true;
   }
@@ -590,7 +599,8 @@
       }
       if(!quay.crossing()&&!game.edit()){
         const home=Farm.state.layout.sites.home;
-        const lamps=quay.inside()?[{x:435,y:344},{x:1224,y:320}]:[{x:home.x,y:home.y+10},{x:1100,y:320}];
+        const lamps=quay.abroad()?[{x:349,y:402},{x:759,y:399},{x:1220,y:367},{x:1133,y:720}].slice(0,Farm.street(Farm.state).stage):
+          quay.inside()?[{x:435,y:344},{x:1224,y:320}]:[{x:home.x,y:home.y+10},{x:1100,y:320}];
         SunbayDay.light(ctx,t,w,h,pixel,reduced,lamps.map(screen));
         if(quay.inside())quay.labels(ctx);
         else{
@@ -636,7 +646,7 @@
       return;
     }
     if(quay.inside()){
-      gesture={kind:'visit',start:p,site:quay.hit(world(p))};
+      gesture={kind:'visit',start:p,anchor:world(p),site:quay.hit(world(p))};
       return;
     }
     const id=pick(p);
@@ -706,8 +716,8 @@
     pointers.set(e.pointerId,p);dirty=true;
     if(gesture.kind==='pinch'){
       const [a,b]=pointers.values();
-      if(b&&!quay.inside())scaleAt(gesture.z*distance(a,b)/gesture.d,middle(a,b),gesture.anchor);
-    }else if(gesture.kind==='pan')pan(p);
+      if(b)scaleAt(gesture.z*distance(a,b)/gesture.d,middle(a,b),gesture.anchor);
+    }else if(gesture.kind==='pan'||gesture.kind==='visit')pan(p);
     else if(gesture.kind==='tend'){
       for(const sample of e.getCoalescedEvents?.()||[])collect(point(sample));
       collect(p);
@@ -721,7 +731,7 @@
     const g=gesture,p=point(e);
     if(g.kind==='visit' && enabled()){
       gesture=null;
-      if(distance(p,g.start)>10)return;
+      if(g.drag||distance(p,g.start)>10)return;
       quay.visit(world(p),g.site);
       if(g.site)game.destination(g.site);
     }else if(g.kind==='tend' && enabled()){
@@ -748,7 +758,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
+    await Promise.all(['station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();
@@ -764,7 +774,6 @@
     canvas.addEventListener('wheel',e=>{
       if(!enabled())return;
       e.preventDefault();cancel();
-      if(quay.inside())return;
       scaleAt(cam.z*Math.exp(-e.deltaY*(e.deltaMode ? .05 : .0017)),point(e));
     },{passive:false});
     images.road=offscreen(224,224);
@@ -772,7 +781,7 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    quay.leave();cancel();reset();bursts=[];playing=!!state;
+    homeCamera=null;quay.leave();cancel();reset();bursts=[];playing=!!state;
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
@@ -780,5 +789,5 @@
     camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
-    travel,goBridge,inside:quay.inside,crossing:quay.crossing,actor:()=>quay.actor()||farmer?.inspect()});
+    travel,goBridge,abroad:quay.abroad,inside:quay.inside,crossing:quay.crossing,actor:()=>quay.actor()||farmer?.inspect()});
 })();

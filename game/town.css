@@ -267,7 +267,7 @@ h1:before,h1:after{content:"";display:inline-block;width:62px;height:6px;border-
 html,body,main{overflow:clip}
 
 /* 过桥时收起田间操作，广场上的交互与小院共享安全区。 */
-#hud.away>:is(#profile,#tray,#order,.square),#hud.away .circle,#hud.crossing .resources{display:none}
+#hud.away>:is(#profile,#tray,#order,.square),#hud.away #settings,#hud.crossing .resources{display:none}
 #returnYard,#replayCart,#skipCart{position:absolute;min-width:192px;height:80px;padding:0 22px 6px;border-radius:40px;font-size:30px}
 #returnYard{top:25px;left:28px}
 #replayCart,#skipCart{bottom:27px;right:28px}
@@ -290,3 +290,15 @@ html,body,main{overflow:clip}
 #panel.board:has(#offer-fish){width:1270px}
 #offer-fish .kind{background:#d4f0ff;color:#216684}
 #offer-fish[aria-pressed=true] .kind{background:#bfe7fa}
+
+/* 花桥集市与站前街之间的路牌固定在安全区，地图单独缩放。 */
+#street,#streetBook{position:absolute;bottom:27px;height:82px;min-width:200px;padding:0 26px 6px;border-radius:40px;font-size:31px}
+#street{left:50%;transform:translateX(-50%)}
+#streetBook{right:28px}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:19px;width:100%}
+.plans button{display:grid;grid-template-columns:110px 1fr;align-items:center;padding:14px 12px 19px}
+.plans canvas{width:105px;height:105px;grid-row:span 2}
+.plans small{font-size:24px;color:#71451f}
+#content .plans strong{font-size:28px}
+#panel.streetPanel #content{gap:22px}
+.streetPanel .line{padding:9px 24px;gap:28px}

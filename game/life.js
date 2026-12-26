@@ -53,7 +53,7 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     if(farm.met(s,id))return chat(id);
     if(id==='carpenter')return order();
     if(!s.town.bridge)return market.destination('bridge');
-    if(!scene.inside())market.destination('market');
+    if(!scene.inside()||scene.abroad())market.destination('market');
     market.destination(s.town.vendor&&!s.town.fountain?'fountain':'lodging');
   }
   function chat(id,message=''){
@@ -142,7 +142,7 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     if(draft!==null)spots[picked]=draft;
     const tip=!editing?'点家具移动，或从下方挑一件':draft===-1?'收回家具箱，随时可以再摆':
       draft!==null?'满意就确认摆放':'点空地试摆 · 确认后保存';
-    $('room').innerHTML='<div class="roomTop">'+act('leaveRoom',editing?'取消':'‹ '+(scene.inside()?'回集市':'回院子'),'cream')+
+    $('room').innerHTML='<div class="roomTop">'+act('leaveRoom',editing?'取消':'‹ '+(scene.abroad()?'回站前街':scene.inside()?'回集市':'回院子'),'cream')+
       '<span>'+(editing?names[picked]:s.layout.level===2?'现代庭院':'红瓦小院')+' · '+tip+'</span>'+
       (editing?act('saveRoom',draft===-1?'确认收回':'确认摆放'):act('roomBook','街坊手册','cream'))+'</div>'+
       '<div class="floor"><img src="assets/'+s.hero+'.png" class="roomActor" alt="">'+

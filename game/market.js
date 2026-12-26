@@ -3,11 +3,16 @@
 window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
   const byId=id=>document.getElementById(id);
   const {fair}=farm;
+  const street=StationStreet({scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop});
   function hud(){
     const market=scene.inside(),parade=scene.crossing();
     byId('hud').classList.toggle('away',market||parade);
     byId('hud').classList.toggle('crossing',parade);
-    byId('returnYard').hidden=byId('replayCart').hidden=!market;
+    byId('returnYard').hidden=byId('street').hidden=!market;
+    byId('replayCart').hidden=!market||scene.abroad();
+    byId('streetBook').hidden=!scene.abroad();
+    byId('focus').setAttribute('aria-label',market?'地图复位':'回到农田');
+    byId('street').textContent=scene.abroad()?'‹ 花桥集市':'站前街 ›';
     byId('skipCart').hidden=!parade;
     const s=farm.state;
     if(!s)return;
@@ -20,12 +25,13 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
   function hint(s){
     if(scene.crossing())return '花桥通了！跟着摊主去赶集';
     const {town,inventory}=s;
+    if(scene.abroad())return street.hint(s);
     if(scene.inside()){
       if(!town.bought)return '点红棚花摊，买包波斯菊种子';
       if(!town.vendor)return inventory.cosmos?'带花去蓝门小楼，迎接摊主':farm.packets(s)?'花种在手，回小院种花吧':'蓝门小楼入住需要一束波斯菊';
       if(!town.fountain)return '点广场中央，帮摊主修好喷泉';
       if(!town.baker)return '带一份面粉去小楼，邀请面点师';
-      return '花桥集市 · 喷泉通水，花种半价';
+      return farm.street(s).stage>=5?'站前街轻轨通车，跨镇每单多赚 6 金币':'点下方站前街，建设河畔轻轨';
     }
     if(!town.bridge)return inventory.pancake?'点右上旧桥，给修桥队送午餐':'';
     if(!town.bought)return '点花桥去集市，带包花种回家';
@@ -38,7 +44,7 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     }
     if(town.vendor&&!town.fountain)return '去集市修喷泉，花种就能半价买';
     if(town.fountain&&!town.baker)return '准备一份面粉，邀请面点师入住';
-    return '';
+    return farm.street(s).stage<6?'过花桥去站前街，建设生态小镇':'';
   }
   function travel(mode){
     close();scene.travel(mode);hud();
@@ -142,10 +148,13 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     if(id==='restock'){scene.goBridge();travel('market');return shop();}
     if(!scene.inside())return;
     if(id==='return')return travel('');
+    if(scene.abroad())return street.open(id);
     if(id==='stall')shop();
     if(id==='lodging')residents();
     if(id==='fountain')pool();
   }
+  on('street',()=>travel(scene.abroad()?'market':'street'));
+  on('streetBook',street.book);
   on('returnYard',()=>travel(''));
   on('replayCart',()=>travel('parade'));
   on('skipCart',()=>travel('market'));

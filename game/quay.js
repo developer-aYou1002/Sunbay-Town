@@ -18,15 +18,18 @@
     {id:'return',x:239,y:710,width:245}
   ];
   const spawn={x:337,y:645};
-  function quay({sprite,shade,glint,sign,images,oval,reduced}){
-    let visitor=null,trip=null;
+  function quay({sprite,shade,glint,sign,images,oval,reduced,pathStone}){
+    const park=Boulevard.park({sprite,shade,glint,sign,images,oval,reduced,pathStone});
+    let visitor=null,trip=null,district=false;
+    const abroad=()=>district;
     const inside=()=>!!visitor;
     const crossing=()=>!!trip;
-    function leave(){visitor=null;trip=null;}
-    function enter(){
+    function leave(){district=false;visitor=null;trip=null;}
+    function enter(street=false){
       const {hero,town}=Farm.state;
       if(!town.bridge)return;
-      trip=null;
+      trip=null;district=street;
+      if(district){visitor=park.enter();return;}
       const [stall,house,pool]=places.slice(0,3).map(p=>diamond({x:p.x,y:p.y-p.r*.5},p.r+12));
       const paths=yard(pool,[stall,house],724,spawn);
       visitor=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,spawn,reduced,images.back);
@@ -34,9 +37,10 @@
     }
     function depart(){
       if(!Farm.state.town.bridge)return;
-      visitor=null;trip={elapsed:0,last:performance.now()};
+      district=false;visitor=null;trip={elapsed:0,last:performance.now()};
     }
     function center(id){
+      if(district)return park.center(id);
       if(id==='fish')return bank;
       if(id==='bridge')return {x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
@@ -50,12 +54,14 @@
             Farm.state.town.bridge && p.x>1440&&p.x<1610&&p.y>78&&p.y<229)return 'bridge';
         return;
       }
+      if(district)return park.hit(p);
       const who=SunbayDay.hit(p,true);
       if(who)return who;
       return places.find(o=>Math.abs(o.x-p.x)<o.width*.52 &&
         p.y>=o.y-o.width*.94 && p.y<=o.y+65)?.id;
     }
     function visit(p,id){
+      if(district)return park.visit(visitor,p,id);
       const o=places.find(v=>v.id===id);
       // 点人时停在身侧，不能把对方脚下或脸上的点当作行走终点。
       if(Farm.residents[id])return visitor.go(SunbayDay.approach(id));
@@ -125,9 +131,10 @@
       const a=[0,168,1504,1672],b=[0,135,792,941];
       const d=[x,168,1504,1672-x],e=[y,135,792,941-y];
       for(let j=0;j<3;j++)for(let i=0;i<3;i++)
-        c.drawImage(images.quay,a[i],b[j],a[i+1]-a[i],b[j+1]-b[j],
+        c.drawImage(district?images.meadow:images.quay,a[i],b[j],a[i+1]-a[i],b[j+1]-b[j],
           d[i],e[j],d[i+1]-d[i]+.6,e[j+1]-e[j]+.6);
       const town=Farm.state.town;
+      if(district)return park.draw(c,t,visitor,x,1672-x);
       const pos=visitor.inspect();
       const drawHero=()=>visitor.draw(c,t,{shade,oval,glint},false);
       if(pos.y<430)drawHero();
@@ -162,12 +169,13 @@
       if(pos.y>=430)drawHero();
     }
     function labels(c){
+      if(district)return park.labels(c);
       const town=Farm.state.town;
       const names={stall:'花种摊 ›',lodging:'蓝门小楼 · '+(Number(town.vendor)+Number(town.baker))+'/2',
         fountain:town.fountain?'金鱼喷泉 ›':'修喷泉 ›',return:'‹ 回小院'};
       for(const o of places)sign(c,o.x,o.y+(o.r?27:0),names[o.id]);
     }
-    return {riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
+    return {abroad,riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
   }
   window.Quay={frames,quay};
 })();
