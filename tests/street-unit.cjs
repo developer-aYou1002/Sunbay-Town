@@ -32,7 +32,7 @@ function fixture(){
 }
 test('v7 在制双份、原订单和住宅无损继承，施工和离线结算一起回滚，跨页旧档不覆盖',()=>{
   const {f,env,old,open,doIt}=fixture();
-  assert.deepEqual(plain(f.state),{...old,version:8});assert.equal(env.raw,JSON.stringify(old));
+  assert.deepEqual(plain(f.state),{...old,version:9});assert.equal(env.raw,JSON.stringify(old));
   const stale=open();ok(stale.load());env.now+=6100;env.deny=true;
   assert.match(doIt('nursery').error,/保存失败/);assert.equal(env.raw,JSON.stringify(old));
   env.deny=false;const s=ok(doIt('nursery'));

@@ -1,0 +1,46 @@
+.portrait canvas{width:100%;height:100%;margin-top:4px}
+#wardrobe,#festival{position:absolute;display:flex;align-items:center;justify-content:center}
+#wardrobe{left:157px;top:103px;height:61px;width:132px;gap:4px;font-size:26px;padding-bottom:4px}
+#wardrobe svg{width:41px}
+#festival{left:23px;bottom:325px;width:171px;height:77px;padding:0 6px 6px 0;font-size:29px}
+#festival canvas{width:56px;height:56px}
+#festival small{display:block;font-size:21px;line-height:1.1}
+#festival.active{font-size:24px}
+#hud.away #wardrobe{top:24px;left:239px;height:80px}
+#hud.away #festival{bottom:28px;left:222px;height:82px}
+#hud.crossing :is(#festival,#wardrobe){display:none}
+#panel.closet,#panel.feast{width:1110px;padding:76px 39px 35px}
+#panel.closet #content,#panel.feast #content{gap:21px}
+.rack,.feastList{display:flex;gap:18px;width:100%;justify-content:space-between}
+.rack button,.feastList button{border:4px solid #e1ad66;box-shadow:0 5px #c9833966;border-radius:32px;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:17px 4px;background:linear-gradient(#fffdf0,#ffe6b5);gap:7px}
+.rack button{background:radial-gradient(ellipse at 50% 29%,#fffef9 28%,#ffefcc 77%,#fad998);padding:22px 0 16px}
+.rack button[aria-pressed="true"]{box-shadow:0 0 0 5px #6b9b33,0 7px #446b20;background:radial-gradient(ellipse at 50% 25%,#ffffee 22%,#f8fec8 68%,#c9e58e);border-color:#fffde2}
+.rack canvas{width:100%;height:314px;object-fit:contain;filter:drop-shadow(0 7px 4px #85511245)}
+.rack small,.feastList small{font-size:24px;color:#95552d}
+.rack .worn{position:absolute;right:-5px;top:-8px;font-size:21px;background:#54802a;padding:6px 12px;color:white;border-radius:17px}
+.hem{display:flex;gap:22px;align-items:center;width:100%;justify-content:space-between;padding:5px 7px}
+.hem>span{text-align:left;font-size:28px}
+.hem>span small{display:block;font-size:24px;color:#915525;margin-top:4px}
+.banner{position:relative;width:100%;height:180px;border:4px solid #c8843a;border-radius:29px;background:#e8ab4a url(assets/harvest.png) center 48%/cover;overflow:hidden}
+.banner span{position:absolute;left:18px;bottom:16px;max-width:96%;padding:9px 22px 12px;border-radius:24px;background:#532507e6;color:#fffcec;font-size:28px}
+.feastList button{padding:10px 6px 14px;gap:4px}
+.feastList button>canvas{width:133px;height:133px}
+.feastList button>span{display:flex;align-items:center;gap:6px;font-size:26px}
+.feastList span canvas{width:54px;height:54px}
+.feastList b{color:#56701a;font-size:25px;background:#edf3ba;border-radius:29px;padding:8px 24px}
+.feastList .served{background:#ebf1be;border-color:#92aa4b}
+.feastList .served b{background:#609533;color:#fff}
+#content .feastList strong{font-size:30px}
+#content .feastList .packedUp{background:var(--gold);color:#6f330d}
+#content .hem button{font-size:29px;min-width:170px}
+#content .hem .sub{padding:14px 21px 18px}
+.feast .conversation strong{display:block}
+#content .feastBill{display:flex;align-items:center;justify-content:center;gap:12px;color:#603a19;background:#fff9da;border:3px solid #dda05b;border-radius:30px;padding:8px 26px}
+.feastBill canvas{width:68px;height:68px}
+#festival.active canvas{width:42px;height:48px}
+#festival.active span{white-space:nowrap}
+#festival.active small{font-size:20px}
+#hud:not(.away):has(#festival:not([hidden]))~#toast.delivery{left:215px;bottom:330px}
+#hud:not(.away):has(#festival:not([hidden]))~#toast.delivery:after{display:none}
+/* 站前街左下有电站，入口改放在余额下方。 */
+#hud.away:has(#streetBook:not([hidden])) #festival{left:auto;right:27px;top:126px;bottom:auto}

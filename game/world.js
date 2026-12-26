@@ -364,10 +364,14 @@
   function drawLabel(c,s){
     const {id,x,base:y,built,name}=s;
     const job=Farm.state.workshops[id]?.[0];
+    const actor=farmer.inspect();
+    // 角色靠近工坊时让牌子淡出，保留原触控区域。人物离开后恢复。
+    const coversFace=(mx,my)=>Math.abs(actor.x-mx)<139&&Math.abs(actor.y-129-my)<78;
     if(!built){
       // 地图未建造时只放施工木牌，不绘制缩小图、半透明建筑或地基。
       const m=marker(s), width=94+name.length*30;
       c.save();c.translate(m.x,m.y);
+      if(coversFace(m.x,m.y))c.globalAlpha=actor.phase==='idle'?.56:.22;
       shade(c,0,48,54,11);
       c.fillStyle='#82431a';c.fillRect(-10,12,20,38);
       c.fillStyle='#d89040';c.fillRect(-6,13,9,34);
@@ -383,6 +387,7 @@
     }
     c.save();c.translate(x,y);
     c.translate(0,10);
+    if(coversFace(x,y+10))c.globalAlpha=.24;
     const width=job?166:name.length*30+54;
     c.beginPath();c.roundRect(-width/2,-24,width,54,26);
     c.fillStyle='#7e421a';c.fill();c.translate(0,-4);
@@ -425,12 +430,29 @@
       }
     }
   }
+  // 只在开席时挂起彩旗，旗绳固定在树梢上，不占用格子或点击区域。
+  function bunting(c,t,x,y,width){
+    const palette=['#ee5130','#ffbf26','#47afa6','#fff1b2'],count=13;
+    c.save();c.translate(x,y);c.strokeStyle='#86411d';c.lineWidth=3;
+    c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(width/2,92,width,0);c.stroke();
+    for(let i=0;i<count;i++){
+      const u=(i+.5)/count;
+      c.save();c.translate(u*width,184*u*(1-u));c.rotate(Math.atan(184*(1-2*u)/width));
+      const sway=reduced?0:Math.sin(t/520-i*.67);
+      c.beginPath();c.moveTo(-16,0);c.lineTo(16,0);c.lineTo(6*sway,39+2*sway);c.closePath();
+      c.fillStyle=palette[i%4];c.fill();c.lineWidth=2;c.stroke();
+      c.fillStyle='#fff5c994';c.fillRect(-13,2,26,4);
+      c.restore();
+    }
+    c.restore();
+  }
   function town(c,t){
     const edit=game.edit(),l=Farm.state.layout;
     plotLand(c,edit);
     quay.riverside(c,edit);
     for(const p of l.tiles)if(p.kind==='road')pathStone(c,p.x,p.y);
     sprite(c,'mailbox',1100,353,107);
+    if(!edit && Farm.festivalPhase(Farm.state)==='open')bunting(c,t,593,107,555);
     if(edit)for(const s of buildings){
       colorArea(c,YardPaths.diamond(s,s.r),'#69351b5b','#fff3b2');
       oval(c,s.door.x,s.door.y,19,10,'#fdf8b2');
@@ -758,11 +780,12 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
+    await Promise.all([...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();
     }));
+    TownOutfits.init(images);
     document.addEventListener('pointerdown',begin,true);
     // 触屏在 pointerup 打开面板后可能把兼容鼠标点击发给刚出现的按钮或遮罩。
     canvas.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault();},{passive:false});

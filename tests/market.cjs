@@ -118,7 +118,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
         localStorage.setItem(Farm.key,JSON.stringify(s));
       });
       await page.reload();await tap('continueFarm');await page.locator('#tray').waitFor();
-      assert.equal((await state()).layout.level,2);assert.equal((await state()).version,8);
+      assert.equal((await state()).layout.level,2);assert.equal((await state()).version,9);
       check('隔离 v4 档保留现代住宅、移位灶台、水磨坊和换来的鸡蛋饼单');
     }
     const before=await state();

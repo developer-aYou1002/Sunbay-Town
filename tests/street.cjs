@@ -72,7 +72,7 @@ fs.mkdirSync(out,{recursive:true});
       localStorage.setItem(Farm.key,JSON.stringify(s));
     });
     const original=await raw();await reload();const start=await state();
-    assert.equal(start.version,8);assert.equal(await raw(),original);
+    assert.equal(start.version,9);assert.equal(await raw(),original);
     await map('solar');await tap('streetBack','streetBook');await shot('plans');
     await tap('plan-nursery','streetBack');assert.equal(await raw(),original);
     await map('nursery');await confirm('nursery',true);await map('nursery');await confirm('sow');

@@ -96,7 +96,7 @@ fs.mkdirSync(out,{recursive:true});
       localStorage.setItem(Farm.key,JSON.stringify(old));
     },yard);
     const v6=await raw();await resume();assert.equal(await raw(),v6);
-    assert.equal((await state()).version,8);await map('stove');
+    assert.equal((await state()).version,9);await map('stove');
     await page.evaluate(()=>{window.ms=0;performance.now=()=>window.ms;});
     await tap('make-pancake','startGame','pauseGame','leaveGame');
     assert.equal(await raw(),v6);await tap('make-pancake','startGame');

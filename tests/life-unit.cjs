@@ -41,7 +41,7 @@ function fixture(){
 test('v5 原位置迁移保留已升级住宅、早餐摊、琥珀鸡、完美饼、集市、订单和队列。首次成功写入才升级',()=>{
   const {f,env,old,open,deny}=fixture();
   const {version,life,...other}=plain(f.state);
-  assert.equal(version,8);assert.equal(other.inventory.fish,0);delete other.inventory.fish;assert.deepEqual({...other,version:5},old);assert.equal(env.raw,JSON.stringify(old));
+  assert.equal(version,9);assert.equal(other.inventory.fish,0);delete other.inventory.fish;assert.deepEqual({...other,version:5},old);assert.equal(env.raw,JSON.stringify(old));
   assert.equal(life.friends.carpenter.points,0);
   env.now+=6000;
   const move=()=>f.furnish(0,0,0);

@@ -5,7 +5,7 @@
   // 主线沿用同一个存档位置，结构版本与发布标签分别管理。历史试玩进度只读。
   const key = 'qingwan.farm.main', yardKey = 'qingwan.farm.v4';
   const previousKey = 'qingwan.farm.v3', workshopKey = 'qingwan.farm.v2', legacyKey = 'qingwan.farm.v1';
-  const version = 8, cleared = JSON.stringify({ version, cleared: true });
+  const version = 9, cleared = JSON.stringify({ version, cleared: true });
   const archives = [[yardKey, 4], [previousKey, 3], [workshopKey, 2], [legacyKey, 1]];
   const saveKeys = Object.freeze([key, ...archives.map(([k]) => k)]);
   const staples = freeze({
@@ -445,7 +445,7 @@
       town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
   }
   function upgrade(s,modern=true) {
-    if (s.version === 7) return {...s,version};
+    if (s.version === 7 || s.version === 8) return {...s,version};
     if (s.version === 6 || s.version === 5)
       return {...s,version,life:s.life??newLife(),inventory:{...s.inventory,fish:0}};
     if (s.version === 4) return addTown(s);
@@ -522,6 +522,58 @@
     return change({...s,street:a,coins,inventory});
   }
 
+  // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
+  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织'});
+  const outfit=s=>s.outfit??'farmer';
+  function wear(s,now,id){
+    if(typeof id!=='string'||!has(suits,id))return reject('请选择衣橱里的套装。');
+    if(outfit(s)===id)return reject('已经穿着这套衣服。');
+    return change({...s,outfit:id});
+  }
+  const feast=freeze([
+    {person:'carpenter',item:'wheat',qty:2,pay:7,task:'麦穗拱门',reply:'金麦穗扎上去，河风一吹就响！'},
+    {person:'vendor',item:'carrot',qty:1,pay:10,task:'花篮配菜',reply:'瞧，花篮里多了一抹橙色。'},
+    {person:'baker',item:'flour',qty:1,pay:12,task:'小兔花馍',reply:'热腾腾的小兔子出笼喽！'}
+  ]);
+  const festivalTime=300000,bonus=12;
+  const invitation=freeze({round:0,start:0,served:[],closed:false});
+  const festival=s=>s.festival||invitation;
+  function validFestival(s){
+    const a=s.festival;
+    return !!s.workshops.mill && sameKeys(a,Object.keys(invitation))
+      && count(a.round)&&a.round>0 && count(a.start)&&a.start<=8640000000000000-festivalTime
+      && Array.isArray(a.served) && a.served.length<=feast.length
+      && new Set(a.served).size===a.served.length
+      && a.served.every(id=>people.includes(id)&&s.life.friends[id].points>0)
+      && typeof a.closed==='boolean' && (a.served.length<feast.length||a.closed);
+  }
+  function festivalPhase(s,now=Date.now()){
+    const a=festival(s);
+    if(!a.round)return 'invite';
+    if(a.served.length===feast.length)return 'done';
+    if(a.closed||now<a.start||now>=a.start+festivalTime)return 'missed';
+    return 'open';
+  }
+  function gather(s,now,id,round){
+    const a=festival(s),phase=festivalPhase(s,now);
+    if(!s.workshops.mill)return reject('先建好水磨坊，再来过节吧。');
+    if(a.round!==round)return reject('这是上一场的邀请，请重新查看。');
+    if(id==='start'&&phase!=='open'){
+      return change({...s,festival:{round:round+1,start:now,served:[],closed:false}});
+    }
+    if(phase!=='open')return reject('本场已结束，可以再办一场。');
+    if(id==='end')return change({...s,festival:{...a,closed:true}});
+    const request=feast.find(o=>o.person===id);
+    if(!request||a.served.includes(id))return reject('请选一张还没交的节庆单。');
+    const {item,qty,pay}=request;
+    if(s.inventory[item]<qty)return reject('还差 '+(qty-s.inventory[item])+' 份'+goods[item].name+'。');
+    const served=[...a.served,id],closed=served.length===feast.length;
+    const inventory={...s.inventory,[item]:s.inventory[item]-qty};
+    // 同一个居民每场只有一张单。最后一单连同全席奖励一起保存，没有二次领取。
+    return change(bond({...s,inventory,coins:s.coins+pay+(closed?bonus:0),
+      festival:{...a,served,closed}},id,1));
+  }
+
   function validTown(s) {
     const m=s.town;
     if (!sameKeys(m,['bridge','bought','sown','vendor','baker','fountain'])
@@ -535,6 +587,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
+        ...(source>=9 ? ['outfit','festival'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -554,6 +607,8 @@
     if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
     if(source>=6 && !validLife(s))return false;
     if(has(s,'street') && !validStreet(s))return false;
+    if(has(s,'outfit') && (typeof s.outfit!=='string'||!has(suits,s.outfit)))return false;
+    if(has(s,'festival') && !validFestival(s))return false;
     return validOrder(s, source);
   }
 
@@ -563,9 +618,9 @@
     for (const [k, source] of [[key, version], ...archives]) {
       const raw = storage.getItem(k);
       if (raw !== null) {
-        // 主线旧进度与 v4 至 v7 清档标记也在 main。坏档绝不降级到历史位置。
+        // 主线旧进度与 v4 至 v8 清档标记也在 main。坏档绝不降级到历史位置。
         if (k===key) {
-          try { const v=JSON.parse(raw)?.version; if ([4,5,6,7].includes(v)) return {raw,source:v,slot:k}; }
+          try { const v=JSON.parse(raw)?.version; if ([4,5,6,7,8].includes(v)) return {raw,source:v,slot:k}; }
           catch { /* 交给 load 保留原文并提示 */ }
         }
         return { raw, source, slot: k };
@@ -584,7 +639,7 @@
   function leave() {
     active=null;state=null;status='unavailable';snapshot=null;
   }
-  const isCleared = raw => raw===cleared || [4,5,6,7].some(v=>raw===JSON.stringify({version:v,cleared:true}));
+  const isCleared = raw => raw===cleared || [4,5,6,7,8].some(v=>raw===JSON.stringify({version:v,cleared:true}));
   function prepareStart() {
     leave();
     try {
@@ -684,6 +739,9 @@
       }
       settled.workshops[id] = jobs.slice(n);
     }
+    // 首次观察到离线过期或时钟回拨即封存。后续回拨不能让旧邀请重新生效。
+    if(settled.festival && !settled.festival.closed && festivalPhase(settled,now)==='missed')
+      settled={...settled,festival:{...settled.festival,closed:true}};
     const result = action ? action(settled, now, ...args) : {};
     const next = result.next ? consumeCakes(settled,result.next) : settled;
     if (next !== state) {
@@ -912,6 +970,8 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
+    suits,outfit,wear:id=>transact(wear,id),
+    feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),

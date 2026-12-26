@@ -145,7 +145,7 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     $('room').innerHTML='<div class="roomTop">'+act('leaveRoom',editing?'取消':'‹ '+(scene.abroad()?'回站前街':scene.inside()?'回集市':'回院子'),'cream')+
       '<span>'+(editing?names[picked]:s.layout.level===2?'现代庭院':'红瓦小院')+' · '+tip+'</span>'+
       (editing?act('saveRoom',draft===-1?'确认收回':'确认摆放'):act('roomBook','街坊手册','cream'))+'</div>'+
-      '<div class="floor"><img src="assets/'+s.hero+'.png" class="roomActor" alt="">'+
+      '<div class="floor"><canvas class="roomActor" aria-label="主角"></canvas>'+
       Array.from({length:10},(_,n)=>{
         const i=spots.indexOf(n);
         return '<button class="space '+(i<0?'empty':items[i])+(i===picked?' chosen':'')+'" id="space-'+n+'" aria-label="'+
@@ -156,6 +156,7 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
           'piece'+(have?'':' locked')+(picked===i?' active':''));
       }).join('')+(editing&&source!==-1?act('storePiece','收回','sub'):'')+'</div>';
     $('room').classList.toggle('editing',editing);scene.icons($('room'));
+    TownOutfits.show($('room').querySelector('.roomActor'),s.hero,farm.outfit(s));
     on('leaveRoom',back);
     if(editing){
       $('saveRoom').disabled=draft===null;

@@ -18,7 +18,7 @@ const yard = v => v === 'main' || v === '0.5';
 function withTown(old,version=process.env.SUNBAY_VERSION) {
   if(version!=='main')return old;
   const friends=Object.fromEntries(['carpenter','vendor','baker'].map(id=>[id,{points:0,talk:-1,gift:-1,step:0,choice:0}]));
-  return {...old,version:8,life:{revision:0,room:[1,6,3,-1,-1,-1],friends},inventory:{...old.inventory,cosmos:0,fish:0},
+  return {...old,version:9,life:{revision:0,room:[1,6,3,-1,-1,-1],friends},inventory:{...old.inventory,cosmos:0,fish:0},
     town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
 }
 module.exports = {dir, route, entry, yard, withTown};

@@ -39,7 +39,7 @@ function run(name, ...params) {
   }
   fs.writeFileSync(path.join(out,'main.json'),JSON.stringify(report,null,2)+'\n');
 }
-run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs','tests/life-unit.cjs','tests/street-unit.cjs');
+run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs','tests/life-unit.cjs','tests/street-unit.cjs','tests/festival-unit.cjs');
 if (mode!=='unit' && engine!=='webkit') {
   run('title','title-screen','chromium');
   run('first','acceptance','main');
@@ -68,6 +68,7 @@ if(mode!=='unit'){
     run('life-'+browser,'life',browser);
     run('river-'+browser,'river',browser);
     run('street-'+browser,'street',browser);
+    run('festival-'+browser,'festival',browser);
   }
 }
 report.pass=results.every(r=>r.pass);

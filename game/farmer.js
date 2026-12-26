@@ -221,12 +221,16 @@
       c.save();
       if(dim)c.globalAlpha=.54;
       shade(c,x+3,y-3,59,17);shade(c,x,y-3,32,9);
-      c.translate(x,y-bounce);c.scale(flip*scale,scale);
+      const suit=Farm.outfit(Farm.state),size=suit==='farmer'?scale:1;
+      c.translate(x,y-bounce);c.scale(flip*size,size);
       const source=transition?turnImage:away?backImage:image;
       const row=source===backImage?Number(hero==='girl'):Math.floor(i/4);
       const face=source===image && i<4;
       // 预览田格时，先把表情与身体画在一起，再整体淡出，避免嘴和眼睛出现重影。
-      if(dim && face){
+      if(suit!=='farmer'){
+        const frame=i+(transition?8:away?16:0);
+        TownOutfits.draw(c,hero,suit,frame,age,finished,reduced);
+      }else if(dim && face){
         if(!layer){
           const canvas=document.createElement('canvas');
           canvas.width=384;canvas.height=512;

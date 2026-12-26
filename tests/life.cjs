@@ -68,7 +68,7 @@ fs.mkdirSync(out,{recursive:true});
     });
     const original=await raw();
     await page.reload();await tap('continueFarm');
-    assert.equal((await state()).version,8);assert.equal(await raw(),original);
+    assert.equal((await state()).version,9);assert.equal(await raw(),original);
     await same('neighbors','meet-carpenter','story','hold','close');
     await same('order','replace','offer-timber','close');
     await hit('home');await tap('piece-1');await same('space-3','space-7','leaveRoom');

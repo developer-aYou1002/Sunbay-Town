@@ -43,11 +43,13 @@
     refresh:fn=>refreshPanel=fn});
   const life=SunbayLife({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,order,market,
     refresh:fn=>refreshPanel=fn});
+  const fair=SunbayFestival({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,
+    refresh:fn=>refreshPanel=fn});
   function tick(){
     const s=farm.state;
     if(!s)return;
     const now=Date.now();
-    life.tick(now);
+    life.tick(now);fair.tick(now);
     const growing=s.plots.filter(Boolean);
     const ripe=growing.filter(t=>!farm.remaining(t,now)).length;
     const nextCrop=()=>{
@@ -102,6 +104,7 @@
   function update(){
     const s=farm.state;if(!s)return;
     market.hud();
+    TownOutfits.show($('portrait'),s.hero,farm.outfit(s),true);
     if(!seenBake && s.baked)celebrate('pancake','首饼出锅！点亮招牌食谱，去送午餐');
     seenBake=s.baked;
     const xp=s.level===1?0:(s.xp-10)%30,max=s.level===1?10:30;
@@ -166,7 +169,7 @@
     retryAt=pause?Infinity:0;close();const s=farm.state;
     $('veil').hidden=$('welcome').hidden=!!s;$('hud').hidden=!s;
     if(s){
-      $('portrait').src='assets/'+s.hero+'.png';select('wheat');update();
+      select('wheat');update();
     }else choose('boy');
     scene.show(s);
   }
@@ -366,7 +369,8 @@
   function clock(){
     if(!farm.state)return;
     const now=Date.now();
-    if(now>=retryAt && Object.values(farm.state.workshops).some(q=>q?.length && farm.finish(q[0])<=now)){
+    const expired=farm.state.festival && !farm.state.festival.closed && farm.festivalPhase(farm.state,now)==='missed';
+    if(now>=retryAt && (expired||Object.values(farm.state.workshops).some(q=>q?.length && farm.finish(q[0])<=now))){
       const result=farm.settle();
       if(!result.ok){
         retryAt=now+4200;
@@ -417,8 +421,10 @@
     const seconds=Math.ceil(left/1000);
     return queued?seconds+'秒入库':seconds+' 秒';
   }
-  function workshop(id,needed=null){
+  function workshop(id,target=null){
+    const special=target && typeof target==='object';
     const s=farm.state, site=farm.stations[id], jobs=s.workshops[id];
+    const needed=special?target.item:s.order?.items[target]?target:null;
     const tabs=Object.entries(farm.stations).map(([key,station])=>{
       const q=s.workshops[key],status=!q?'建造 · '+station.cost+' 金币':q.length?'制作中 · '+q.length:'空闲';
       return '<button class="station" id="tab-'+key+'" aria-pressed="'+(key===id)+'">'+art(key)+
@@ -455,19 +461,19 @@
       controls='<div class="queue">'+slots+'</div><div class="caption">'+(id==='mill'?(farm.kitchen(s).milled>=3?'原料和空位充足时，点 ×2 或 ×3 批量加工':'磨坊入库 '+farm.kitchen(s).milled+' / 3 份可批量加工')+'　·　排队中可退料':
         s.baked?nextMeal(s)+'　'+act('breakfast',!s.town.bridge?'修桥午餐 ›':farm.kitchen(s).stall?'早餐摊 ›':'街坊早餐 ›','sub'):'完成自动入库，第一张饼解锁修桥午餐')+'</div>';
     }
-    const guide=needed?'<div class="trail tracker">'+art(needed)+s.order.client+'要'+farm.goods[needed].name+
-      '　库存 '+amount(needed)+' / '+s.order.items[needed]+'　制作中 '+pending(needed,s)+act('returnOrder','回订单 ›','return')+'</div>':
+    const guide=needed?'<div class="trail tracker">'+art(needed)+(special?'丰收节':s.order.client)+'要'+farm.goods[needed].name+
+      '　库存 '+amount(needed)+' / '+(special?target.qty:s.order.items[needed])+'　制作中 '+pending(needed,s)+act('returnOrder',special?'回丰收节 ›':'回订单 ›','return')+'</div>':
       '<div class="trail">'+art('wheat')+'1 小麦 → 饲料 → 鸡蛋　＋　2 小麦 → 面粉　＝'+art('pancake')+'鸡蛋饼</div>';
     modal(site.name,'<div class="tabs">'+tabs+'</div>'+guide+
       (jobs?'<div class="book"><div class="legend">过关才消耗原料　·　库存 / 所需</div>'+cards+'</div>':'')+controls);
     $('panel').classList.add('wide','workshop');
-    refreshPanel=()=>workshop(id,needed);
-    if(needed)on('returnOrder',order);
-    for(const key of Object.keys(farm.stations))on('tab-'+key,()=>workshop(key,needed));
+    refreshPanel=()=>workshop(id,target);
+    if(needed)on('returnOrder',special?fair.board:order);
+    for(const key of Object.keys(farm.stations))on('tab-'+key,()=>workshop(key,target));
     function run(result,message){
       if(!success(result))return;
       if(message && !jobs)scene.rebuild();
-      workshop(id,needed);
+      workshop(id,target);
       if(message && !jobs)celebrate(id,message);
       else if(message)toast(message,1400);
       else arrival(result.produced);
@@ -477,11 +483,11 @@
     if($('build'))on('build',()=>run(farm.build(id),site.name+'建好了！'));
     if($('fund'))on('fund',()=>goSource(farm.requirement(farm.state,id).go||id));
     for(const [item,r] of list){
-      if($('make-'+item))on('make-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,needed)}));
-      if($('batch-'+item))on('batch-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,needed)},farm.batchLimit(s,item)));
+      if($('make-'+item))on('make-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,target)}));
+      if($('batch-'+item))on('batch-'+item,()=>SunbayGames.open(item,{modal,update,toast,back:()=>workshop(id,target)},farm.batchLimit(s,item)));
       if($('source-'+item))on('source-'+item,()=>{
         const k=Object.keys(r.inputs).find(k=>amount(k)<r.inputs[k]);
-        goSource(k==='wheat'?k:k?farm.recipes[k].station:id,needed);
+        goSource(k==='wheat'?k:k?farm.recipes[k].station:id,target);
       });
     }
     for(const job of jobs?.slice(1)||[]){
@@ -704,11 +710,11 @@
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
       '<p class="note">点木牌建造，点住宅进屋，点街坊查看委托。<br>扩田后可换单。送饼修桥，去集市买花种。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.7</p>');
+      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.10</p>');
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){
-    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、布局、街坊与集市都将重置。</p><div class="actions">'+
+    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、街坊、车站、衣橱与节庆都将重置。</p><div class="actions">'+
       act('erase','确认清除','sub warn')+act('keep','保留存档')+'</div>',false);
     on('keep',broken?load:settings);
     on('erase',()=>{
