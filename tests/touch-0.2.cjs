@@ -106,7 +106,7 @@ async function run(browser,{width,height,hero}){
     if(current>='0.3'){
       const migrated=await state();
       for(const k of Object.keys(legacy)){
-        if(k==='version')assert.equal(migrated.version,current==='main'?5:target.yard(current)?4:current==='0.4'?3:2);
+        if(k==='version')assert.equal(migrated.version,current==='main'?6:target.yard(current)?4:current==='0.4'?3:2);
         else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0,...(current==='main'?{cosmos:0}:{})});
         else assert.deepEqual(migrated[k],legacy[k]);
       }
@@ -161,6 +161,12 @@ async function run(browser,{width,height,hero}){
     for(const [x,y] of [[460,265],[145,508],[327,729],[1460,375],[1130,332]]){
       const p=map(x,y);await page.touchscreen.tap(p.x,p.y);
       assert.deepEqual(await actor(),landed);
+      if(current==='main' && x===460){
+        assert.equal(await page.locator('#room').isVisible(),true);
+        await tap('leaveRoom');
+        assert.equal(await page.locator('#room').isVisible(),false);
+        assert.deepEqual(await actor(),landed);
+      }
       if(current>='0.3' && x===327){
         assert.equal(await page.locator('#heading').textContent(),'鸡舍');
         await tap('close');

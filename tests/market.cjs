@@ -109,7 +109,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     }else{
       await page.evaluate(()=>{
         const s=structuredClone(Farm.state);
-        delete s.town;delete s.inventory.cosmos;
+        delete s.town;delete s.life;delete s.inventory.cosmos;
         Object.assign(s,{version:4,coins:0,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
           unlocks:{orders:true,expansion:true},order:{id:3,client:'面点师',items:{pancake:1},coins:30,xp:10},exchanges:1,replaced:true});
         s.plots.push(null);s.layout.level=2;
@@ -118,7 +118,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
         localStorage.setItem(Farm.key,JSON.stringify(s));
       });
       await page.reload();await tap('continueFarm');await page.locator('#tray').waitFor();
-      assert.equal((await state()).layout.level,2);assert.equal((await state()).version,5);
+      assert.equal((await state()).layout.level,2);assert.equal((await state()).version,6);
       check('隔离 v4 档保留现代住宅、移位灶台、水磨坊和换来的鸡蛋饼单');
     }
     const before=await state();

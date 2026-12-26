@@ -79,8 +79,8 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
   function shop(){
     const s=farm.state,price=farm.seedPrice(s),seeds=farm.packets(s);
     const offer=n=>act('pack'+n,'买 '+n+' 包　'+art('coin')+price*n,n===1?'primary':'sub');
-    panel('花桥集市 · 花种摊','stall',
-      '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>花束能卖 '+farm.crops.cosmos.price+' 金币，也能迎接新街坊。</p>'+
+    panel('花桥集市 · 花种摊',s.town.vendor?'flowershop':'stall',
+      '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>一束迎接摊主，再留两束赠礼、做委托。</p>'+
       '<div class="fairBill">'+art('cosmos')+'随身 '+seeds+' 包　'+art('coin')+'余额 '+s.coins+'</div>'+
       '<p class="note">'+(s.town.fountain?'喷泉已通水，花种半价。':'广场喷泉修好后，花种半价。')+'</p>',
       offer(1)+offer(3)+act('takeHome','回院种花','sub'));
@@ -99,13 +99,14 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     const who=vendor?'baker':'vendor',item=vendor?'flour':'cosmos';
     const enabled=!vendor||fountain;
     const need=s.inventory[item];
+    const planted=s.plots.some(t=>t?.crop==='cosmos');
     panel('蓝门小楼 · '+(Number(vendor)+Number(baker))+'/2 户',baker?'lodging':who,
       '<strong>'+(baker?'邻居到齐了！':vendor?'二楼 · 面点师':'一楼 · 花摊摊主')+'</strong>'+
       (baker?'<p>楼下，摊主在窗边晾花种。楼上飘来了刚出锅的饼香。</p>':
       '<p>'+(!vendor?'“我想把第一束波斯菊，摆在新家的窗台。”':!fountain?'“广场有了清水，我就能搬过来和面啦。”':'“带份面粉来吧，我烙一张热饼请你尝。”')+'</p>'+
       '<div class="fairBill">'+art(item)+farm.goods[item].name+' '+need+' / 1</div>'+
       '<p class="note">'+(!enabled?'先去广场修复喷泉。':vendor?'交 1 份面粉，收下 1 张乔迁饼。':'送 1 束花，解锁广场喷泉修复。')+'</p>'),
-      act('leaveHouse','回广场','sub')+(baker?'':!enabled?act('toPool','去看喷泉'):need?act('invite','确认入住'):act('bring',vendor?'回院磨粉':'回院种花')));
+      act('leaveHouse','回广场','sub')+(baker?'':!enabled?act('toPool','去看喷泉'):need?act('invite','确认入住'):act('bring',vendor?'回院磨粉':planted?'回院收花':'回院种花')));
     on('leaveHouse',close);
     if(baker)return;
     if(!enabled)on('toPool',pool);

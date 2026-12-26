@@ -18,7 +18,8 @@ async function check(browser,hero){
     return r.fulfill({path:path.join(dir,file)});
   });
   await page.addInitScript(()=>{
-    const epoch=Date.now();
+    // 在晴天清晨用固定光照比对脸部像素，夜色和天气另作专项验证。
+    const epoch=1800000000000;
     let now=0,queue=[];
     performance.now=()=>now;Date.now=()=>epoch+now;
     window.requestAnimationFrame=fn=>queue.push(fn);

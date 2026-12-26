@@ -41,10 +41,13 @@
   }
   const market=SunbayMarket({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,
     refresh:fn=>refreshPanel=fn});
+  const life=SunbayLife({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,order,market,
+    refresh:fn=>refreshPanel=fn});
   function tick(){
     const s=farm.state;
     if(!s)return;
     const now=Date.now();
+    life.tick(now);
     const growing=s.plots.filter(Boolean);
     const ripe=growing.filter(t=>!farm.remaining(t,now)).length;
     const nextCrop=()=>{
@@ -77,6 +80,10 @@
       else if(growing.length)line='扩田还差 '+gap+' 金币 · '+nextCrop();
       else line='扩田还差 '+gap+' 金币，种 '+Math.ceil(gap/farm.crops.wheat.price)+' 格免费小麦去卖';
     } else if(!s.town.bridge&&amount('pancake'))line=market.hint(s);
+    else if(!s.town.vendor && !s.inventory.cosmos && growing.some(t=>t.crop==='cosmos')){
+      const ms=Math.min(...growing.filter(t=>t.crop==='cosmos').map(t=>farm.remaining(t,now)));
+      line=ms?'波斯菊还需 '+Math.ceil(ms/1000)+' 秒 · 收花迎接摊主':'波斯菊开了，滑动收花迎接摊主';
+    }
     else if(ready(s.order))line='货物已备齐，可以交单啦';
     else if(ripe)line=ripe+' 格已成熟，滑动收获';
     else if(fieldOrder===s.order.id && s.order.items[selected]>amount(selected)){
@@ -199,7 +206,7 @@
     const t=$('toast');
     t.classList.add('receipt');
     t.innerHTML=portrait(o)+'<div>'+o.client+' · '+farm.thanks(o)+'<small>+'+o.coins+' 金币　+'+o.xp+
-      ' 经验'+(levelUp?'　升至 '+farm.state.level+' 级！':'')+'</small></div>';
+      ' 经验　好感 +1'+(levelUp?'　升至 '+farm.state.level+' 级！':'')+'</small></div>';
     scene.icons(t);
   }
   function estimate(o){
@@ -689,12 +696,12 @@
   function settings(){
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
-      '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>扩田后可换单。送饼修桥，去集市买花种。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.6</p>');
+      '<p class="note">点木牌建造，点住宅进屋，点街坊查看委托。<br>扩田后可换单。送饼修桥，去集市买花种。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
+      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 主线 0.7</p>');
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){
-    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、布局与集市都将重置。</p><div class="actions">'+
+    modal('清除存档？','<p class="warn">这会永久删除当前小院的本地存档。</p><p>本版角色、农田、金币、仓库、工坊、布局、街坊与集市都将重置。</p><div class="actions">'+
       act('erase','确认清除','sub warn')+act('keep','保留存档')+'</div>',false);
     on('keep',broken?load:settings);
     on('erase',()=>{
@@ -721,7 +728,9 @@
     $('tray').innerHTML=seeds.map(([k,c])=>act('seed-'+k,art(k)+'<span>'+c.name+'<small>'+
       (k==='cosmos'?'<b id="packets"></b>':c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
     const editor=YardEditor({modal,close,art,toast,success,workshop});
-    await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,destination:market.destination,blocked:()=>dialogOpen||scene.crossing()});
+    await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,visit:life.visit,
+      destination:id=>farm.residents[id]?life.visit(id):market.destination(id),
+      blocked:()=>dialogOpen||scene.crossing()||!$('room').hidden});
     scene.icons();
     for(const [key] of seeds)on('seed-'+key,()=>{
       scene.cancel();
@@ -737,6 +746,7 @@
     document.addEventListener('keydown',e=>{
       if(e.key!=='Escape')return;
       if(dialogOpen){if(canClose)close();}
+      else if(!$('room').hidden)life.back();
       else if(!$('welcome').hidden)title();
     });
     window.addEventListener('storage',e=>{

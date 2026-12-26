@@ -1,0 +1,67 @@
+/* 街坊手册与日常 */
+#neighbors{position:absolute;left:23px;bottom:206px;width:170px;padding:11px 0 15px;line-height:1.3}
+#weather{display:block;font-size:23px;color:#8e5017}
+#neighbors strong{font-size:31px;color:#446713}
+#neighbors.news:after{content:"♥";position:absolute;top:-17px;right:-9px;color:#d5442a;font-size:37px;paint-order:stroke fill;-webkit-text-stroke:6px #fff5c5}
+#hud.crossing #neighbors{display:none}
+#hud.away #neighbors{bottom:28px}
+#panel.lifePanel{width:1080px;padding:79px 48px 42px}
+#panel.lifePanel #content{gap:27px}
+.folks,.conversation,.storyLine,.almanac{display:flex;gap:20px;align-items:center;width:100%;justify-content:space-between}
+.folk,.conversation{border:4px solid #dc994e;border-radius:38px;background:linear-gradient(#fffeef,#fff3cc);box-shadow:0 5px #bd762d33}
+.folk{flex:1;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 4px 21px}
+.folk canvas{width:181px;height:181px}
+.folk b{background:#e5efaf;color:#48691c;border-radius:28px;padding:10px 17px;font-size:26px}
+.folk small,.conversation small{font-size:25px;color:#965322}
+.heart{background:#ffdfc9;color:#b63929;border-radius:26px;display:inline-block;padding:5px 19px;font-size:25px}
+.almanac,.conversation{text-align:left}
+.conversation{padding:18px 30px 18px 13px;min-height:260px}
+.conversation>div{flex:1}
+.conversation .heart{margin-left:23px}
+.conversation>canvas{width:232px;height:232px;filter:drop-shadow(0 6px 1px #763c0f33)}
+#content .conversation p{margin:12px 0;font-size:30px}
+#content .conversation.scene{background:linear-gradient(120deg,#fbe2a4,#fff7de 38%,#fffbe0);padding:20px 40px 20px 18px}
+.conversation.scene>canvas{width:265px;height:305px}
+.storyLine{padding:0 8px 22px;border-bottom:3px dashed #da9c54}
+#content .lifePanel button,.lifePanel #content button.primary,.lifePanel #content button.sub{min-width:211px;font-size:30px}
+/* 客厅的场景延展到屏幕边缘，触控留在横屏安全区内。 */
+#play.atHome:before{content:"";position:absolute;inset:0;background:url(assets/parlor.png) center/100% 100%}
+#play.atHome #world{visibility:hidden}
+#play.atHome[data-phase="2"]:before{background-color:#f581383b;background-blend-mode:multiply}
+#play.atHome[data-phase="3"]:before{background-color:#7884b5;background-blend-mode:multiply}
+#room{position:absolute;inset:0;pointer-events:auto}
+.roomTop,.roomTray{display:flex;align-items:center;justify-content:space-between;position:absolute;inset:24px 24px auto}
+.roomTop>span{padding:12px 28px 14px;color:#fffbed;border-radius:48px;border:3px solid #fff1bb;background:#532d12e6;box-shadow:0 4px 6px #41150347;font-size:27px}
+.roomTop button,.roomTray .sub{min-width:180px;padding:14px 23px 18px;border-radius:55px;font-size:30px}
+.floor{position:absolute;inset:38% 6% 19% 16%;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(2,1fr);gap:10px 18px}
+.roomActor{width:15%;height:76%;object-fit:contain;position:absolute;left:-18.5%;bottom:29%;filter:drop-shadow(0 8px 5px #41220670)}
+.space{min-height:0;border-radius:45%}
+.space canvas{position:absolute;left:50%;transform:translateX(-50%);bottom:0;height:145%;max-width:105%;object-fit:contain;object-position:center bottom;filter:drop-shadow(1px 8px 3px #4c2d0e4f)}
+.space.tea canvas{height:118%;max-width:87%}
+.space.vase canvas{height:125%}
+.editing .space.empty{border:5px dashed #fff7ce;background:#f9ffaf40;color:white;text-shadow:0 4px #713a16;font-size:54px;opacity:1}
+.space.chosen{background:#e9ff95aa;box-shadow:0 0 0 5px #fff5c4,0 0 0 10px #80a927}
+.roomTray{inset:auto auto 18px 50%;transform:translateX(-50%);gap:9px;background:#ad5a22;box-shadow:inset 0 0 0 4px #ffe1a4,0 5px #86401c,0 8px 19px #77390d75;border:4px solid #763f16;border-radius:40px;padding:11px;max-width:98%;width:max-content}
+.piece{background:var(--cream);box-shadow:inset 0 -6px #e5b06b,0 4px #814115;border-radius:26px;font-size:24px;padding:7px 15px 10px 6px;display:flex;align-items:center;gap:4px;white-space:nowrap}
+.piece small{display:block;font-size:21px;color:#98531e}
+.piece.active{background:var(--gold);outline:5px solid #fff5bc;translate:0 -10px}
+.piece.locked canvas{filter:grayscale(.82);opacity:.67}
+.piece canvas{height:87px;width:87px}
+.roomTray .sub{min-width:110px;padding-inline:14px}
+@media(max-aspect-ratio: 19/10){
+  .piece{flex-direction:column;flex:1;gap:0;padding:5px 8px 12px;font-size:24px;min-width:158px}
+  .piece canvas{width:67px;height:67px}
+  .piece small{display:inline-block;margin-left:5px;font-size:19px}
+  .piece.locked small{display:none}
+  .roomTray{width:94%;max-width:1430px}
+}
+.storyLine>span{text-align:left}
+.storyLine small{display:block;font-size:23px;color:#975324;margin-top:5px}
+#play.atHome:before{background-size:max(100vw,190vh) 100%}
+#play.atHome[data-phase="3"]:before{background-color:#949cce}
+#hud:not(.away)~#toast.delivery{bottom:338px}
+@media(max-aspect-ratio: 19/10){
+  .piece small{margin-left:0}
+  .piece small:before{content:" · "}
+  .piece{padding-inline:4px}
+}

@@ -6,7 +6,7 @@
   const ctx = canvas.getContext('2d', {alpha:false});
   const images = {};
   const frames = {
-    ...Quay.frames,
+    ...Quay.frames,...SunbayDay.frames,
     apple:[0,0,679,705,'trees'],cherry:[684,0,774,707,'trees'],hedge:[1460,25,712,648,'trees'],
     road:[0,0,224,224,'road'], cottage:[0,10,705,579,'yard'],pavilion:[727,8,513,565,'yard'],
     well:[68,608,512,608,'yard'],pink:[625,656,624,523,'yard'],
@@ -315,7 +315,11 @@
       const d=Math.hypot(pos.x-s.x,pos.y-s.base+s.size*.43);
       if(d<score){score=d;best=s.id;}
     }
-    return best;
+    if(best)return best;
+    const host=SunbayDay.hit(pos,false);
+    if(host)return host;
+    const home=buildings.find(s=>s.id==='home');
+    if(Math.abs(pos.x-home.x)<home.size*.35 && pos.y>home.base-home.height*.86 && pos.y<home.base-35)return 'home';
   }
   function drawSite(c,t,s,fade){
     const {id,x,base:y,size}=s;
@@ -439,8 +443,9 @@
       if(behind)faded.push(s.id);
       drawSite(c,t,s,moving ? .22 : behind ? .32 : 1);
     }
+    if(!edit&&!quay.crossing())SunbayDay.draw(c,t,false,{sprite,shade,glint,reduced});
     if(!painted)hero();
-    if(!quay.crossing())for(const s of buildings)if(H.stations.includes(s.id)&&s.id!==edit?.cmd.id)drawLabel(c,s);
+    if(edit)for(const s of buildings)if(H.stations.includes(s.id)&&s.id!==edit?.cmd.id)drawLabel(c,s);
     if(edit&&edit.cmd.id!=='road')previewLayout(c,edit);
     effects(c,t);petals(c,t);
   }
@@ -583,6 +588,16 @@
         landscape(ctx,t);town(ctx,t);
         if(quay.crossing()&&quay.parade(ctx,t))game.destination('market');
       }
+      if(!quay.crossing()&&!game.edit()){
+        const home=Farm.state.layout.sites.home;
+        const lamps=quay.inside()?[{x:435,y:344},{x:1224,y:320}]:[{x:home.x,y:home.y+10},{x:1100,y:320}];
+        SunbayDay.light(ctx,t,w,h,pixel,reduced,lamps.map(screen));
+        if(quay.inside())quay.labels(ctx);
+        else{
+          quay.bridgeLabel(ctx);
+          for(const s of buildings)if(H.stations.includes(s.id))drawLabel(ctx,s);
+        }
+      }
     }
     else {
       garden(ctx);
@@ -718,6 +733,7 @@
         if(g.editing)game.place(g.anchor);
         else if(g.plus)game.expand();
         else if(g.site){
+          if(g.site==='home'||Farm.residents[g.site])return game.visit(g.site);
           if(Farm.state.workshops[g.site])farmer.go(H.entry(Farm.state.layout,g.site));
           game.workshop(g.site);
         }
@@ -732,7 +748,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
+    await Promise.all(['flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();

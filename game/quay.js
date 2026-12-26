@@ -47,11 +47,15 @@
             Farm.state.town.bridge && p.x>1440&&p.x<1610&&p.y>78&&p.y<229)return 'bridge';
         return;
       }
+      const who=SunbayDay.hit(p,true);
+      if(who)return who;
       return places.find(o=>Math.abs(o.x-p.x)<o.width*.52 &&
         p.y>=o.y-o.width*.94 && p.y<=o.y+65)?.id;
     }
     function visit(p,id){
       const o=places.find(v=>v.id===id);
+      // 点人时停在身侧，不能把对方脚下或脸上的点当作行走终点。
+      if(Farm.residents[id])return visitor.go(SunbayDay.approach(id));
       if(o?.r)visitor.go({x:o.x+142,y:o.y+o.r*.5+110});
       else if(!o && p.x>195 && p.x<1476 && p.y>228)visitor.go(p);
     }
@@ -81,10 +85,13 @@
     function riverside(c,edit){
       if(Farm.state.town.bridge)deck(c);
       if(edit||trip)return;
-      const {town,inventory}=Farm.state;
+      const {town}=Farm.state;
       if(town.bridge){
-        shade(c,1570,179,55,15);sprite(c,'stall',1570,188,101);
+        shade(c,1570,179,55,15);sprite(c,town.vendor?'flowershop':'stall',1570,188,101);
       }
+    }
+    function bridgeLabel(c){
+      const {town,inventory}=Farm.state;
       sign(c,bridge.x,154,town.bridge?'逛集市 ›':inventory.pancake?'送午餐！':'修旧桥 ›');
     }
     function parade(c,t){
@@ -115,8 +122,6 @@
           d[i],e[j],d[i+1]-d[i]+.6,e[j+1]-e[j]+.6);
       const town=Farm.state.town;
       const pos=visitor.inspect();
-      const names={stall:'花种摊 ›',lodging:'蓝门小楼 · '+(Number(town.vendor)+Number(town.baker))+'/2',
-        fountain:town.fountain?'金鱼喷泉 ›':'修喷泉 ›',return:'‹ 回小院'};
       const drawHero=()=>visitor.draw(c,t,{shade,oval,glint},false);
       if(pos.y<430)drawHero();
       for(const o of places){
@@ -130,7 +135,7 @@
           sprite(c,'daisy',x+65,y+6,68);
         }else{
           shade(c,x,y-32,width*.55,width*.17);
-          sprite(c,id,x,y,width);
+          sprite(c,id==='stall'&&town.vendor?'flowershop':id,x,y,width);
           if(id==='lodging'){
             for(const [key,dx] of [['vendor',-117],['baker',108]]){
               if(!town[key])continue;
@@ -146,10 +151,16 @@
         }
         c.restore();
       }
+      SunbayDay.draw(c,t,true,{sprite,shade,glint,reduced});
       if(pos.y>=430)drawHero();
+    }
+    function labels(c){
+      const town=Farm.state.town;
+      const names={stall:'花种摊 ›',lodging:'蓝门小楼 · '+(Number(town.vendor)+Number(town.baker))+'/2',
+        fountain:town.fountain?'金鱼喷泉 ›':'修喷泉 ›',return:'‹ 回小院'};
       for(const o of places)sign(c,o.x,o.y+(o.r?27:0),names[o.id]);
     }
-    return {riverside,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
+    return {riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
   }
   window.Quay={frames,quay};
 })();

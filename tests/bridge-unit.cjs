@@ -2,7 +2,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
-const {dir}=require('./target.cjs');
+const {dir,withTown}=require('./target.cjs');
 const plain=v=>JSON.parse(JSON.stringify(v));
 const main='qingwan.farm.main',legacy='qingwan.farm.v4';
 function fixture(){
@@ -37,9 +37,8 @@ function no(r){assert.equal(r.ok,false);assert.ok(r.error);}
 test('主线 v4 完整继承搬迁、升级和在手饼单，桥头双向可达。清档不复活历史档',()=>{
   const {f,H,prior,store}=fixture(),raw=store.get(main);
   const {town,...same}=plain(f.state);
-  assert.equal(same.version,5);assert.equal(town.bridge,false);
-  delete same.inventory.cosmos;
-  assert.deepEqual(same,{...plain(prior.state),version:5});
+  assert.equal(same.version,6);assert.equal(town.bridge,false);
+  assert.deepEqual(plain(f.state),withTown(plain(prior.state),'main'));
   const {layout,workshops,plots}=f.state,paths=H.navigation(layout,workshops,plots.length),gate=H.entry(layout,'bridge');
   for(const id of ['home','mill','coop','stove','glass']){
     const entry=H.entry(layout,id);

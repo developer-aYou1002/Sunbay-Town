@@ -14,10 +14,11 @@ function route(pathname, history) {
 }
 const entry = (version, history) => path.join(dir(version, history), 'index.html');
 const yard = v => v === 'main' || v === '0.5';
-// 旧档升级的唯一新增内容，完整比较此前字段。
+// 旧档升级的新增内容，完整比较此前字段。
 function withTown(old,version=process.env.SUNBAY_VERSION) {
   if(version!=='main')return old;
-  return {...old,version:5,inventory:{...old.inventory,cosmos:0},
+  const friends=Object.fromEntries(['carpenter','vendor','baker'].map(id=>[id,{points:0,talk:-1,gift:-1,step:0,choice:0}]));
+  return {...old,version:6,life:{revision:0,room:[1,6,3,-1,-1,-1],friends},inventory:{...old.inventory,cosmos:0},
     town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
 }
 module.exports = {dir, route, entry, yard, withTown};

@@ -9,10 +9,11 @@
 <link rel="stylesheet" href="town.css">
 <link rel="stylesheet" href="games.css">
 <link rel="stylesheet" href="decor.css">
+<link rel="stylesheet" href="life.css">
 </head>
 <body>
 <main id="play">
-  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏，点旧桥送午餐或逛集市"></canvas>
+  <canvas id="world" aria-label="河畔小院，点空地行走，拖空地平移，划过农田播种和收获，点木牌建造，点建筑参加小游戏，点旧桥送午餐或逛集市，点住宅进屋，点街坊交谈"></canvas>
   <div id="veil" hidden></div>
   <div id="ui">
     <section id="titleMenu" aria-label="晴湾小镇 · 开始游戏" hidden>
@@ -53,6 +54,7 @@
         <button class="cream circle" id="settings" aria-label="小镇设置"><svg viewBox="0 0 32 32" fill="currentColor" fill-rule="evenodd"><path d="M13 1h6l1 4 2 1 4-2 4 5-3 4 1 2 3 1v5l-4 1-1 2 1 4-5 3-3-3-5 1-2 2-6-3 1-4-2-3-4-1v-6l4-1 1-3-2-3 5-4 3 2z M16 10a6 6 0 1 0 .01 12a6 6 0 1 0-.01-12"/></svg></button>
       </div>
       <button id="order" class="cream"></button>
+      <button id="neighbors" class="cream"><span id="weather"></span><strong>街坊 ›</strong></button>
       <button id="warehouse" class="square cream"><canvas data-art="barn"></canvas><span>仓库</span><b hidden></b></button>
       <div id="tray" aria-label="选择种子"></div>
       <button id="design" class="square cream"><canvas data-art="cottage"></canvas><span>布置</span></button>
@@ -71,6 +73,7 @@
         <button id="applyEdit" class="primary">确认摆放</button>
       </div>
     </section>
+    <section id="room" aria-label="河景客厅" hidden></section>
     <div id="shade" hidden>
       <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
         <h2 id="heading"></h2>
@@ -90,10 +93,12 @@
 <script src="farm.js"></script>
 <script src="farmer.js"></script>
 <script src="quay.js"></script>
+<script src="daily.js"></script>
 <script src="world.js"></script>
 <script src="games.js"></script>
 <script src="decor.js"></script>
 <script src="market.js"></script>
+<script src="life.js"></script>
 <script src="town.js"></script>
 </body>
 </html>

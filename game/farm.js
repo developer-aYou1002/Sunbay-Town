@@ -5,7 +5,7 @@
   // 主线沿用同一个存档位置，结构版本与发布标签分别管理。历史试玩进度只读。
   const key = 'qingwan.farm.main', yardKey = 'qingwan.farm.v4';
   const previousKey = 'qingwan.farm.v3', workshopKey = 'qingwan.farm.v2', legacyKey = 'qingwan.farm.v1';
-  const version = 5, cleared = JSON.stringify({ version, cleared: true });
+  const version = 6, cleared = JSON.stringify({ version, cleared: true });
   const archives = [[yardKey, 4], [previousKey, 3], [workshopKey, 2], [legacyKey, 1]];
   const saveKeys = Object.freeze([key, ...archives.map(([k]) => k)]);
   const staples = freeze({
@@ -349,15 +349,86 @@
       : waiting ? '等待入库' : harvest ? (ms ? '田里生长中' : '可以收获') : '可立即交付';
     return {status, seconds:Math.ceil(ms/1000), short:Math.max(0,seeds-s.coins)};
   }
+  // 街坊订单与连续委托分账。事件选择就是家具所有权，不再保存第二份领奖标记。
+  const residents=freeze({
+    carpenter:{name:'木匠',gift:'wheat',tasks:[['给帮工蒸馒头','wheat',2],['给坐垫染暖色','carrot',1]],reward:'榉木摇椅'},
+    vendor:{name:'摊主',gift:'cosmos',tasks:[['摆一篮橙色','carrot',1],['添一枝粉色','cosmos',1]],reward:'晴湾花架'},
+    baker:{name:'面点师',gift:'carrot',tasks:[['留几穗做招牌','wheat',2],['筛粉试新点心','flour',1]],reward:'蜜糖点心车'}
+  });
+  const people=Object.keys(residents);
+  const phaseLength=75000;
+  function sky(now=Date.now()){
+    const slot=Math.floor(now/phaseLength),day=Math.floor(slot/4),phase=slot%4;
+    const weather=['晴','微风','晴','小雨','微风','小雨','晴','晴'][slot%8];
+    return {day,phase,weather,period:['清晨','午后','黄昏','夜晚'][phase],next:(slot+1)*phaseLength};
+  }
+  function newLife(){
+    return {revision:0,room:[1,6,3,-1,-1,-1],
+      friends:Object.fromEntries(people.map(id=>[id,{points:0,talk:-1,gift:-1,step:0,choice:0}]))};
+  }
+  const met=(s,id)=>id==='carpenter' ? s.completed>0 : !!s.town[id];
+  const canVisit=f=>f.points>=5 && f.step===2 && !f.choice;
+  const owned=(life,i)=>i<3 || !!life.friends[people[i-3]].choice;
+  function validLife(s){
+    const l=s.life;
+    if(!sameKeys(l,['revision','friends','room']) || !count(l.revision) || !sameKeys(l.friends,people)
+        || !Array.isArray(l.room) || l.room.length!==6)return false;
+    const placed=l.room.filter(n=>n!==-1);
+    if(new Set(placed).size!==placed.length || !people.every(id=>{
+      const f=l.friends[id];
+      return sameKeys(f,['points','talk','gift','step','choice']) && count(f.points)
+        && [f.talk,f.gift].every(n=>n===-1||count(n)) && [0,1,2].includes(f.step)
+        && [0,1,2].includes(f.choice) && (!f.choice || (f.step===2 && f.points>=5))
+        && f.points>=f.step+Number(f.talk>=0)+2*Number(f.gift>=0)
+        && (met(s,id) || (!f.step && f.talk===-1 && f.gift===-1));
+    }))return false;
+    return l.room.every((n,i)=>n===-1 || (count(n) && n<10 && owned(l,i)));
+  }
+  function bond(s,id,points,patch={}){
+    const l=s.life,friend=l.friends[id];
+    return {...s,life:{...l,revision:l.revision+1,
+      friends:{...l.friends,[id]:{...friend,...patch,points:friend.points+points}}}};
+  }
+  function visit(s,now,id,action,revision,value){
+    if(typeof id!=='string' || !has(residents,id) || !met(s,id))return reject('还没结识这位街坊。');
+    if(s.life.revision!==revision)return reject('进度有变化，请重新查看。');
+    const f=s.life.friends[id],person=residents[id],day=sky(now).day;
+    if(action==='talk' || action==='gift'){
+      if(value!==day || f[action]>=day)return reject('小镇新的一天再来吧。');
+      if(action==='talk')return change(bond(s,id,1,{talk:day}));
+      const item=person.gift;
+      if(!s.inventory[item])return reject('礼物还没有备齐。');
+      return change(bond({...s,inventory:{...s.inventory,[item]:s.inventory[item]-1}},id,2,{gift:day}));
+    }
+    if(action==='task' && f.step<2 && value===f.step){
+      const [,item,n]=person.tasks[f.step];
+      if(s.inventory[item]<n)return reject('委托还缺材料。');
+      return change(bond({...s,inventory:{...s.inventory,[item]:s.inventory[item]-n}},id,1,{step:f.step+1}));
+    }
+    if(action==='event' && canVisit(f) && (value===1 || value===2))
+      return change(bond(s,id,0,{choice:value}));
+    return reject('这段故事还不能继续，请查看街坊手册。');
+  }
+  function furnish(s,now,revision,index,place){
+    const l=s.life,room=l.room.slice();
+    if(revision!==l.revision || !count(index) || index>=room.length || !owned(l,index))
+      return reject('请重新选择已有的家具。');
+    if(room[index]===place || (place!==-1 && (!count(place)||place>=10||room.includes(place))))
+      return reject('请另选一个空位。');
+    room[index]=place;
+    return change({...s,life:{...l,revision:revision+1,room}});
+  }
+
   function addWorkshops(s) {
     return { ...s, version, inventory: { ...s.inventory, feed: 0, flour: 0, egg: 0, pancake: 0 },
       workshops: { mill: null, coop: null, stove: null }, nextJob: 1, baked: false };
   }
   function addTown(s) {
-    return {...s, version, inventory:{...s.inventory,cosmos:0},
+    return {...s, version, life:newLife(), inventory:{...s.inventory,cosmos:0},
       town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
   }
   function upgrade(s,modern=true) {
+    if (s.version === 5) return {...s,version,life:newLife()};
     if (s.version === 4) return addTown(s);
     // 原 0.4 同样使用 v3 位置。没有账本的档按旧规则校验后迁移，保留在手单及换单状态。
     const prior = s.version === 3;
@@ -382,7 +453,7 @@
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
-        ...(source >= 4 ? ['layout'] : []), ...(source >= 5 ? ['town'] : [])])
+        ...(source >= 4 ? ['layout'] : []), ...(source >= 5 ? ['town'] : []), ...(source>=6 ? ['life'] : [])])
         || s.version !== source || !isHero(s.hero) || !count(s.coins)) return false;
     if (!count(s.completed) || !count(s.xp) || (original ? s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0) : !validBook(s))
         || s.level !== levelFor(s.xp)) return false;
@@ -396,6 +467,7 @@
         || s.unlocks.expansion !== (s.completed > 0) || s.unlocks.orders !== (s.plots.length > 12)) return false;
     if(source<5 ? s.plots.some(t=>t?.crop==='cosmos') : !validTown(s))return false;
     if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
+    if(source>=6 && !validLife(s))return false;
     return validOrder(s, source);
   }
 
@@ -405,9 +477,9 @@
     for (const [k, source] of [[key, version], ...archives]) {
       const raw = storage.getItem(k);
       if (raw !== null) {
-        // 主线旧进度与 v4 清档标记也在 main。坏档绝不降级到历史位置。
+        // 主线旧进度与 v4 / v5 清档标记也在 main。坏档绝不降级到历史位置。
         if (k===key) {
-          try { if (JSON.parse(raw)?.version===4) return {raw,source:4,slot:k}; }
+          try { const v=JSON.parse(raw)?.version; if (v===4 || v===5) return {raw,source:v,slot:k}; }
           catch { /* 交给 load 保留原文并提示 */ }
         }
         return { raw, source, slot: k };
@@ -426,7 +498,7 @@
   function leave() {
     active=null;state=null;status='unavailable';snapshot=null;
   }
-  const isCleared = raw => raw===cleared || raw===JSON.stringify({version:4,cleared:true});
+  const isCleared = raw => raw===cleared || [4,5].some(v=>raw===JSON.stringify({version:v,cleared:true}));
   function prepareStart() {
     leave();
     try {
@@ -730,7 +802,8 @@
     if (s.completed) book[s.book.honored ? 'combo' : tier(code)]++;
     const next = { ...s, coins: s.coins + order.coins, inventory, xp, level: levelFor(xp), completed, book,
       replaced: false, unlocks: { ...s.unlocks, expansion: true } };
-    return change({ ...next, order: nextOrder(next) });
+    const id=people.find(k=>residents[k].name===order.client);
+    return change(bond({ ...next, order: nextOrder(next) },id,1));
   }
   function expand(s, now, plotCount) {
     if (!s.unlocks.expansion) return reject('先完成木匠的首张订单。');
@@ -748,6 +821,9 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
+    residents, sky, met, canVisit, owned,
+    visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
+    furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     fair, packets, seedPrice, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),

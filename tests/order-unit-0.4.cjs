@@ -248,7 +248,7 @@ test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换
   const old=plain(f.state);
   delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;delete old.life;env.store.delete(key);}
   Object.assign(old,{completed:8,xp:45,level:3,replaced:true,exchanges:2,
     order:{client:'木匠',items:{wheat:6},coins:18,xp:5,id:11}});
   old.inventory.wheat=6;
@@ -266,7 +266,7 @@ test('原版 0.4 未换单旧价可保留或主动更换，拒绝伪造报酬与
   const env=setup(),f=newFarm(env);finishFirst(env,f);
   const old=plain(f.state);delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;delete old.life;env.store.delete(key);}
   Object.assign(old,{completed:2,xp:15,order:{client:'摊主',items:{tomato:2},coins:36,xp:5,id:3}});
   env.store.set(source,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
   wheat(env,f,6);success(f.load());assert.equal(f.state.book.honored,true);
