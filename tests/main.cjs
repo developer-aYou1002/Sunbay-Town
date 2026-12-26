@@ -43,6 +43,7 @@ run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard
 if (mode!=='unit' && engine!=='webkit') {
   run('title','title-screen','chromium');
   run('first','acceptance','main');
+  run('field-play','field-play','chromium');
   for(const [name,script] of [['touch','touch-0.2'],['facing','facing-0.2'],['motion','motion-0.2'],['rest','rest-0.3']])
     run(name,script,'.');
   run('yard','yard-0.5','chromium');
