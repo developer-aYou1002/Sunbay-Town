@@ -351,8 +351,8 @@
     }
     for(const el of $('content').querySelectorAll('[data-until]')){
       const left=Math.max(0,+el.dataset.until-now);
-      el.textContent=left?Math.ceil(left/1000)+' 秒':'待入库';
-      el.parentElement.style.setProperty('--progress',Math.max(0,100-left/+el.dataset.duration*100)+'%');
+      el.textContent=jobTime(left,el.hasAttribute('data-queued'));
+      if(el.dataset.duration)el.parentElement.style.setProperty('--progress',Math.max(0,100-left/+el.dataset.duration*100)+'%');
     }
     tick();
   }
@@ -374,6 +374,11 @@
     else if(k==='expand')expand();
     else if(k==='warehouse')warehouse();
     else workshop(k,needed);
+  }
+  function jobTime(left,queued){
+    if(left<=0)return '待入库';
+    const seconds=Math.ceil(left/1000);
+    return queued?seconds+'秒入库':seconds+' 秒';
   }
   function workshop(id,needed=null){
     const s=farm.state, site=farm.stations[id], jobs=s.workshops[id];
@@ -405,8 +410,8 @@
         if(!job)return '<div class="slot empty">'+(i?'空位':'等待开工')+'</div>';
         const recipe=farm.recipes[job.item];
         return '<div class="slot '+(i?'waiting':'working')+'">'+art(job.item)+'<div>'+recipe.name+
-          (i?'<small>排队中</small>':'<small data-until="'+farm.finish(job)+'" data-duration="'+recipe.seconds*1000+'">'+
-            Math.max(0,Math.ceil((farm.finish(job)-Date.now())/1000))+' 秒</small>')+'</div>'+
+          '<small data-until="'+farm.finish(job)+'" '+(i?'data-queued':'data-duration="'+recipe.seconds*1000+'"')+'>'+
+            jobTime(farm.finish(job)-Date.now(),i)+'</small></div>'+
           (i?act('cancel-'+job.id,'退料','refund'):'')+'</div>';
       }).join('');
       controls='<div class="queue">'+slots+'</div><div class="caption">完成自动入库 · 点「退料」取消等待中的配方</div>';
