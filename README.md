@@ -22,6 +22,8 @@
 2. 左下鸡舍花 12 金币和 1 份饲料。留 1 份饲料进鸡舍，移动竹篮接蛋 30 秒，避开炸弹。满 3、7、12 分分别得 1、2、3 枚蛋。
 3. 备齐鸡蛋和面粉后花 10 金币建灶。跟着火候指针下糊、翻面和出锅。第一张饼可卖 15 金币。
 
+两位主角沿用 0.2 修订后的步态，转弯时会侧身，收获时先俯身再蹲下。连续点按时，新的种收操作在松手时生效。
+
 每局过关才扣原料。鸡舍仅通过接蛋发奖，离开页面自动暂停。水磨坊与灶台后续加工可离线完成，未开工的配方可取消并全额退料。旧 0.3 保留已建工坊，未结算的自动产蛋任务退回饲料。
 
 ## 0.2 触控与角色 · WORK-035
@@ -83,6 +85,7 @@ node tests/kitchen-0.3.cjs chromium "$checks/chromium"
 node tests/kitchen-0.3.cjs webkit "$checks/webkit"
 node tests/production-errors-0.3.cjs "$checks/exceptions"
 node tests/facing-0.2.cjs . "$checks/facing"
+node tests/motion-0.2.cjs . "$checks/motion"
 node tests/touch-0.2.cjs . "$checks/touch"
 node tests/acceptance.cjs 0.3 "$checks/first-order"
 node tests/webkit-0.2.cjs "$checks/webkit-first"
@@ -92,6 +95,6 @@ echo "$checks"
 
 生产链脚本使用真实时钟和触控输入，从选角走到售出鸡蛋饼。脚本读取画布上落物的位置来移动篮子，实测命中炸弹后继续接蛋、关页等待加工及重载去重。可在结果目录后追加离线包解压后的 `index.html` 路径。异常专项使用隔离的同源路由和可控时钟，覆盖旧档迁移、空接、暂停与退出、筛麦或控火失败、保存重试、缺料和到期瞬间退料。
 
-沿用的触控、朝向和 WebKit 首单脚本通过 `SUNBAY_VERSION` 选择 0.2 或 0.3，默认 0.2。触控专项覆盖两种屏幕的逐格点按、拖种滑收去重、缩放取消、角色绕行、动作中继续种植与 0.1 存档往返。首单回归包含真实成熟等待、交单、扩田、重载和离线收获。原有 `node --test tests/farm-unit.cjs` 和 `node tests/acceptance.cjs` 仍默认检查 0.1。
+沿用的触控、朝向、动作连续性和 WebKit 首单脚本通过 `SUNBAY_VERSION` 选择 0.2 或 0.3，默认 0.2。触控专项覆盖两种屏幕的逐格点按、拖种滑收去重、缩放取消、角色绕行、动作中继续种植与 0.1 存档往返。首单回归包含真实成熟等待、交单、扩田、重载和离线收获。原有 `node --test tests/farm-unit.cjs` 和 `node tests/acceptance.cjs` 仍默认检查 0.1。
 
 游戏运行无需安装第三方包。重新导入角色时需安装 sharp，运行 `node 可玩版本/0.1/导入角色.cjs`。版本历史按工作编号逐项提交。

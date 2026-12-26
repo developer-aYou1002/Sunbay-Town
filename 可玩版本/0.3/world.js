@@ -110,7 +110,7 @@
     const paths=YardPaths(tiles,r,flowers,Farm.state.workshops);
     const home=rows===3?{x:377,y:518}:{x:346,y:527};
     const hero=Farm.state.hero;
-    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-field'],paths,home,reduced,images.back);
+    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,home,reduced,images.back);
   }
   const coords = [];
   for(let r=0;r<3;r++) for(let col=0;col<4;col++) coords.push([col,r]);
@@ -386,7 +386,7 @@
     if(!ready || document.hidden) return;
     const now=Math.floor(Date.now()/250);
     if(playing && now!==lastTick){game.tick();lastTick=now;if(reduced)dirty=true;}
-    if(!dirty && (reduced||!playing||t-lastFrame<40)) return;
+    if(!dirty && (reduced||!playing||(!farmer.active() && t-lastFrame<40))) return;
     lastFrame=t;dirty=false;
     const z=zoom()*pixel;
     ctx.setTransform(z,0,0,z,canvas.width/2-cam.x*z,canvas.height/2-cam.y*z);
@@ -501,7 +501,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['river','home','garden','produce','workshops','tools','henhouse','girl-actions','boy-actions','back','boy-field','girl-field','boy','girl','logo'].map(async name=>{
+    await Promise.all(['river','home','garden','produce','workshops','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();
