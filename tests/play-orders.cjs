@@ -29,17 +29,26 @@ async function craft(page,item,snap=async()=>{}){
   }else if(item==='flour'){
     for(let i=1;i<=12;i++)await tap('quarter-'+i%4);
   }else if(item==='pancake'){
-    for(let i=0;i<3;i++){
-      await page.waitForFunction(step=>{
+    // 指针在触控事件送达前仍会移动。读取实际进度，失手后继续本步。
+    // 三次失手即按关卡失败处理，不重开、不修改时钟或库存。
+    for(let taps=0;taps<5;taps++){
+      const stage=await page.waitForFunction(()=>{
+        if(document.querySelector('#finishGame'))return 'done';
+        if(document.querySelector('#retryGame'))return 'failed';
         const zone=document.querySelector('#heat i'),needle=document.querySelector('#heat b');
-        if(!zone||!needle||!document.querySelector('#score').textContent.includes(step+' / 3'))return false;
+        if(!zone||!needle)return false;
         const x=(parseFloat(needle.style.left)-parseFloat(zone.style.left))/parseFloat(zone.style.width);
-        return x>.29&&x<.71;
-      },i);
-      await tap('hitHeat');
-      if(i===1)await snap('09-cook');
-      if(i!==2)await page.waitForTimeout(500);
+        return x>.29&&x<.71 && document.querySelector('#hitHeat').textContent;
+      });
+      const step=await stage.jsonValue();
+      if(step==='done')break;
+      assert.notEqual(step,'failed','控火累计失手三次');
+      const rect=await page.locator('#hitHeat').boundingBox();
+      await page.touchscreen.tap(rect.x+rect.width/2,rect.y+rect.height/2);
+      if(step==='翻面')await snap('09-cook');
+      await page.waitForTimeout(510);
     }
+    assert.ok(await page.locator('#finishGame').isVisible(),'三步控火必须全部完成');
   }else{
     const cv=page.locator('#catch');await cv.waitFor();
     const rect=await cv.boundingBox();
