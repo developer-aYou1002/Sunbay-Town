@@ -1,4 +1,4 @@
-// WORK-037 · 0.3 与 0.4 同源切换，触控操作。只控制时钟和模拟保存失败，不造库存。
+// WORK-037 · 0.3 → 0.4 或 0.4 → 0.5 同源切换，触控操作。只控制时钟和模拟保存失败，不造库存。
 'use strict';
 const {watchDrops,craft}=require('./play-orders.cjs');
 const assert=require('node:assert/strict');
@@ -6,6 +6,8 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../可玩版本');
+const latest=process.env.SUNBAY_VERSION==='0.5';
+const previous=latest?'0.4':'0.3',current=latest?'0.5':'0.4';
 const out=process.argv[2];
 if(out)fs.mkdirSync(out,{recursive:true});
 
@@ -15,11 +17,11 @@ if(out)fs.mkdirSync(out,{recursive:true});
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:2});
   await watchDrops(page.context());
   const report={engine:'Chromium '+browser.version(),viewport,clock:'controlled',steps:[],errors:[],pass:false};
-  page.setDefaultTimeout(5500);
+  page.setDefaultTimeout(5500);page.setDefaultNavigationTimeout(20000);
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[34]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/0\.[345]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
       report.errors.push(u.href);return route.abort();
     }
     return route.fulfill({path:path.join(root,u.pathname)});
@@ -32,7 +34,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
       return write.call(this,key,value);
     };
   });
-  const open=async(v='0.4',fresh=false)=>{
+  const open=async(v=current,fresh=false)=>{
     await page.goto('http://sunbay.test/'+v+'/index.html');
     await page.locator('#loading').waitFor({state:'hidden'});
     await page.locator(fresh?'#newFarm':'#continueFarm').tap();
@@ -66,7 +68,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await shot('blocked-'+id);await block(false);
   };
   try{
-    await open('0.3',true);await tap('girl');await tap('start');
+    await open(previous,true);await tap('girl');await tap('start');
     for(let i=0;i<12;i++)await map(i);
     await advance(10000);
     for(let i=0;i<12;i++)await map(i);
@@ -77,14 +79,18 @@ if(out)fs.mkdirSync(out,{recursive:true});
     const prev=await state(),source=await raw();
     assert.deepEqual([prev.coins,prev.inventory.wheat,prev.workshops.mill.length],[0,1,3]);
     await open();
-    assert.deepEqual(await state(),{...prev,version:3,replaced:false,exchanges:0,book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
+    if(latest){
+      const {layout,...rest}=await state();
+      assert.equal(layout.level,2);assert.equal(layout.land,0);
+      assert.deepEqual(rest,{...prev,version:4});
+    }else assert.deepEqual(await state(),{...prev,version:3,replaced:false,exchanges:0,book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
     assert.equal(await raw(),null);
     await advance(6100);await open();
     const once=await state();
     assert.deepEqual(once.order,prev.order);
     assert.deepEqual([once.inventory.flour,once.workshops.mill.length],[1,2]);
     await open();assert.deepEqual(await state(),once);
-    check('0.3 旧档含种植时间、3 份队列和蔬菜单。0.4 原样继承，第一份面粉按时仅入库一次');
+    check(previous+' 旧档含种植时间、3 份队列和蔬菜单。'+current+' 原样继承，第一份面粉按时仅入库一次');
     await tap('order');await tap('replace');await fits();
     assert.equal(await page.locator('#offer-pancake,#offer-eggs').count(),0);
     await tap('offer-flour');await failWrite('confirmOrder');await tap('confirmOrder');
@@ -141,13 +147,13 @@ if(out)fs.mkdirSync(out,{recursive:true});
     assert.deepEqual([end.coins,end.xp,end.completed,end.inventory.flour,end.inventory.egg],[56,29,4,0,2]);
     assert.equal(end.order.client,'摊主');
     await tap('order');await tap('replace');await fits();await tap('offer-timber');await shot('05-options');
-    // 在重开旧版之前比较原文。0.3 自己重开后也会正常结算旧队列。
+    // 在重开旧版之前比较原文。旧版自己重开后也会正常结算旧队列。
     assert.equal(await page.evaluate(()=>localStorage.getItem(Farm.previousKey)),source);
-    await open('0.3');
+    await open(previous);
     assert.deepEqual(await state(),{...prev,workshops:{...prev.workshops,mill:[]},
       inventory:{...prev.inventory,flour:2,feed:1}});
     await open();assert.deepEqual(await state(),end);
-    check('木匠两种材料分别直达鸡舍和磨坊，缺蛋时保留面粉。两项到齐只发 20 金币，0.3 原文未改，0.4 独立续存');
+    check('木匠两种材料分别直达鸡舍和磨坊，缺蛋时保留面粉。两项到齐只发 20 金币，'+previous+' 原文未改，'+current+' 独立续存');
     // 只在本脚本的隔离浏览器中清除新版，复测种子钱花光、仓库全空的开局。
     await tap('settings');await tap('again');await tap('erase');await tap('start');
     await tap('seed-tomato');for(let i=0;i<5;i++)await map(i);

@@ -17,7 +17,7 @@ async function testVersion(browser,version){
   page.setDefaultTimeout(14000);
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[34]\/(assets\/)?[\w.-]+\.(html|png|js|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/0\.[345]\/(assets\/)?[\w.-]+\.(html|png|js|css)$/.test(u.pathname)){
       errors.push(u.href);return route.abort();
     }
     return route.fulfill({path:path.join(root,u.pathname)});
@@ -115,14 +115,15 @@ async function testVersion(browser,version){
     assert.match(await page.locator('#toast').innerText(),/无法读取/);
     await page.evaluate(()=>{window.denyRead=false;});assert.equal(await save(),'{');
     check('坏档和存储不可用均可返回首页，未误删原文');
-    if(version==='0.4'){
+    if(version>='0.4'){
+      const previous=version==='0.5'?'0.4':'0.3';
       const source=await page.evaluate(()=>{
         localStorage.removeItem(Farm.key);
         const p=Farm.previousKey;
         return localStorage.getItem(p);
       });
       assert.equal(source,null);
-      await page.goto('http://sunbay.test/0.3/index.html');await tap('newFarm');await tap('girl');await tap('start');
+      await page.goto('http://sunbay.test/'+previous+'/index.html');await tap('newFarm');await tap('girl');await tap('start');
       const old=await page.evaluate(()=>{
         const s=structuredClone(Farm.state);s.workshops.mill=[];s.workshops.coop=[];
         const raw=JSON.stringify(s);localStorage.setItem(Farm.key,raw);return raw;
@@ -133,7 +134,7 @@ async function testVersion(browser,version){
       assert.deepEqual(await state(),{...fresh,hero:'boy'});
       assert.equal(await page.evaluate(()=>localStorage.getItem(Farm.previousKey)),old);
       await open();await tap('continueFarm');assert.equal((await state()).workshops.mill,null);
-      check('同源只有 0.3 旧档时可选继续或全新开始，0.3 原档保持不变');
+      check('同源只有 '+previous+' 旧档时可选继续或全新开始，'+previous+' 原档保持不变');
     }
     assert.deepEqual(errors,[]);
     return {version,viewport,steps,pass:true};
@@ -144,7 +145,7 @@ async function testVersion(browser,version){
   const b=await require('playwright-core')[engine].launch();
   const result={engine,version:b.version(),runs:[],pass:false};
   try{
-    for(const v of ['0.3','0.4'])result.runs.push(await testVersion(b,v));
+    for(const v of (process.env.SUNBAY_VERSION==='0.5'?['0.5']:['0.3','0.4']))result.runs.push(await testVersion(b,v));
     result.pass=true;
   }finally{
     await b.close();

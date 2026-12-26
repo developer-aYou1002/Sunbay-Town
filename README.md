@@ -4,7 +4,17 @@
 
 ## 先选择小院
 
-0.3 和 0.4 每次打开或刷新都先显示标题页。**继续游戏**才读取存档、恢复建筑和结算到期产物。**重新开始**先选主角，新档从 20 金币和 12 块空田起步，三座工坊都要自己建。有本版进度时，点「搬进小院」后还需确认替换。其他版本的存档保留。游戏中可点「设置 → 返回首页」。
+从 0.3 起，每次打开或刷新都先显示标题页。**继续游戏**才读取存档、恢复建筑和结算到期产物。**重新开始**先选主角，新档从 20 金币和 12 块空田起步，三座工坊都要自己建。有本版进度时，点「搬进小院」后还需确认替换。其他版本的存档保留。游戏中可点「设置 → 返回首页」。
+
+## 0.5 家园布置 · WORK-038
+
+[0.5 游戏入口](可玩版本/0.5/index.html) · [试玩说明](可玩版本/0.5/试玩说明.md) · [家园布局说明](可玩版本/0.5/家园布局说明.md) · [验收记录](可玩版本/0.5/验收记录.md) · [素材来源](可玩版本/0.5/素材来源.md)
+
+横屏打开入口即可离线玩。需要在多个版本间继续游戏时，在仓库根目录执行 `python3 -m http.server 8000 --bind 127.0.0.1`，使用同一浏览器打开[本机小院](http://127.0.0.1:8000/可玩版本/0.5/index.html)。点「继续游戏」依次查找 0.5、0.4、0.3、0.1 / 0.2 的同源进度。首次成功保存后只更新 0.5。浏览器可能隔离直接打开的本地文件。
+
+新档住红瓦小院。点「布置」选择石井或春风亭，再点空地预览。可以拖住建筑微调、拖空地看南坡，确认才扣金币。住宅、花房、石井、亭子及建成的三座工坊可免费搬迁。点选多格铺路、摆花，按原价收回。可两次扩地、升级住宅。工坊仍要满足原建造门槛，搬迁后点新位置继续加工。
+
+保留 0.4 修订版的三类换单、分档价格、备货提醒和账本。两种 0.4 存档都保留在手报价、建筑和队列。旧档保留现代住宅。主角收工后留在田边，建筑挡住人物时会淡化。旧桥位置固定，本版只到桥头。
 
 ## 0.4 街坊订单与经济 · WORK-037 修订版
 
@@ -47,6 +57,36 @@
 选主角，在空田上划过四格播种小麦。等十秒后划过成熟作物收割，交付木匠订单，再花 40 金币扩出第 13 块田。
 
 ## 验证
+
+### 复测 0.5
+
+在仓库根目录执行。运行游戏不需要测试依赖。所有浏览器脚本都使用隔离存储，运行时请把输出目录放在仓库以外。
+
+```sh
+export SUNBAY_VERSION=0.5
+node --test tests/farm-unit.cjs tests/order-unit-0.4.cjs tests/yard-unit-0.5.cjs
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium webkit
+checks=$(mktemp -d)
+for engine in chromium webkit; do
+  node tests/yard-0.5.cjs "$engine" "$checks/yard-$engine"
+  node tests/title-screen.cjs "$engine" "$checks/title-$engine"
+  node tests/orders-0.4.cjs "$engine" "$checks/orders-$engine"
+done
+node tests/orders-compat-0.4.cjs "$checks/compat"
+node tests/production-errors-0.3.cjs "$checks/errors"
+node tests/touch-0.2.cjs . "$checks/touch"
+node tests/motion-0.2.cjs . "$checks/motion"
+node tests/rest-0.3.cjs . "$checks/rest"
+node tests/facing-0.2.cjs . "$checks/facing"
+node tests/acceptance.cjs 0.5 "$checks/first"
+node tests/webkit-0.2.cjs "$checks/webkit-first"
+node tests/safe-area-0.5.cjs "$checks/safe-area"
+unset SUNBAY_VERSION
+echo "$checks"
+```
+
+家园专项先用真实新档的 20 金币摆井，再预置 160 金币、工坊与食材，检查扩地、升级、搬迁、通路和实际绘制透明度。三条经营路线从零开始，使用真实时钟。家园、经营与安全区脚本的输出目录后可追加完整解压后的 `index.html` 路径，浏览器会断网加载。迁移测试用本地拦截的同源地址打开 0.4 和 0.5，检查旧档原文、队列、换单、零金币恢复和误售确认。
 
 ### 复测 0.4
 

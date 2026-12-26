@@ -5,7 +5,7 @@ const {webkit} = require('playwright-core');
 const {pathToFileURL} = require('node:url');
 const assert = require('node:assert/strict');
 const version=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3','0.4'].includes(version));
+assert.ok(['0.2','0.3','0.4','0.5'].includes(version));
 const fs = require('node:fs/promises');
 const {setTimeout:sleep} = require('node:timers/promises');
 

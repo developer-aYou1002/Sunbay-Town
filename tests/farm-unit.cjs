@@ -6,10 +6,10 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 const version = process.env.SUNBAY_VERSION || '0.1';
-assert.ok(['0.1','0.2','0.3','0.4'].includes(version));
-const game = (version>='0.3'?['craft.js','farm.js']:['farm.js'])
+assert.ok(['0.1','0.2','0.3','0.4','0.5'].includes(version));
+const game = (version==='0.5'?['craft.js','paths.js','layout.js','farm.js']:version>='0.3'?['craft.js','farm.js']:['farm.js'])
   .map(file=>readFileSync(resolve(__dirname,'../可玩版本',version,file),'utf8')).join('\n');
-const key = version === '0.4' ? 'qingwan.farm.v3' : version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
+const key = version === '0.5' ? 'qingwan.farm.v4' : version === '0.4' ? 'qingwan.farm.v3' : version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();
@@ -152,8 +152,8 @@ test('循环订单收益、累计经验升级、旧单拒付', () => {
   for (let i = 0; i < 12; i++) {
     const { id, items, coins, xp } = f.order(f.state);
     assert.equal(id, i + 2);
-    assert.equal(coins, (version==='0.4' ? [24,32,16,45] : [24,36,18,45])[i % 4]);
-    assert.equal(xp, version==='0.4' ? [5,3,3,5][i % 4] : 5);
+    assert.equal(coins, (version>='0.4' ? [24,32,16,45] : [24,36,18,45])[i % 4]);
+    assert.equal(xp, version>='0.4' ? [5,3,3,5][i % 4] : 5);
     total+=xp;
     for (const [crop, n] of Object.entries(items)) {
       success(f.plant(ids(n), crop));

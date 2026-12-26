@@ -7,7 +7,7 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const engine=process.argv[2]||'chromium',out=process.argv[3];
 assert.ok(['chromium','webkit'].includes(engine));
 const version=process.env.SUNBAY_VERSION||'0.3';
-assert.ok(['0.3','0.4'].includes(version));
+assert.ok(['0.3','0.4','0.5'].includes(version));
 const url=pathToFileURL(fs.realpathSync(process.argv[4]||path.join(__dirname,'../可玩版本/'+version+'/index.html'))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
@@ -63,7 +63,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   }
   async function play(k){
     // 0.4 的两条制饼路线共用按指针位置点击、按关卡进度判断成功的操作。
-    if(version==='0.4' && k==='pancake'){
+    if(version>='0.4' && k==='pancake'){
       await require('./play-orders.cjs').craft(page,k,()=>snap('09-cooking'));
       return;
     }

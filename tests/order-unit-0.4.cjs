@@ -7,9 +7,10 @@ const { resolve } = require('node:path');
 const vm = require('node:vm');
 function scripts(version){
   const dir=resolve(__dirname,'../可玩版本',version);
-  return ['craft.js','farm.js'].map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n');
+  return (version==='0.5'?['craft.js','paths.js','layout.js','farm.js']:['craft.js','farm.js']).map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n');
 }
-const game=scripts('0.4'), key='qingwan.farm.v3';
+const latest=process.env.SUNBAY_VERSION==='0.5';
+const game=scripts(latest?'0.5':'0.4'), key=latest?'qingwan.farm.v4':'qingwan.farm.v3';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();
@@ -197,7 +198,7 @@ test('旧档已建全套并有排队任务，保留旧委托，离线产出仅�
   wheat(env,prev,3);play(env,prev,'feed');play(env,prev,'flour');
   const old=env.store.get(prev.key);env.store.set(prev.legacyKey,'{');
   const f=env.open();success(f.load());
-  assert.deepEqual(plain(f.state),{...plain(prev.state),version:3,replaced:false,exchanges:0,book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
+  assert.deepEqual(plain(f.state),{...plain(prev.state),version:latest?4:3,replaced:false,exchanges:0,...(latest?{layout:plain(f.state.layout)}:{}),book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
   assert.equal(env.store.get(key),undefined);
   env.tick(10000);success(f.load());success(f.load());
   assert.equal(f.state.inventory.feed,1);assert.equal(f.state.inventory.flour,1);
@@ -245,13 +246,15 @@ test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换
   const env=setup(),f=newFarm(env);finishFirst(env,f);
   const old=plain(f.state);
   delete old.book;
+  const source='qingwan.farm.v3';
+  if(latest){old.version=3;delete old.layout;env.store.delete(key);}
   Object.assign(old,{completed:8,xp:45,level:3,replaced:true,exchanges:2,
     order:{client:'木匠',items:{wheat:6},coins:18,xp:5,id:11}});
   old.inventory.wheat=6;
-  env.store.set(key,JSON.stringify(old));
+  env.store.set(source,JSON.stringify(old));
   const next=env.open();success(next.load());assert.equal(next.alternatives().length,0);
   assert.deepEqual(plain(next.state.order),old.order);
-  env.denyWrite=true;rejected(next.deliver(11));assert.equal(env.store.get(key),JSON.stringify(old));
+  env.denyWrite=true;rejected(next.deliver(11));assert.equal(env.store.get(source),JSON.stringify(old));
   env.denyWrite=false;success(next.deliver(11));success(next.load());
   assert.equal(next.state.xp,50);assert.equal(next.state.coins,28);
   assert.equal(next.state.book.honored,false);rejected(next.deliver(11));
@@ -261,8 +264,10 @@ test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换
 test('原版 0.4 未换单旧价可保留或主动更换，拒绝伪造报酬与损坏账本',()=>{
   const env=setup(),f=newFarm(env);finishFirst(env,f);
   const old=plain(f.state);delete old.book;
+  const source='qingwan.farm.v3';
+  if(latest){old.version=3;delete old.layout;env.store.delete(key);}
   Object.assign(old,{completed:2,xp:15,order:{client:'摊主',items:{tomato:2},coins:36,xp:5,id:3}});
-  env.store.set(key,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
+  env.store.set(source,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
   wheat(env,f,6);success(f.load());assert.equal(f.state.book.honored,true);
   success(f.replace(3,'timber'));assert.equal(f.state.book.honored,false);
   success(f.deliver(4));assert.equal(f.state.xp,18);assert.equal(f.state.coins,26);
