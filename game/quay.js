@@ -10,6 +10,7 @@
     fountain:[518,554,495,424,'fair'],cosmos:[1064,548,438,433,'fair']
   };
   frames.cosmosRipe=frames.cosmos;
+  const bank={x:1544,y:278};
   const places=[
     {id:'stall',x:435,y:471,width:335,r:103},
     {id:'lodging',x:1224,y:464,width:332,r:104},
@@ -36,12 +37,14 @@
       visitor=null;trip={elapsed:0,last:performance.now()};
     }
     function center(id){
+      if(id==='fish')return bank;
       if(id==='bridge')return {x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
       if(place)return {x:place.x,y:place.y-(place.r||0)};
     }
     function hit(p){
       if(!visitor){
+        if(Math.abs(p.x-bank.x)<110 && Math.abs(p.y-bank.y)<51)return 'fish';
         if(Math.abs(p.x-bridge.x)<120 && Math.abs(p.y-154)<46 ||
             YardPaths.crosses(H.bridge,p,p) ||
             Farm.state.town.bridge && p.x>1440&&p.x<1610&&p.y>78&&p.y<229)return 'bridge';
@@ -92,6 +95,10 @@
     }
     function bridgeLabel(c){
       const {town,inventory}=Farm.state;
+      sign(c,bank.x,bank.y,'河钓 ›');
+      oval(c,bank.x-75,bank.y,34,33,'#75451c');
+      oval(c,bank.x-75,bank.y,31,30,'#fff6cb');
+      sprite(c,'fish',bank.x-75,bank.y+18,54);
       sign(c,bridge.x,154,town.bridge?'逛集市 ›':inventory.pancake?'送午餐！':'修旧桥 ›');
     }
     function parade(c,t){

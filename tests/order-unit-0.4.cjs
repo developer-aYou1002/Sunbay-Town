@@ -88,7 +88,7 @@ function play(env,f,item){
 }
 const plain=o=>JSON.parse(JSON.stringify(o));
 test('八种建筑组合，现单与所有备选都要求完整上游链，三类选项不重样，四档价与经验逐笔核对',()=>{
-  const needs={flour:1,egg:3,pancake:7,wheat:0,carrot:0,tomato:0};
+  const needs={flour:1,egg:3,pancake:7,wheat:0,carrot:0,tomato:0,fish:0};
   for(let mask=0;mask<8;mask++){
     const env=setup(), f=newFarm(env);
     built(env,f,['mill','coop','stove'].filter((k,i)=>mask&(1<<i)));
@@ -105,8 +105,8 @@ test('八种建筑组合，现单与所有备选都要求完整上游链，三�
       clients.add(order.client);
       assert.equal(order.id,i+2);
       const offers=plain(f.alternatives());
-      assert.deepEqual(offers.map(o=>o.label),['轻松完成','日常经营','高额委托']);
-      assert.equal(new Set([order,...offers].map(o=>f.title(o))).size,4);
+      assert.deepEqual(offers.map(o=>o.label),['轻松完成','日常经营','高额委托',...(current==='main'?['河畔鲜货']:[])]);
+      assert.equal(new Set([order,...offers].map(o=>f.title(o))).size,offers.length+1);
       for(const o of [order,...offers]){
         assert.ok(Object.keys(o.items).every(k=>(mask&needs[k])===needs[k]),JSON.stringify(o));
         const total=Object.entries(o.items).reduce((value,[k,n])=>value+n*f.goods[k].price,0);
@@ -190,7 +190,7 @@ test('零金币烙饼，完成前不能交付，到期同毫秒先入库再交�
   env.tick(5999);rejected(f.deliver(3));env.tick(1);env.denyWrite=true;
   rejected(f.deliver(3));assert.equal(f.state,baking);
   env.denyWrite=false;const sold=success(f.deliver(3));
-  assert.equal(env.writes,writes+1);assert.equal(sold.inventory.pancake,0);
+  assert.equal(env.writes,writes+1);assert.equal(sold.inventory.pancake,current==='main'?1:0);
   assert.equal(sold.coins,30);assert.equal(sold.xp,20);
   success(f.load());rejected(f.deliver(3));assert.deepEqual(f.state,sold);
 });
@@ -248,7 +248,7 @@ test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换
   const old=plain(f.state);
   delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;delete old.life;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.inventory.fish;delete old.town;delete old.life;env.store.delete(key);}
   Object.assign(old,{completed:8,xp:45,level:3,replaced:true,exchanges:2,
     order:{client:'木匠',items:{wheat:6},coins:18,xp:5,id:11}});
   old.inventory.wheat=6;
@@ -266,7 +266,7 @@ test('原版 0.4 未换单旧价可保留或主动更换，拒绝伪造报酬与
   const env=setup(),f=newFarm(env);finishFirst(env,f);
   const old=plain(f.state);delete old.book;
   const source='qingwan.farm.v3';
-  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.town;delete old.life;env.store.delete(key);}
+  if(latest){old.version=3;delete old.layout;delete old.inventory.cosmos;delete old.inventory.fish;delete old.town;delete old.life;env.store.delete(key);}
   Object.assign(old,{completed:2,xp:15,order:{client:'摊主',items:{tomato:2},coins:36,xp:5,id:3}});
   env.store.set(source,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
   wheat(env,f,6);success(f.load());assert.equal(f.state.book.honored,true);

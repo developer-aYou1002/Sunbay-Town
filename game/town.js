@@ -85,6 +85,7 @@
       line=ms?'波斯菊还需 '+Math.ceil(ms/1000)+' 秒 · 收花迎接摊主':'波斯菊开了，滑动收花迎接摊主';
     }
     else if(ready(s.order))line='货物已备齐，可以交单啦';
+    else if(s.order?.items.fish)line='摊主还缺 '+(s.order.items.fish-amount('fish'))+' 条鲫鱼 · 点桥边「河钓」';
     else if(ripe)line=ripe+' 格已成熟，滑动收获';
     else if(fieldOrder===s.order.id && s.order.items[selected]>amount(selected)){
       const crop=farm.crops[selected],n=s.order.items[selected]-amount(selected)-pending(selected,s);
@@ -199,7 +200,7 @@
   const portrait=o=>art(faces[o.client],'neighbor');
   function pending(k,s){
     const recipe=farm.recipes[k];
-    return recipe?s.workshops[recipe.station].filter(j=>j.item===k).length:s.plots.filter(t=>t?.crop===k).length;
+    return recipe?s.workshops[recipe.station].reduce((n,j)=>n+(j.item===k?farm.yieldOf(j):0),0):s.plots.filter(t=>t?.crop===k).length;
   }
   function receipt(o,levelUp){
     toast('',3400);
@@ -213,13 +214,19 @@
     const {seconds,status,short}=farm.estimate(o);
     return status+(short?' · 差 '+short+' 金币':seconds?' · 约 '+seconds+' 秒':'');
   }
+  function fishing(){
+    SunbayGames.open('fish',{modal,update,toast,back:close,order:()=>{
+      if(farm.state.order?.items.fish)order();
+      else board('fish');
+    }});
+  }
   function order(){
     const s=farm.state,o=s.order;
     if(!o)return expand();
     const full=ready(o),base=farm.value(o.items);
     const lines=Object.entries(o.items).map(([k,n])=>{
       const short=n-amount(k),r=farm.recipes[k],waiting=pending(k,s);
-      const target=r?'去'+farm.stations[r.station].name:'去田里';
+      const target=k==='fish'?'去河钓':r?'去'+farm.stations[r.station].name:'去田里';
       const progress=waiting?(r?'在做 ':'田里 ')+waiting+' · '+(waiting>=short?
         (r?'等入库':'收获即可'):(r?'再做 ':'再种 ')+(short-waiting)+(r?' 份':' 格')):'还差 '+short+' 份';
       return '<div class="requirement">'+art(k)+'<div class="summary">'+farm.goods[k].name+
@@ -242,6 +249,7 @@
       $('need-'+k).setAttribute('aria-label','去准备'+farm.goods[k].name);
       on('need-'+k,()=>{
         const recipe=farm.recipes[k];
+        if(k==='fish')return fishing();
         if(recipe)return workshop(recipe.station,k);
         close();select(k,o.id);scene.reset();
         if(farm.crops[k].cost>s.coins && n>amount(k)+pending(k,s))toast('免费小麦每份能卖 2 金币');
@@ -439,7 +447,7 @@
         const job=jobs[i];
         if(!job)return '<div class="slot empty">'+(i?'空位':'等待开工')+'</div>';
         const recipe=farm.recipes[job.item];
-        return '<div class="slot '+(i?'waiting':'working')+'">'+art(job.item)+'<div>'+recipe.name+
+        return '<div class="slot '+(i?'waiting':'working')+'">'+art(job.item)+'<div>'+(job.double?'完美饼 × 2':recipe.name)+
           '<small data-until="'+farm.finish(job)+'" '+(i?'data-queued':'data-duration="'+recipe.seconds*1000+'"')+'>'+
             jobTime(farm.finish(job)-Date.now(),i)+'</small></div>'+
           (i?act('cancel-'+job.id,'退料','refund'):'')+'</div>';
@@ -488,7 +496,7 @@
       '<small>'+detail+'</small></div>'+act(id,button,'sub')+'</div>';
     modal('小院食谱','<div class="nest">'+art('pancake')+'<div><strong>'+label+'</strong><p>'+
       (s.baked?'普通 15 · 优秀 19 · 完美 24 金币':'从空地起步共需 32 金币、6 份小麦。')+
-      '<br>1 份面粉 ＋ 1 枚鸡蛋 → 1 张饼</p></div></div><div class="menuBoard">'+
+      '<br>面粉、蛋各 1 份，完美出锅得 2 张</p></div></div><div class="menuBoard">'+
       line('wheat','小麦 × '+v.wheat,'盖磨坊用 2 份，再用 2 份磨出面粉。','book-mill','去磨坊')+
       line('feed','饲料 × '+v.feed+'　鸡蛋 × '+v.egg,'1 麦筛 1 袋，建鸡舍和接蛋各用 1 袋。','book-coop','去鸡舍')+
       line('flour','面粉 × '+v.flour+'　鸡蛋饼 × '+v.pancake,'灶台建造只查验食材，烙饼时才使用。','book-stove','去灶台')+
@@ -505,9 +513,8 @@
     modal('小院仓库','<div class="stock">'+items.map(([k,c])=>'<div class="line">'+art(k)+'<div class="summary">'+c.name+' × '+amount(k)+
       '<small>'+(k==='pancake'?'每份 15–24 金币':'每份 '+c.price+' 金币')+(farm.state.order?.items[k]?'<b class="reserved">订单 × '+farm.state.order.items[k]+'</b>':'')+'</small></div><button class="primary" id="sell-'+k+'"'+
       (amount(k)?'':' disabled')+'>出售</button></div>').join('')+
-      (opened?'':recipe)+'</div>'+
-      (opened?'<div class="quayFoot">'+recipe+'　波斯菊花种 × '+farm.packets(farm.state)+'</div>':
-      '<p class="note">'+(stock()?'小麦能交单、做饲料或磨粉，卖出后会减少库存。':'小麦免费，点空田种下，成熟后划过收获。')+'</p>'));
+      (opened?recipe:'')+'</div>'+(opened?'<div class="quayFoot">波斯菊花种 × '+farm.packets(farm.state)+'</div>':
+        '<div class="quayFoot">'+recipe+'　小麦免费，点空田种下，成熟后划过收获。</div>'));
     $('panel').classList.add('wide');
     refreshPanel=warehouse;
     on('cookbook',cookbook);
@@ -729,7 +736,7 @@
       (k==='cosmos'?'<b id="packets"></b>':c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
     const editor=YardEditor({modal,close,art,toast,success,workshop});
     await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,visit:life.visit,
-      destination:id=>farm.residents[id]?life.visit(id):market.destination(id),
+      destination:id=>id==='fish'?fishing():farm.residents[id]?life.visit(id):market.destination(id),
       blocked:()=>dialogOpen||scene.crossing()||!$('room').hidden});
     scene.icons();
     for(const [key] of seeds)on('seed-'+key,()=>{

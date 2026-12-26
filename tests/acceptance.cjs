@@ -25,7 +25,7 @@ const profiles = [
   {hero: 'girl', width: 844, height: 390, touch: true, dpr: 2},
 ];
 const slots = [0, 1, 2, 3];
-const empty = {...(version==='main'?{cosmos:0}:{}),wheat: 0, carrot: 0, tomato: 0, ...(version>='0.3' ? {feed: 0, flour: 0, egg: 0, pancake: 0} : {})};
+const empty = {...(version==='main'?{cosmos:0,fish:0}:{}),wheat: 0, carrot: 0, tomato: 0, ...(version>='0.3' ? {feed: 0, flour: 0, egg: 0, pancake: 0} : {})};
 function clipError(error) { return String(error.stack || error).replaceAll(root, '.'); }
 function compact(s) {
   return {

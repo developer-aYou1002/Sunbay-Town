@@ -104,14 +104,14 @@ fs.mkdirSync(out,{recursive:true});
     for(const t of [570,1225,1218]){await wait(t);await tap('hitHeat');}
     await check('09-perfect');await tap('finishGame');await tap('close');await wait(6100);
     await page.waitForFunction(()=>Farm.state.baked);await page.waitForTimeout(380);await check('10-first');
-    assert.equal((await state()).kitchen.perfect,1);
+    assert.equal((await state()).kitchen.perfect,2);
     await refresh();await tap('warehouse');await tap('cookbook');await check('10-recipe');
     assert.match(await page.locator('#content').innerText(),/首份招牌/);await tap('book-stove');
     await tap('close');await tap('warehouse');await tap('sell-pancake');await check('11-price');
     assert.match(await page.locator('#sellOne').innerText(),/24/);await tap('close');
     await map('stove');await tap('breakfast');await check('12-meal');
     await fail('repair');await tap('repair');await tap('skipCart');await tap('returnYard');
-    assert.equal((await state()).kitchen.perfect,0);
+    assert.equal((await state()).kitchen.perfect,1);
     await map('coop');await tap('poultry');await check('13-hens');await tap('adopt-amber');
     await tap('backCoop');await tap('close');
     // 后期备货单独注入，喂养、升级、开摊及恢复仍逐步操作。

@@ -110,7 +110,7 @@ async function run(browser,route){
     assert.equal(await page.locator('#seed-carrot').getAttribute('aria-pressed'),'true');
     assert.match(await page.locator('#hint').textContent(),/再种 2 格胡萝卜/);
     await tap('order');await tap('replace');await fits();
-    assert.deepEqual(await page.locator('.offer').evaluateAll(es=>es.map(e=>e.id)),['offer-timber','offer-muffin','offer-basket']);
+    assert.deepEqual(await page.locator('.offer').evaluateAll(es=>es.map(e=>e.id)),['offer-timber','offer-muffin','offer-basket',...(process.env.SUNBAY_VERSION==='main'?['offer-fish']:[])]);
     assert.match(await page.locator('#offer-timber').textContent(),/可立即交付/);
     assert.match(await page.locator('#offer-muffin').textContent(),/约 30 秒/);
     assert.match(await page.locator('#offer-basket').textContent(),/约 60 秒/);
@@ -143,7 +143,7 @@ async function run(browser,route){
       await sell();await record('剩下 5 麦出售');
       const end=await state();
       assert.deepEqual([end.coins,end.xp,end.completed],[63,19,4]);
-      assert.deepEqual(Object.values(end.inventory),Array(process.env.SUNBAY_VERSION==='main'?8:7).fill(0));
+      assert.deepEqual(Object.values(end.inventory),Array(process.env.SUNBAY_VERSION==='main'?9:7).fill(0));
       report.result={wheatAfterFirstOrder:21,initialCoins:10,construction:0,coins:63,net:53,xp:9,
         elapsedAfterExpansionMs:Date.now()-decision};
       await reload();await record('重载核对');assert.deepEqual(report.errors,[]);report.pass=true;
@@ -225,7 +225,7 @@ async function run(browser,route){
       await swap();await cook();await record('第三份饼交货');
     }
     const end=await state();
-    assert.deepEqual(Object.values(end.inventory),Array(process.env.SUNBAY_VERSION==='main'?8:7).fill(0));
+    assert.deepEqual(Object.values(end.inventory),Array(process.env.SUNBAY_VERSION==='main'?9:7).fill(0));
     assert.ok(Object.values(end.workshops).every(q=>!q?.length));
     assert.deepEqual([end.coins,end.xp,end.completed],route==='direct'?[52,10,1]:[90,40,4]);
     report.result={wheatAfterFirstOrder:21,initialCoins:before.coins,construction:route==='direct'?0:32,

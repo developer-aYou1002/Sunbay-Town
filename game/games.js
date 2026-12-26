@@ -8,7 +8,8 @@
     feed:['水磨坊 · 筛麦','wheat','找出 5 束金色麦穗','别碰青苗，点错两次就要重来。','开始筛麦'],
     flour:['水磨坊 · 转磨','stone','顺时针转动石磨 3 圈','沿着磨盘画圈，也可依次轻点亮起的方向。','开始转磨'],
     egg:['鸡舍 · 接鸡蛋','basket','左右拖动篮子，接蛋 30 秒','鸡蛋 +1，金蛋 +2，炸弹 −2。\n满 3 / 7 / 12 分，收获 1 / 2 / 3 枚鸡蛋。','喂鸡开局'],
-    pancake:['灶台 · 烙饼','pan','下糊、翻面、出锅','命中绿区过关，三次正中得完美饼。\n累计错过 3 次就要重来。','开始烹饪']
+    fish:['桥边 · 河钓','fish','浮漂下沉时，点「收线」','等鱼咬钩，分两次收线。\n提早收线或等太久，鱼会游走。','抛竿'],
+    pancake:['灶台 · 烙饼','pan','下糊、翻面、出锅','绿区过关，三次正中得 2 张完美饼。\n累计错过 3 次就要重来。','开始烹饪']
   };
   const button=(id,text,cls='primary')=>'<button id="'+id+'" class="'+cls+'">'+text+'</button>';
   const say=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
@@ -18,9 +19,9 @@
     const rule=item==='feed'?(qty>1?'限时 12 秒，':'')+'避开青苗和石子，错两次重来。':
       item==='egg'&&Farm.kitchen(Farm.state).growth===2&&Farm.kitchen(Farm.state).breed==='amber'
         ?baseRule.replace('金蛋 +2','金蛋 +3'):baseRule;
-    const recipe=Farm.recipes[item];
+    const fishing=item==='fish', recipe=Farm.recipes[item];
     const maxQty=qty;
-    const costText=()=>Object.entries(recipe.inputs).map(([k,n])=>Farm.goods[k].name+' × '+n*qty).join('、');
+    const costText=()=>fishing?'':Object.entries(recipe.inputs).map(([k,n])=>Farm.goods[k].name+' × '+n*qty).join('、');
     let game,frame,controller,cost=costText();
     function panel(body,mode){
       ui.modal(title,body,false);
@@ -37,7 +38,8 @@
       cost=costText();
       const choose=maxQty===3?button('switchQty','改做 '+(qty===3?2:3)+' 份','sub'):'';
       panel('<div class="intro-art">'+icon(art)+'</div><strong>'+goal+'</strong><p>'+rule+'</p>'+
-        '<p class="note">过关制作 '+(item==='egg'?'1–3 枚蛋':qty+' 份')+'，消耗 '+cost+'，失败或退出不扣料。</p><div class="actions">'+
+        '<p class="note">'+(fishing?'每竿 1 条 · 免费 · 鲫鱼可交单或直售':
+          (item==='pancake'?'每锅 1–2 张': '过关制作 '+(item==='egg'?'1–3 枚蛋':qty+' 份'))+'，消耗 '+cost+'，失败或退出不扣料。')+'</p><div class="actions">'+
         button('leaveGame','返回','sub')+choose+button('startGame',start)+'</div>','brief');
       $('leaveGame').onclick=back;
       if(choose)$('switchQty').onclick=()=>{qty=qty===3?2:3;intro();};
@@ -47,9 +49,10 @@
       cleanup();
       if(!s.reward){
         game.abort();
-        const msg=item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。满 3 分可得鸡蛋。':
+        const msg=fishing?(s.effect.late?'鱼已经松口啦，浮漂一沉就收线。':'收得太早啦！等浮漂沉下去，看到「收线」再点。'):
+          item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。满 3 分可得鸡蛋。':
           item==='pancake'?'火候还差一点，在指针进入绿色区域时出手。':s.timed&&s.elapsed>=12000?'时间到了，再试一轮吧。':'混进了杂物，再仔细挑一遍吧。';
-        panel(icon(art,'big')+'<strong>再试一次吧</strong><p>'+msg+'</p><p class="note">原料已保留</p>'+
+        panel(icon(art,'big')+'<strong>再试一次吧</strong><p>'+msg+'</p><p class="note">'+(fishing?'可免费再抛一竿':'原料已保留')+'</p>'+
           '<div class="actions">'+button('leaveGame','返回','sub')+button('retryGame','再来一次')+'</div>','brief');
         $('leaveGame').onclick=back;$('retryGame').onclick=begin;
         return;
@@ -62,11 +65,25 @@
         return;
       }
       ui.update();
+      if(fishing){
+        const {order,inventory,unlocks,replaced}=Farm.state;
+        const showOrder=unlocks.orders && (!replaced||order.items.fish);
+        const detail=order?.items.fish?'摊主订单 · '+Math.min(inventory.fish,2)+' / 2 条':
+          !unlocks.orders?'开出第 13 格田后可换鱼单':replaced?'交完手上的单就能换鱼单':'摊主收两条，付 11 金币';
+        panel('<div class="intro-art prize">'+icon(item)+'</div><strong class="good">鲫鱼 +1　已入库</strong>'+
+          '<p>仓库共 '+inventory.fish+' 条，直售每条 4 金币。<br>'+detail+'</p><div class="actions">'+
+          button('finishGame','回小院','sub')+(showOrder?button('fishOrder',replaced?'看订单':'看鱼单','sub'):'')+
+          button('castAgain','再抛一竿')+'</div>','brief');
+        $('finishGame').onclick=back;
+        if(showOrder)$('fishOrder').onclick=ui.order;
+        $('castAgain').onclick=begin;
+        return;
+      }
       const msg=item==='egg'?'接到 '+s.caught+' 枚蛋，碰到 '+s.bombs+' 个炸弹，共 '+s.score+' 分。最高连击 '+s.best+'，亲密 +'+s.hearts+'。':
-        item==='pancake'?Farm.grades[s.grade].name+'鸡蛋饼 · 直售 '+Farm.grades[s.grade].price+' 金币，焖香后入库。':
+        item==='pancake'?Farm.grades[s.grade].name+'鸡蛋饼 × '+(s.grade===2?2:1)+' · 每张直售 '+Farm.grades[s.grade].price+' 金币，焖香后入库。':
         recipe.name+' × '+qty+' 已进入'+Farm.stations[recipe.station].name+'队列，完成后自动入库。';
       panel('<div class="intro-art prize">'+icon(item)+'</div><strong class="good">'+
-        (item==='egg'?'鸡蛋 × '+s.reward+' 已入库':({feed:'麦粒筛好了',flour:'小麦磨好了',pancake:'火候正好！'})[item])+
+        (item==='egg'?'鸡蛋 × '+s.reward+' 已入库':({feed:'麦粒筛好了',flour:'小麦磨好了',pancake:s.grade===2?'完美翻饼！多做了 1 张':'火候正好！'})[item])+
         '</strong><p>'+msg+'</p><p class="note">已使用 '+cost+'</p>'+button('finishGame','回到'+Farm.stations[recipe.station].name),'brief');
       $('finishGame').onclick=back;
     }
@@ -77,13 +94,14 @@
       game=result.game;
       controller=new AbortController();
       const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal});
-      const stage=item==='egg'?'<canvas id="catch" width="2000" height="832" aria-label="拖动或点按移动竹篮，也可用左右方向键"></canvas>':
+      const stage=fishing?'<canvas id="pool" width="2000" height="832"></canvas>'+button('reel','等鱼咬钩','sub'):
+        item==='egg'?'<canvas id="catch" width="2000" height="832" aria-label="拖动或点按移动竹篮，也可用左右方向键"></canvas>':
         '<div class="bench"><div id="board"></div><div id="guide"><strong>'+goal+'</strong><p>'+rule+'</p><div id="tools"></div></div></div>';
       panel('<div class="game-info"><span id="score"></span><span id="meter"></span>'+button('pauseGame','暂停','sub')+'</div>'+
         '<div class="game-stage">'+stage+'<div id="breakGame" hidden><strong>休息一下</strong><p>现在退出不会消耗原料，本局进度不保留。</p>'+
         '<div class="actions">'+button('leaveGame','退出本局','sub')+button('continueGame','继续')+'</div></div></div>'+
-        '<div class="game-note" id="gameTip">'+(item==='egg'?'拖动篮子接蛋　·　鸡蛋 +1　炸弹 −2　·　3 / 7 / 12 分换 1 / 2 / 3 枚蛋':'成功才会使用 '+cost)+'</div>','playing-game');
-      const paint=({egg:eggs,feed:sieve,flour:mill,pancake:cook})[item](game,listen);
+        '<div class="game-note" id="gameTip">'+(fishing?'等浮漂下沉再收线':item==='egg'?'拖动篮子接蛋　·　鸡蛋 +1　炸弹 −2　·　3 / 7 / 12 分换 1 / 2 / 3 枚蛋':'成功才会使用 '+cost)+'</div>','playing-game');
+      const paint=({fish:river,egg:eggs,feed:sieve,flour:mill,pancake:cook})[item](game,listen);
       function pause(value){
         game.pause(value);$('breakGame').hidden=!value;
         $('pauseGame').disabled=value;
@@ -104,6 +122,77 @@
       loop();
     }
     intro();
+  }
+  function river(game,listen){
+    const cv=$('pool'), c=cv.getContext('2d'), btn=$('reel');
+    c.scale(2,2);
+    const pull=()=>{
+      game.input('reel');
+      const s=game.read();
+      if(!s.done && !s.paused)paint(s);
+    };
+    listen(btn,'click',pull);
+    listen(cv,'click',pull);
+    const oval=(x,y,a,b,fill,stroke,width=3)=>{
+      c.beginPath();c.ellipse(x,y,a,b,0,0,Math.PI*2);
+      if(fill){c.fillStyle=fill;c.fill();}
+      if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
+    };
+    return paint;
+    function paint(s){
+      const bite=s.biteIn<=0, t=reduced?0:s.elapsed, age=s.elapsed-(s.effect?.at??0);
+      say($('score'),'收线 '+s.step+' / 2 次');
+      say($('meter'),bite?'鱼咬钩了！':s.step?'鱼在挣扎':'留意浮漂');
+      say($('gameTip'),bite?'现在点一下收线！':s.step?'稳住，等它再把浮漂拉下去':'浮漂下沉时，点一次收线');
+      say(btn,bite?'收线！':s.step&&age<650?'收住了！':'等鱼咬钩');
+      const mode=bite?'primary':'sub';
+      if(btn.className!==mode)btn.className=mode;
+      sprite(c,'pool',500,417,1002);
+      const cast=reduced||s.step?1:Math.min(1,age/450);
+      const shift=!s.step?0:reduced?1:Math.min(1,age/420);
+      const x=500-128*shift+Math.sin(t/490)*13, y=221+26*shift;
+      const away=Math.min(1,Math.max(0,s.biteIn/1700));
+      const dart=s.step?Math.min(1,age/520):1;
+      // 鱼身和尾鳍分开摆动。咬钩前探向浮漂，提竿后向岸边移。
+      c.save();c.translate(x+70+away*340*dart,y+Math.sin(t/340)*17);
+      c.rotate(.1*Math.sin(t/210));c.fillStyle='#04587188';
+      c.beginPath();c.moveTo(-77,0);c.bezierCurveTo(-45,-47,15,-26,57,-6);
+      const wave=18*Math.sin(t/(bite?60:130));
+      c.lineTo(96,wave-22);c.lineTo(88,wave);c.lineTo(96,wave+22);c.lineTo(57,6);
+      c.bezierCurveTo(15,26,-45,47,-77,0);c.fill();c.restore();
+      if(cast===1)for(let i=0;i<3;i++){
+        const u=(t/(bite?705:1630)+i/3)%1;
+        c.globalAlpha=(1-u)*.92;
+        const r=26+u*(bite?142:78);
+        oval(x,y,r,r*.31,null,'#efffff',bite?6:3);
+      }
+      c.globalAlpha=1;
+      const fx=x*cast,fy=y+(1-cast)*170-Math.sin(Math.PI*cast)*225;
+      const sink=bite?39:Math.sin(t/240)*4;
+      // 竹竿由近及远收细，张线时竿尖弯向水面。
+      const tip=76+(bite?27:0)+5*Math.sin(t/300);
+      c.lineCap='round';
+      for(const [w,col] of [[13,'#733512'],[8,'#dc8732'],[3,'#ffdf78']]){
+        c.beginPath();c.moveTo(-10,394);c.quadraticCurveTo(162,96,281,tip);
+        c.lineWidth=w;c.strokeStyle=col;c.stroke();
+      }
+      c.beginPath();c.moveTo(281,tip);c.quadraticCurveTo(fx-65,fy-(bite?101:68),fx,fy-79+sink);
+      c.lineWidth=2.5;c.strokeStyle='#fffdeb';c.stroke();
+      c.save();c.translate(fx,fy);c.beginPath();c.rect(-50,-160,100,167);c.clip();
+      c.translate(0,sink);
+      c.fillStyle='#80341b';c.fillRect(-5,-80,10,59);c.fillStyle='#ffc548';c.fillRect(-3,-78,6,52);
+      oval(0,-81,8,9,'#ff4222','#853a1f');
+      oval(0,-14,23,31,'#fff9d6','#7f3c21',4);
+      c.clip();c.fillStyle='#ef4819';c.fillRect(-25,-50,50,30);
+      oval(-9,-30,7,5,'#fffbd8');c.restore();
+      oval(fx,fy+5,26,5,null,'#e7ffff',3);
+      if(bite){
+        c.beginPath();c.arc(x,y-25,75,-Math.PI/2,Math.PI*(2*s.remaining-.5));
+        c.lineWidth=10;c.strokeStyle='#ffeb57';c.stroke();
+        c.font='1000 76px system-ui';c.textAlign='center';c.lineWidth=10;c.strokeStyle='#963e11';
+        c.strokeText('!',x+28,y-28);c.fillStyle='#fff987';c.fillText('!',x+28,y-28);
+      }
+    }
   }
   function eggs(game,listen){
     const cv=$('catch'),c=cv.getContext('2d');
@@ -220,9 +309,12 @@
     listen(btn,'click',()=>game.input('heat'));
     return s=>{
       const step=s.step,age=s.elapsed-(s.effect?.at??-1000);
-      say($('score'),'火候 '+step+' / 3 步');say($('meter'),'失手 '+s.miss+' / 3');
+      say($('score'),'火候 '+step+' / 3 步　正中 '+s.precise+' 次');say($('meter'),'失手 '+s.miss+' / 3');
       say(btn,['下糊','翻面','出锅'][step]);
-      say($('gameTip'),age<470?(s.effect.good?'正好！':'偏离绿区，再试试'):'指针到绿色区域时点「'+btn.textContent+'」');
+      const canDouble=!s.miss && s.precise===step;
+      say($('guide').querySelector('p'),canDouble?'三次正中深绿，得 2 张完美饼。\n浅绿也能过关。':'本锅可做 1 张'+(s.miss?'普通':'优秀')+'饼。\n累计失手 3 次要重来。');
+      say($('gameTip'),age<470?(s.effect.good?'这步完成！':'偏离绿区，再试试'):
+        (canDouble?'瞄准深绿色，点「':'指针到绿色区域时点「')+btn.textContent+'」');
       zone.style.left=100*(s.target-s.radius)+'%';zone.style.width=200*s.radius+'%';
       needle.style.left=100*s.pointer+'%';
       c.clearRect(0,0,550,430);sprite(c,'pan',275,420,550,413);
@@ -243,7 +335,7 @@
       g.addColorStop(0,'#fff6bc');g.addColorStop(.84,step===1?'#ffd866':'#ffb028');g.addColorStop(1,'#c4611c');
       c.beginPath();c.arc(0,0,146,0,Math.PI*2);c.fillStyle=g;c.fill();c.clip();
       for(let j=0;j<95;j++){
-        c.save();c.rotate(j*19.9);c.translate(18+(j*17)%119,0);
+        c.save();c.rotate(j*2.39996);c.translate(135*Math.sqrt(j/95),0);
         if(j%4===0){c.fillStyle='#518633';c.fillRect(-6,-4,15,9);}
         else{c.beginPath();c.ellipse(0,0,3+j%8,3+j%4,0,0,2*Math.PI);c.fillStyle=step===1?'#fff5ae':'#b957128c';c.fill();}
         c.restore();

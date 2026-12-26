@@ -17,6 +17,9 @@
       const j=Math.floor(Math.random()*(i+1));
       [grain[i],grain[j]]=[grain[j],grain[i]];
     }
+    // 下沉两次。窗口开始前是试探，第一次成功后有一段防连点时间。
+    const fishing=item==='fish', windowMs=1450;
+    let bite=fishing?1700+Math.random()*1000:0;
     const drops=[];
     if(item==='egg'){
       // 每个落物有唯一的过篮时刻。即使帧间隔变长，也只在这个时刻判定一次。
@@ -39,6 +42,10 @@
       const now=performance.now();
       elapsed+=Math.max(0,now-last);last=now;
       if(timed && elapsed>=12000)end(0);
+      if(fishing && elapsed>=bite+windowMs){
+        effect={at:elapsed,late:true};
+        end(0);
+      }
       if(item!=='egg')return;
       elapsed=Math.min(30000,elapsed);
       for(const d of drops){
@@ -88,6 +95,14 @@
         }
         if(angle>=3*tau-1e-6)end(1);
       }
+      if(fishing && kind==='reel' && elapsed-lastHit>=480){
+        lastHit=elapsed;
+        const good=elapsed>=bite;
+        effect={at:elapsed,good};
+        if(!good)end(0);
+        else if(++step===2)end(1);
+        else bite=elapsed+1450+Math.random()*1000;
+      }
       if(item==='pancake' && kind==='heat' && elapsed-lastHit>=480){
         lastHit=elapsed;
         const good=Math.abs(pointer()-target())<=radius();
@@ -105,7 +120,9 @@
       }
       const warning=item==='egg'?drops.find(d=>d.bomb && d.at>elapsed && d.at<=elapsed+550)?.x:null;
       const grade=miss===0 && precise===3?2:miss===0?1:0;
-      return {elapsed,paused,done,reward,step,miss,angle,basket,score,caught,bombs,falling,
+      if(fishing)return {elapsed,paused,done,reward,step,effect:effect&&{...effect},
+        biteIn:bite-elapsed, remaining:clamp((bite+windowMs-elapsed)/windowMs,0,1)};
+      return {elapsed,paused,done,reward,step,miss,precise,angle,basket,score,caught,bombs,falling,
         grade,warning,combo,best,shield,earned:eggs(),hearts:1+Number(best>=6)+Number(score>=20),timed,
         grain:grain.slice(),target:target(),radius:radius(),pointer:pointer(),effect:effect&&{...effect}};
     }

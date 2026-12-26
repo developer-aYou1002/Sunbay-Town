@@ -151,6 +151,11 @@ h1:before,h1:after{content:"";display:inline-block;width:62px;height:6px;border-
 .stock{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:15px}
 #content .stock .line{padding:12px 14px;gap:10px;font-size:27px}
 .stock .line>canvas{width:77px;height:77px}
+#panel.wide:has(.stock){width:1120px}
+#content .stock:has(#sell-cosmos) .line{padding-block:7px}
+.stock:has(#sell-cosmos){row-gap:10px}
+.stock #cookbook canvas{width:72px;height:72px;vertical-align:middle}
+#content .stock #cookbook{padding:3px 18px 6px}
 #content .stock .primary{min-width:110px;font-size:26px;padding:13px 14px 16px}
 #content #cookbook{border-radius:29px;font-size:29px}
 #cookbook canvas{width:78px;height:78px}
@@ -281,3 +286,7 @@ html,body,main{overflow:clip}
 #panel.fairPanel .actions button{min-width:222px}
 .quayFoot #cookbook{padding:5px 22px 8px}
 .quayFoot #cookbook canvas{width:51px;height:51px}
+
+#panel.board:has(#offer-fish){width:1270px}
+#offer-fish .kind{background:#d4f0ff;color:#216684}
+#offer-fish[aria-pressed=true] .kind{background:#bfe7fa}

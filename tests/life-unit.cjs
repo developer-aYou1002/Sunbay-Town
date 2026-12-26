@@ -21,7 +21,7 @@ function fixture(){
   ok(f.plant([0,1,2,3],'wheat'));env.now+=10000;
   ok(f.harvest([0,1,2,3]));ok(f.deliver(1));ok(f.expand(12));
   const old=plain(f.state);
-  delete old.life;old.version=5;old.baked=true;old.layout.level=2;
+  delete old.life;delete old.inventory.fish;old.version=5;old.baked=true;old.layout.level=2;
   old.town={bridge:true,vendor:true,fountain:true,baker:true,bought:5,sown:4};
   old.workshops={mill:[{id:1,item:'flour',start:env.now}],coop:[],stove:[]};old.nextJob=2;
   Object.assign(old.inventory,{wheat:18,carrot:5,cosmos:3,flour:2,pancake:1});
@@ -41,7 +41,7 @@ function fixture(){
 test('v5 原位置迁移保留已升级住宅、早餐摊、琥珀鸡、完美饼、集市、订单和队列。首次成功写入才升级',()=>{
   const {f,env,old,open,deny}=fixture();
   const {version,life,...other}=plain(f.state);
-  assert.equal(version,6);assert.deepEqual({...other,version:5},old);assert.equal(env.raw,JSON.stringify(old));
+  assert.equal(version,7);assert.equal(other.inventory.fish,0);delete other.inventory.fish;assert.deepEqual({...other,version:5},old);assert.equal(env.raw,JSON.stringify(old));
   assert.equal(life.friends.carpenter.points,0);
   env.now+=6000;
   const move=()=>f.furnish(0,0,0);

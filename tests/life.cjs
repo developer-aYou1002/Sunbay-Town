@@ -56,7 +56,7 @@ fs.mkdirSync(out,{recursive:true});
     await same('meet-carpenter','close');
     await page.evaluate(()=>{
       const s=structuredClone(Farm.state);
-      delete s.life;
+      delete s.life;delete s.inventory.fish;
       s.version=5;s.completed=1;s.xp=10;s.level=2;s.plots.push(null);s.baked=true;
       s.layout.level=2;s.layout.sites.mill={x:1360,y:960};
       s.unlocks={orders:true,expansion:true};
@@ -68,7 +68,7 @@ fs.mkdirSync(out,{recursive:true});
     });
     const original=await raw();
     await page.reload();await tap('continueFarm');
-    assert.equal((await state()).version,6);assert.equal(await raw(),original);
+    assert.equal((await state()).version,7);assert.equal(await raw(),original);
     await same('neighbors','meet-carpenter','story','hold','close');
     await same('order','replace','offer-timber','close');
     await hit('home');await tap('piece-1');await same('space-3','space-7','leaveRoom');

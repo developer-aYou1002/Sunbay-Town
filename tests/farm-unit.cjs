@@ -63,7 +63,7 @@ for (const hero of ['boy', 'girl']) {
     assert.equal(s.level, 1);
     assert.equal(s.plots.length, 12);
     assert.ok(s.plots.every(p => p === null));
-    assert.deepEqual(Object.values(s.inventory), Array(version === 'main' ? 8 : version >= '0.3' ? 7 : 3).fill(0));
+    assert.deepEqual(Object.values(s.inventory), Array(version === 'main' ? 9 : version >= '0.3' ? 7 : 3).fill(0));
     assert.equal(farm.order(s).items.wheat, 4);
     assert.equal(farm.order(s).client, '木匠');
     rejected(farm.expand(12));
@@ -381,7 +381,8 @@ if (version >= '0.3') {
     assert.deepEqual(f.state.inventory,one.inventory);
     env.tick(6000);const before=f.state;
     env.denyWrite=true;rejected(f.sell('pancake',1));assert.equal(f.state,before);
-    env.denyWrite=false;success(f.sell('pancake',1));rejected(f.sell('pancake',1));
+    env.denyWrite=false;success(f.sell('pancake',1));rejected(f.sell('pancake',2));
+    assert.equal(f.state.inventory.pancake,version==='main'?1:0);
     assert.equal(f.state.coins,version==='main'?44:35);
   });
   test('坏队列保留原文，多页同时完成不能覆盖新进度',()=>{

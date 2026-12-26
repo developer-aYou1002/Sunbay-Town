@@ -22,7 +22,7 @@ function setup(){
   const s=clone(f.state);s.coins=100;s.workshops={mill:[],coop:[],stove:[]};
   Object.assign(s.inventory,{wheat:12,feed:4,flour:4,egg:4});
   ok(load(s));
-  return {f,tick,load,read:()=>raw,block:v=>fail=v,round:window.SunbayRound};
+  return {f,tick,load,read:()=>raw,block:v=>fail=v,round:window.SunbayRound,external:s=>raw=JSON.stringify(s)};
 }
 function cook(env,grade){
   const {f,tick}=env,g=f.beginGame('pancake').game;
@@ -37,10 +37,10 @@ test('按实际火候分级，队列离线入库一次，报价、卖出顺序�
   tick(19000);const before=read();
   block(true);no(f.sell('pancake',2));assert.equal(read(),before);block(false);
   ok(f.load());ok(f.load());
-  assert.deepEqual(clone(f.cakeLots(f.state,3)),[1,1,1]);assert.equal(f.quote(f.state,'pancake',3),58);
+  assert.deepEqual(clone(f.cakeLots(f.state,4)),[1,1,2]);assert.equal(f.quote(f.state,'pancake',3),58);
   ok(f.sell('pancake',2));assert.equal(f.state.coins,134);
-  assert.equal(f.state.kitchen.perfect,1);assert.equal(f.state.kitchen.good,0);
-  ok(f.repair());no(f.repair());assert.equal(f.state.kitchen.perfect,0);no(f.sell('pancake',1));
+  assert.equal(f.state.kitchen.perfect,2);assert.equal(f.state.kitchen.good,0);
+  ok(f.repair());no(f.repair());assert.equal(f.state.kitchen.perfect,1);ok(f.sell('pancake',1));assert.equal(f.state.kitchen.perfect,0);no(f.sell('pancake',1));
 });
 test('旧档不分级，队列原价履约，损坏的等级与产量不覆盖',()=>{
   const {f,load,read}=setup(),s=clone(f.state);
@@ -92,4 +92,83 @@ test('早餐延用修桥任务，订单不变，重复交付、提前升级、�
   ok(f.kitchenTask('tomato',0));no(f.kitchenTask('tomato',0));ok(f.load());
   assert.equal(f.state.inventory.pancake,0);assert.equal(f.state.kitchen.sold,1);
   assert.deepEqual(clone(f.state.order),order);
+});
+
+// WORK-041 · 旧完美饼与新双份同锅排队，两种写入失败都能原样重试。
+test('v6 完美饼先出一张，v7 完美饼再出两张。写失败、刷新、重复点击不叠加',()=>{
+  const {f,tick,load,read,block}=setup(),old=clone(f.state);
+  delete old.inventory.fish;
+  old.version=6;old.nextJob=2;
+  old.workshops.stove=[{id:1,item:'pancake',grade:2,start:1800000010001}];
+  ok(load(old));assert.equal(f.state.version,7);assert.equal(read(),JSON.stringify(old));
+  const g=f.beginGame('pancake').game;
+  for(const t of [570,1225,1218]){tick(t);g.input('heat');g.input('heat');}
+  assert.equal(g.read().grade,2);
+  block(true);no(g.claim());assert.equal(read(),JSON.stringify(old));block(false);
+  ok(g.claim());no(g.claim());
+  const next=f.state,raw=read();
+  assert.deepEqual([next.inventory.egg,next.inventory.flour,next.workshops.stove.length],[3,3,2]);
+  assert.equal(next.workshops.stove[1].double,true);
+  tick(2987);block(true);no(f.settle());assert.equal(read(),raw);block(false);
+  ok(f.load());no(g.claim());ok(f.load());
+  assert.deepEqual([f.state.inventory.pancake,f.state.kitchen.perfect],[1,1]);
+  tick(5999);ok(f.settle());assert.equal(f.state.inventory.pancake,1);
+  tick(1);const before=read();block(true);no(f.load());assert.equal(read(),before);block(false);
+  assert.deepEqual(clone(f.load().produced),['pancake','pancake']);
+  ok(f.settle());ok(f.load());
+  assert.deepEqual([f.state.inventory.pancake,f.state.kitchen.perfect,f.state.workshops.stove.length],[3,3,0]);
+  ok(f.repair());ok(f.kitchenTask('breakfast',0));ok(f.sell('pancake',1));no(f.sell('pancake',1));
+  assert.equal(f.state.kitchen.perfect,0);
+});
+test('只有新完美饼能加产。旧档、错误品质和虚报数量拒绝覆盖，取消只退一份',()=>{
+  const env=setup(),{f,load,read}=env;
+  cook(env,2);cook(env,2);
+  const s=clone(f.state);
+  for(const patch of [{grade:1},{grade:0},{double:false},{double:2},{count:3}]){
+    const bad=clone(s);Object.assign(bad.workshops.stove[0],patch);
+    assert.equal(load(bad).status,'broken');assert.equal(read(),JSON.stringify(bad));
+  }
+  const bad=clone(s);delete bad.inventory.fish;bad.version=6;
+  assert.equal(load(bad).status,'broken');
+  ok(load(s));ok(f.cancelJob(2));no(f.cancelJob(2));
+  assert.deepEqual([f.state.inventory.egg,f.state.inventory.flour],[3,3]);
+  env.tick(12000);ok(f.load());assert.equal(f.state.kitchen.perfect,2);
+});
+test('河钓过早、过迟、暂停、退出与刷新。两次独立收线才发一条鱼',()=>{
+  const {f,tick,block,read}=setup(),before=read(),begin=()=>f.beginGame('fish').game;
+  no(f.beginGame('fish',2));
+  let g=begin();g.input('reel');no(g.claim());
+  g=begin();tick(3670);assert.equal(g.read().effect.late,true);no(g.claim());
+  g=begin();tick(2220);g.input('reel');g.input('reel');assert.equal(g.read().step,1);no(g.claim());
+  g.abort();tick(1970);g.input('reel');no(g.claim());
+  g=begin();tick(2220);g.input('reel');ok(f.load());tick(1970);g.input('reel');no(g.claim());
+  assert.equal(read(),before);
+  g=begin();g.pause(true);tick(30000);g.input('reel');g.pause(false);
+  assert.equal(g.read().elapsed,0);tick(3669);g.input('reel');no(g.claim());
+  tick(1970);g.input('reel');block(true);no(g.claim());assert.equal(read(),before);block(false);
+  ok(g.claim());no(g.claim());ok(f.load());no(g.claim());
+  assert.deepEqual([f.state.inventory.fish,f.state.coins],[1,100]);
+});
+test('鱼单与备货、账本、交货好感分开，换单交单各重放一次，跨页不可覆盖',()=>{
+  const {f,block,tick,load,read,external}=setup(),before=f.state.life;
+  const play=()=>{
+    const g=f.beginGame('fish').game;
+    for(const t of [2220,1970]){tick(t);g.input('reel');}
+    return g;
+  };
+  assert.equal(f.estimate(f.alternatives().find(o=>o.code==='fish')).seconds,12);
+  ok(f.replace(2,'fish'));no(f.replace(2,'fish'));no(f.deliver(3));
+  assert.equal(before,f.state.life);
+  ok(play().claim());no(f.deliver(3));assert.equal(f.estimate(f.state.order).seconds,6);
+  ok(play().claim());assert.equal(f.estimate(f.state.order).seconds,0);
+  const raw=read();block(true);no(f.deliver(3));assert.equal(read(),raw);block(false);
+  ok(f.deliver(3));no(f.deliver(3));ok(f.load());no(f.deliver(3));
+  const s=f.state;
+  assert.deepEqual([s.inventory.fish,s.coins,s.xp,s.book.basic,s.life.friends.vendor.points],[0,111,13,1,1]);
+  assert.equal(s.life.friends.vendor.step,0);assert.equal(s.book.recent[0],'fish');
+  const g=play();ok(f.sell('wheat',1));ok(g.claim());ok(f.sell('fish',1));no(f.sell('fish',1));
+  const stale=play(),other=clone(f.state);other.coins+=4;
+  external(other);assert.match(stale.claim().error,/其他页面/);assert.equal(read(),JSON.stringify(other));
+  ok(f.load());no(stale.claim());assert.equal(f.state.inventory.fish,0);
+  const bad=clone(s);bad.inventory.fish=-1;assert.equal(load(bad).status,'broken');
 });

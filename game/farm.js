@@ -5,7 +5,7 @@
   // 主线沿用同一个存档位置，结构版本与发布标签分别管理。历史试玩进度只读。
   const key = 'qingwan.farm.main', yardKey = 'qingwan.farm.v4';
   const previousKey = 'qingwan.farm.v3', workshopKey = 'qingwan.farm.v2', legacyKey = 'qingwan.farm.v1';
-  const version = 6, cleared = JSON.stringify({ version, cleared: true });
+  const version = 7, cleared = JSON.stringify({ version, cleared: true });
   const archives = [[yardKey, 4], [previousKey, 3], [workshopKey, 2], [legacyKey, 1]];
   const saveKeys = Object.freeze([key, ...archives.map(([k]) => k)]);
   const staples = freeze({
@@ -28,11 +28,12 @@
     egg: { name: '鸡蛋', station: 'coop', inputs: { feed: 1 }, seconds: 8, price: 5 },
     pancake: { name: '鸡蛋饼', station: 'stove', inputs: { flour: 1, egg: 1 }, seconds: 6, price: 15 }
   });
-  const goods = freeze({ ...crops, ...recipes });
+  const goods = freeze({ ...crops, ...recipes, fish:{name:'鲫鱼',price:4} });
   const capacity = 3;
   // 每份委托由本地目录定价。旧版的四种普通单仍可原样履约。
   const requests = freeze({
     first:   ['木匠', { wheat: 4 }, '修桥的师傅们要吃馒头，帮我备点小麦吧！'],
+    fish:    ['摊主', { fish: 2 }, '早市想添一锅鲫鱼汤，帮我从桥边钓两条吧！'],
     buns:    ['面点师', { wheat: 2, carrot: 2 }, '今天蒸胡萝卜花卷，想用现磨的麦子。'],
     tomato:  ['摊主', { tomato: 2 }, '早市开摊啦，给我挑两颗红透的番茄吧！'],
     timber:  ['木匠', { wheat: 6 }, '明早要去河边量木料，先给大伙儿备足干粮。'],
@@ -48,6 +49,7 @@
   // 每类订单按整单定价，使用整数百分比。收据的第二句在交替回访时出现。
   const notes = freeze({
     first: ['修桥备粮','师傅们今天有热馒头吃啦！','多谢这袋新麦！'],
+    fish: ['河湾鲜汤','锅里正炖着豆腐，这两条鱼来得巧！','今天的鱼汤，给你留第一碗。'],
     buns: ['花卷馅料','这批胡萝卜甜，蒸出来肯定香！','花卷刚好赶上了早市！'],
     tomato: ['鲜红番茄','瞧这色泽，摆在头一排准没错！','老顾客正等着这篮番茄呢！'],
     timber: ['工地干粮','屋顶刚铺好，正好开饭！','量完木料，大家都饿了！'],
@@ -82,7 +84,7 @@
     return Math.max(0, crops[tile.crop].seconds * 1000 - elapsed);
   };
   function unlocked(s, item) {
-    if (isCrop(item)) return true;
+    if (item === 'fish' || isCrop(item)) return true;
     const recipe = recipes[item];
     return !!s.workshops[recipe.station] && Object.keys(recipe.inputs).every(k => unlocked(s, k));
   }
@@ -137,7 +139,9 @@
     pick('日常经营', ['flour','buns','muffin','tomato'],
       c => (ready(c) ? 20 : 0) + (c === 'flour' && s.workshops.mill?.some(j => j.item === 'flour') ? 8 : 0)
         - (rows.some(o=>o.client === requests[c][0]) ? 6 : 0));
-    return [rows[0],rows[2],rows[1]];
+    // 保留三种经营选择。鱼单自选，不改变普通轮次和手上的报价。
+    pick('河畔鲜货', ['fish'], () => 0);
+    return [rows[0],rows[2],rows[1],rows[3]];
   }
   function validBook(s) {
     const b = s.book, kinds = Object.keys(tariffs);
@@ -156,7 +160,8 @@
     if (completed && !s.unlocks.orders) return order === null;
     if (!sameKeys(order, ['id','client','items','coins','xp'])) return false;
     const code = identify(order);
-    if (!code || (['market','rolls','muffin'].includes(code) && (!s.book || s.book.honored))) return false;
+    if (source<7 && (code==='fish'||s.book?.recent.includes('fish'))) return false;
+    if (!code || (['market','rolls','muffin','fish'].includes(code) && (!s.book || s.book.honored))) return false;
     if (s.book?.honored && (s.book.recent.length || tier(code) === 'combo')) return false;
     if (!completed) {
       if (code !== 'first') return false;
@@ -278,6 +283,8 @@
     return change({...s,coins,inventory,kitchen:k});
   }
 
+  // 奖励与原料同属一次开工。没有加产标记的旧完美饼仍只做一张。
+  const yieldOf = job => job.double ? 2 : 1;
   function validProduction(s) {
     if (!sameKeys(s.workshops, Object.keys(stations)) || !count(s.nextJob) || !s.nextJob
         || typeof s.baked !== 'boolean') return false;
@@ -285,7 +292,13 @@
     return Object.entries(s.workshops).every(([id, jobs]) => jobs === null ||
       (Array.isArray(jobs) && jobs.length <= capacity && jobs.every((job, i) => {
         const graded=job?.item==='pancake' && has(job,'grade');
-        if ((graded && ![0,1,2].includes(job.grade)) || !sameKeys(job, graded ? ['id','item','start','grade'] : ['id','item','start']) || !count(job.id) || !job.id || job.id >= s.nextJob
+        const keys=['id','item','start'];
+        if(graded){
+          if(![0,1,2].includes(job.grade))return false;
+          keys.push('grade');
+          if(s.version>=7 && job.grade===2 && job.double===true)keys.push('double');
+        }
+        if (!sameKeys(job,keys) || !count(job.id) || !job.id || job.id >= s.nextJob
             || ids.has(job.id) || typeof job.item !== 'string' || !has(recipes, job.item)
             || recipes[job.item].station !== id || !count(job.start) || finish(job) > 8640000000000000) return false;
         ids.add(job.id);
@@ -294,6 +307,10 @@
   }
   // 估算只读库存与排队快照。栽种可并行，同一台磨坊的加工串行，接蛋按一局过关。
   function estimate(s,order,now) {
+    if(order.items.fish){
+      const need=Math.max(0,order.items.fish-s.inventory.fish);
+      return {status:need?'去河钓':'可立即交付', seconds:need*6, short:0};
+    }
     const stock = {...s.inventory}, stationsFree = {}, fields = [];
     const pending = Object.fromEntries(Object.keys(goods).map(k=>[k,[]]));
     let plant = false, play = false, harvest = false, waiting = false, seeds = 0, hands = 0;
@@ -306,7 +323,7 @@
       stationsFree[id] = 0;
       for (const job of jobs || []) {
         const ms = Math.max(0,finish(job)-now);
-        pending[job.item].push(ms);
+        for(let i=0;i<yieldOf(job);i++)pending[job.item].push(ms);
         stationsFree[id] = ms;
       }
     }
@@ -424,11 +441,12 @@
       workshops: { mill: null, coop: null, stove: null }, nextJob: 1, baked: false };
   }
   function addTown(s) {
-    return {...s, version, life:newLife(), inventory:{...s.inventory,cosmos:0},
+    return {...s, version, life:newLife(), inventory:{...s.inventory,cosmos:0,fish:0},
       town:{bridge:false,bought:0,sown:0,vendor:false,baker:false,fountain:false}};
   }
   function upgrade(s,modern=true) {
-    if (s.version === 5) return {...s,version,life:newLife()};
+    if (s.version === 6 || s.version === 5)
+      return {...s,version,life:s.life??newLife(),inventory:{...s.inventory,fish:0}};
     if (s.version === 4) return addTown(s);
     // 原 0.4 同样使用 v3 位置。没有账本的档按旧规则校验后迁移，保留在手单及换单状态。
     const prior = s.version === 3;
@@ -458,7 +476,7 @@
     if (!count(s.completed) || !count(s.xp) || (original ? s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0) : !validBook(s))
         || s.level !== levelFor(s.xp)) return false;
     if (!legacy && !validProduction(s)) return false;
-    if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
+    if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : source<7 ? {...crops,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
     if (has(s,'kitchen') && !validKitchen(s))return false;
     if (!Array.isArray(s.plots) || s.plots.length < 12 || s.plots.length > 24
         || !s.plots.every(validPlot)) return false;
@@ -477,9 +495,9 @@
     for (const [k, source] of [[key, version], ...archives]) {
       const raw = storage.getItem(k);
       if (raw !== null) {
-        // 主线旧进度与 v4 / v5 清档标记也在 main。坏档绝不降级到历史位置。
+        // 主线旧进度与 v4 至 v6 清档标记也在 main。坏档绝不降级到历史位置。
         if (k===key) {
-          try { const v=JSON.parse(raw)?.version; if (v===4 || v===5) return {raw,source:v,slot:k}; }
+          try { const v=JSON.parse(raw)?.version; if ([4,5,6].includes(v)) return {raw,source:v,slot:k}; }
           catch { /* 交给 load 保留原文并提示 */ }
         }
         return { raw, source, slot: k };
@@ -498,7 +516,7 @@
   function leave() {
     active=null;state=null;status='unavailable';snapshot=null;
   }
-  const isCleared = raw => raw===cleared || [4,5].some(v=>raw===JSON.stringify({version:v,cleared:true}));
+  const isCleared = raw => raw===cleared || [4,5,6].some(v=>raw===JSON.stringify({version:v,cleared:true}));
   function prepareStart() {
     leave();
     try {
@@ -585,16 +603,16 @@
       if (settled === state) settled = { ...state, inventory: { ...state.inventory }, workshops: { ...state.workshops } };
       let n = 0;
       while (n < jobs.length && finish(jobs[n]) <= now) {
-        const {item,grade=0}=jobs[n++];
-        settled.inventory[item]++;
+        const job=jobs[n++], {item,grade=0}=job, qty=yieldOf(job);
+        settled.inventory[item]+=qty;
         const k={...kitchen(settled)};
         if(item==='pancake'){
           settled.baked=true;
           if(grade===1)k.good++;
-          if(grade===2)k.perfect++;
+          if(grade===2)k.perfect+=qty;
         }else if(id==='mill')k.milled=Math.min(3,k.milled+1);
         settled.kitchen=k;
-        produced.push(item);
+        for(let i=0;i<qty;i++)produced.push(item);
       }
       settled.workshops[id] = jobs.slice(n);
     }
@@ -640,6 +658,7 @@
     return change({ ...withQueue(s,id,[]),inventory,coins:s.coins-cost });
   }
   function available(s,item,qty){
+    if(item==='fish')return qty===1 ? undefined : '一次只能抛一竿。';
     if(typeof item!=='string'||!has(recipes,item))return '未知配方。';
     const {station,inputs}=recipes[item],jobs=s.workshops[station];
     if(!jobs)return '请先建造'+stations[station].name+'。';
@@ -652,6 +671,7 @@
   function complete(s,now,item,qty,round){
     const error=available(s,item,qty);
     if(error)return reject(error);
+    if(item==='fish')return change({...s,inventory:{...s.inventory,fish:s.inventory.fish+1}});
     const {station,inputs}=recipes[item],jobs=s.workshops[station],inventory={...s.inventory};
     for(const [k,n] of Object.entries(inputs))inventory[k]-=n*qty;
     if(item==='egg'){
@@ -666,7 +686,10 @@
     for(let n=0;n<qty;n++){
       const start=queue.length?finish(queue.at(-1)):now;
       const job={id:s.nextJob+n,item,start};
-      if(item==='pancake')job.grade=round.grade;
+      if(item==='pancake'){
+        job.grade=round.grade;
+        if(round.grade===2)job.double=true;
+      }
       queue.push(job);
     }
     return change({...withQueue(s,station,queue),inventory,nextJob:s.nextJob+qty});
@@ -836,7 +859,7 @@
     estimate: (o,now=Date.now()) => estimate(state,o,now),
     value, message: o => requests[identify(o)][2], title: o => notes[identify(o)][0],
     thanks: o => notes[identify(o)][1 + Math.floor((state.completed - 1) / 4) % 2],
-    load, leave, prepareStart, start, expandCost, remaining, finish, settle, order: s => s.order,
+    load, leave, prepareStart, start, expandCost, remaining, finish, yieldOf, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),
     requirement, beginGame, cancelJob: id => transact(cancelJob, id),

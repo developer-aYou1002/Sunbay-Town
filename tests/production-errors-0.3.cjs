@@ -71,8 +71,8 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await open();
     const migrated=await state();
     for(const [k,v] of Object.entries(previous)){
-      if(k==='version')assert.equal(migrated.version,version==='main'?6:target.yard(version)?4:version==='0.4'?3:2);
-      else if(k==='inventory')assert.deepEqual(migrated[k],{...v,feed:0,flour:0,egg:0,pancake:0,...(version==='main'?{cosmos:0}:{})});
+      if(k==='version')assert.equal(migrated.version,version==='main'?7:target.yard(version)?4:version==='0.4'?3:2);
+      else if(k==='inventory')assert.deepEqual(migrated[k],{...v,feed:0,flour:0,egg:0,pancake:0,...(version==='main'?{cosmos:0,fish:0}:{})});
       else assert.deepEqual(migrated[k],v);
     }
     assert.equal(await raw(),null);

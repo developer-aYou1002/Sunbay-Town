@@ -66,6 +66,7 @@ if(mode!=='unit'){
   for(const browser of engine==='both'?(mode==='full'?['chromium','webkit']:['chromium']):[engine]){
     run('market-'+browser,'market',browser,mode);
     run('life-'+browser,'life',browser);
+    run('river-'+browser,'river',browser);
   }
 }
 report.pass=results.every(r=>r.pass);

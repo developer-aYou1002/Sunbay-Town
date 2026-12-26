@@ -29,6 +29,11 @@ async function craft(page,item,snap=async()=>{}){
   }else if(item==='flour'){
     for(let i=1;i<=12;i++)await tap('quarter-'+i%4);
   }else if(item==='pancake'){
+    // 主线实时经营以普通成功作比较。先故意失手一次，仍须按顺序完成三步。
+    if((await page.locator('#score').textContent()).includes('正中')){
+      await tap('hitHeat');
+      await page.waitForTimeout(500);
+    }
     // 指针在触控事件送达前仍会移动。读取实际进度，失手后继续本步。
     // 三次失手即按关卡失败处理，不重开、不修改时钟或库存。
     for(let taps=0;taps<5;taps++){

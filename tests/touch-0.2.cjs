@@ -106,8 +106,8 @@ async function run(browser,{width,height,hero}){
     if(current>='0.3'){
       const migrated=await state();
       for(const k of Object.keys(legacy)){
-        if(k==='version')assert.equal(migrated.version,current==='main'?6:target.yard(current)?4:current==='0.4'?3:2);
-        else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0,...(current==='main'?{cosmos:0}:{})});
+        if(k==='version')assert.equal(migrated.version,current==='main'?7:target.yard(current)?4:current==='0.4'?3:2);
+        else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0,...(current==='main'?{cosmos:0,fish:0}:{})});
         else assert.deepEqual(migrated[k],legacy[k]);
       }
       assert.equal(await page.evaluate(()=>localStorage.getItem(Farm.legacyKey)),original);
