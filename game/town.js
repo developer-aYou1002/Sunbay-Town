@@ -45,7 +45,7 @@
     refresh:fn=>refreshPanel=fn});
   const fair=SunbayFestival({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,
     refresh:fn=>refreshPanel=fn});
-  const book=SunbayHandbook({farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
+  const book=SunbayHandbook({refresh:fn=>refreshPanel=fn,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
     play:result=>{seenBake=result.state.baked;play();}});
   function tick(){
     const s=farm.state;
@@ -98,6 +98,7 @@
       else if(!s.plots.includes(null))line='田已种满 · '+nextCrop();
       else line=s.order.client+'订单 · 再种 '+n+' 格'+crop.name;
     }
+    else if(!s.plots.includes(null))line='田已种满 · '+nextCrop();
     else if(s.coins===0&&!s.inventory.wheat&&!s.plots.some(t=>t?.crop==='wheat')&&!stock()&&!Object.values(s.workshops).some(q=>q?.length))
       line='种免费小麦，去仓库出售赚金币';
     else line=market.hint(s)||productionHint(s)||'点左侧订单，查看缺料和报酬';
@@ -334,6 +335,17 @@
   function productionHint(s){
     const {mill,coop,stove}=s.workshops;
     if(s.baked && s.town.bridge)return '点灶台 · '+nextMeal(s);
+    if(!mill){
+      const {qty,reserve,field,missing}=farm.workshopBudget(s);
+      if(qty){
+        if(!missing)return '去仓库卖 '+qty+' 份麦，留 '+reserve+' 份做饼';
+        if(missing<=field){
+          const ms=Math.min(...s.plots.filter(t=>t?.crop==='wheat').map(t=>farm.remaining(t)));
+          return '工坊筹款 · '+Math.ceil(ms/1000)+' 秒后收麦，卖 '+qty+' 份';
+        }
+        if(s.plots.includes(null))return '筹齐三座工坊 · 再种 '+(missing-field)+' 格免费麦';
+      }
+    }
     const first=!mill?'mill':!coop?'coop':!stove?'stove':null;
     if(first){
       const req=farm.requirement(s,first);
@@ -727,7 +739,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在本浏览器，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 主线 0.11</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 1.0</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);

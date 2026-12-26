@@ -18,7 +18,7 @@
     {id:'return',x:239,y:710,width:245}
   ];
   const spawn={x:337,y:645};
-  function quay({sprite,shade,glint,sign,images,oval,reduced,pathStone}){
+  function quay({fitTag,sprite,shade,glint,sign,images,oval,reduced,pathStone}){
     const park=Boulevard.park({sprite,shade,glint,sign,images,oval,reduced,pathStone});
     let visitor=null,trip=null,district=false;
     const abroad=()=>district;
@@ -41,14 +41,14 @@
     }
     function center(id){
       if(district)return park.center(id);
-      if(id==='fish')return bank;
+      if(id==='fish')return fitTag(bank,80);
       if(id==='bridge')return {x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
       if(place)return {x:place.x,y:place.y-(place.r||0)};
     }
     function hit(p){
       if(!visitor){
-        if(Math.abs(p.x-bank.x)<110 && Math.abs(p.y-bank.y)<51)return 'fish';
+        if(Math.abs(p.x-center('fish').x)<110 && Math.abs(p.y-bank.y)<51)return 'fish';
         if(Math.abs(p.x-bridge.x)<120 && Math.abs(p.y-154)<46 ||
             YardPaths.crosses(H.bridge,p,p) ||
             Farm.state.town.bridge && p.x>1440&&p.x<1610&&p.y>78&&p.y<229)return 'bridge';
@@ -101,6 +101,7 @@
     }
     function bridgeLabel(c){
       const {town,inventory}=Farm.state;
+      const bank=center('fish');
       sign(c,bank.x,bank.y,'河钓 ›');
       oval(c,bank.x-75,bank.y,34,33,'#75451c');
       oval(c,bank.x-75,bank.y,31,30,'#fff6cb');

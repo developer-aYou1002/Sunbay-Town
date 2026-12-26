@@ -6,6 +6,14 @@
 
 每项 Work 完成后都要自行试玩、实现改进，并沿原路线复玩。详见[五项试玩记录](docs/五项试玩优化.md)。
 
+## 1.0 · 本地交付
+
+**[1.0 使用说明](docs/1.0使用说明.md)** · [版本记录、设备与复测](docs/主线验收.md) · [已知问题](docs/1.0使用说明.md#已知问题与待验证设备) · [固定标签](https://github.com/developer-aYou1002/Sunbay-Town/tree/v1.0)
+
+从十二块田到两岸通车，十二项首轮工作共用一个入口。1.0 调整横屏底栏、工坊和河钓名牌，修复标题插画遮挡存档簿。小镇手册跟随加工入库，建好电站后会提示 6 秒育麦。沿用 0.11 的 v9 存档，换入口前请导出。
+
+仅作本地交付。桌面浏览器已测，手机横屏使用模拟触控与模拟安全边距。Android、iOS 真机待验证。晴湾港仍为后续候选。
+
 ## 本地试玩
 
 下载仓库后用浏览器横屏打开 `game/index.html`。离线包请先完整解压，再打开包根目录的 `index.html`。无需安装游戏依赖。GitHub 网页中的文件链接用于查看源码。
@@ -77,7 +85,7 @@ git fetch origin main
 python3 tools/package.py --ref origin/main
 ```
 
-交付文件为 `dist/Sunbay-Town.zip`。脚本打印来源提交、文件数与 SHA-256。若已从 GitHub 下载并解压主线源码，也可直接运行 `python3 tools/package.py` 打包当前目录。需要固定里程碑时，先获取标签，再用 `--ref v0.11` 等指定提交。
+交付文件为 `dist/Sunbay-Town.zip`。脚本打印来源提交、文件数与 SHA-256。若已从 GitHub 下载并解压主线源码，也可直接运行 `python3 tools/package.py` 打包当前目录。需要固定里程碑时，先获取标签，再用 `--ref v1.0` 等指定提交。
 
 ## 开发与测试
 
@@ -85,6 +93,7 @@ python3 tools/package.py --ref origin/main
 
 ```sh
 node tests/main.cjs --unit
+python3 tests/package_test.py
 npm install --no-save --no-package-lock playwright
 npx playwright install chromium webkit
 node tests/main.cjs --full

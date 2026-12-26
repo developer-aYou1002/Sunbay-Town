@@ -1,7 +1,7 @@
 .quiet *,.quiet *:before,.quiet *:after{animation:none!important;transition:none!important}
 .quiet .builder,.quiet .kitchenPrize div:before,.quiet .kitchenPrize div:after{display:none}
 #titleSaves{position:absolute;z-index:3;right:28px;top:26px;border-radius:44px;padding:17px 34px 20px;font-size:30px}
-#hint{display:flex;align-items:center;justify-content:center;min-height:75px;top:21px;max-width:48%;letter-spacing:0;white-space:normal;line-height:1.16;padding:6px 23px 7px 12px;font-size:25px}
+#hint{display:flex;align-items:center;justify-content:center;min-height:75px;top:21px;max-width:min(48%,100% - 840px);letter-spacing:0;white-space:normal;line-height:1.16;padding:6px 23px 7px 12px;font-size:25px}
 #hint:before{content:"手册 ›";flex:none;padding:9px 16px;color:#613516;background:var(--gold);border-radius:38px;font-size:23px;text-shadow:none;margin-right:14px}
 #hud.crossing #hint{pointer-events:none}
 #hud.crossing #hint:before{display:none}

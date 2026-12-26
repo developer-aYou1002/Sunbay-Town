@@ -104,7 +104,21 @@
   let w,h,pixel,base,groundW,groundH,ready=false,playing=false,dirty=true;
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
-  const docks=()=>Quay.quay({sprite,shade,glint,sign,images,oval,reduced,pathStone});
+  // 画面仍按中景取景，地标在缺口屏避开安全边距和底栏。绘制与点击共用同一坐标。
+  let margins;
+  function fitTag(p,half,workshop=false){
+    const {left,right,bottom,scale}=margins;
+    const q=screen(p),z=zoom();
+    const side=workshop&&q.y>bottom-405*scale?207*scale:0;
+    const bar=q.x<(left+right)/2?198:168;
+    // 只微调靠边名牌，平移时不能把画外建筑的牌子钉在屏幕上。
+    const shift=(d,limit)=>clamp(d/z,-limit,limit);
+    return {
+      x:p.x+shift(clamp(q.x,left+side+half*z+4,right-half*z-4)-q.x,140),
+      y:p.y+(workshop?shift(Math.min(0,bottom-bar*scale-34*z-q.y),125):0)
+    };
+  }
+  const docks=()=>Quay.quay({fitTag,sprite,shade,glint,sign,images,oval,reduced,pathStone});
   let quay=docks();
   function motion(value){
     if(value===reduced)return;
@@ -193,6 +207,7 @@
     const left=parseFloat(safe.paddingLeft), top=parseFloat(safe.paddingTop);
     const width=w-left-parseFloat(safe.paddingRight), height=h-top-parseFloat(safe.paddingBottom);
     const s=Math.min(width/1330,height/850);
+    margins={left,right:left+width,bottom:top+height,scale:s};
     ui.style.cssText='left:'+left+'px;top:'+top+'px;width:'+width/s+'px;height:'+height/s+'px;transform:scale('+s+')';
     cancel();keepInBounds();
   }
@@ -313,7 +328,8 @@
       c.stroke();c.restore();
     }
   }
-  const marker=s=>s.id==='coop'?{x:s.x,y:s.y-37}:s.id==='stove'?{x:s.x-22,y:s.y-27}:{x:s.x,y:s.y-12};
+  const marker=s=>fitTag(s.id==='coop'?{x:s.x,y:s.y-37}:s.id==='stove'?{x:s.x-22,y:s.y-27}:{x:s.x,y:s.y-12},100,true);
+  const nameplate=s=>fitTag({x:s.x,y:s.base+10},83,true);
   function siteCenter(id){
     const publicPlace=quay.center(id);
     if(publicPlace)return screen(publicPlace);
@@ -328,7 +344,10 @@
       if(!s.built){
         const m=marker(s);
         if(Math.abs(m.x-pos.x)<104&&Math.abs(m.y-pos.y)<54)return s.id;
-      }else if(H.stations.includes(s.id)&&Math.abs(s.x-pos.x)<89&&Math.abs(s.base-pos.y-10)<30)return s.id;
+      }else if(H.stations.includes(s.id)){
+        const m=nameplate(s);
+        if(Math.abs(m.x-pos.x)<89&&Math.abs(m.y-pos.y)<30)return s.id;
+      }
     }
     let best,score=Infinity;
     for(const s of buildings){
@@ -375,7 +394,7 @@
     c.restore();
   }
   function drawLabel(c,s){
-    const {id,x,base:y,built,name}=s;
+    const {id,built,name}=s;
     const job=Farm.state.workshops[id]?.[0];
     const actor=farmer.inspect();
     // 角色靠近工坊时让牌子淡出，保留原触控区域。人物离开后恢复。
@@ -398,9 +417,9 @@
       c.fillText('建'+name,24,1);c.restore();
       return;
     }
-    c.save();c.translate(x,y);
-    c.translate(0,10);
-    if(coversFace(x,y+10))c.globalAlpha=.24;
+    const m=nameplate(s);
+    c.save();c.translate(m.x,m.y);
+    if(coversFace(m.x,m.y))c.globalAlpha=.24;
     const width=job?166:name.length*30+54;
     c.beginPath();c.roundRect(-width/2,-24,width,54,26);
     c.fillStyle='#7e421a';c.fill();c.translate(0,-4);

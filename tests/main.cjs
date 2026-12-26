@@ -70,6 +70,7 @@ if(mode!=='unit'){
     run('street-'+browser,'street',browser);
     run('festival-'+browser,'festival',browser);
     run('handbook-'+browser,'handbook',browser);
+    run('delivery-'+browser,'delivery',browser);
   }
 }
 report.pass=results.every(r=>r.pass);

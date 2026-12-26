@@ -1,6 +1,6 @@
 // 提示按当前进度计算，手册只负责带路，交易仍在原界面确认。
 'use strict';
-window.SunbayHandbook=({farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,play,settings})=>{
+window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,play,settings})=>{
 
   const $=id=>document.getElementById(id);
   const chapters=[['wheat','木匠首单'],['shovel','扩田'],['mill','做热饼'],['cosmos','修桥开集'],['tram','轻轨通车']];
@@ -46,6 +46,7 @@ window.SunbayHandbook=({farm,scene,market,art,act,on,modal,close,toast,order,exp
       if(!s.town.fountain)return ['让广场喷泉通水','准备 12 金币。修好后再给面点师送一份面粉。','去喷泉',marketSite('fountain')];
       if(!s.town.baker)return ['请面点师搬来','带一份面粉去蓝门小楼，收下乔迁饼。两户到齐后去站前街。',stock.flour?'去小楼':'去磨坊',
         stock.flour?marketSite('lodging'):()=>{if(scene.inside())market.destination('return');workshop('mill');}];
+      if(farm.street(s).stage===6)return ['轻轨通车，温室通电！','跨镇每单多赚 6 金币。温室育麦只需 6 秒，去办丰收节吧！','看建设册',build];
       return [i===5?'两岸通车了！':'把轻轨开到晴湾',i===5?'跨镇每单多赚 6 金币。还可以建电站、交街坊委托、开丰收节。':
         '温室免费育麦，商街收麦。用一束花迎客，再从货栈发一单，就能开通轻轨。','看建设册',build];
     };
@@ -56,6 +57,7 @@ window.SunbayHandbook=({farm,scene,market,art,act,on,modal,close,toast,order,exp
       '<p class="note">拖空地平移，双指缩放。右上角复位，点上方提示再看手册。</p>'+
       '<div class="actions">'+act('wander','自己逛逛','sub')+act('nextTask',label)+'</div>');
     $('panel').classList.add('wide','handbook');
+    refresh(guide);
     on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
   }
   const summary=s=>s?(s.hero==='girl'?'女':'男')+'主角 · '+s.level+' 级 · '+s.plots.length+' 格 · '+s.coins+' 金币':'格式异常，保留原文';
