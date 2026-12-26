@@ -40,7 +40,13 @@
   function tick(){
     const s=farm.state;
     if(!s)return;
-    const ripe=s.plots.filter(t=>t&&!farm.remaining(t)).length;
+    const now=Date.now();
+    const growing=s.plots.filter(Boolean);
+    const ripe=growing.filter(t=>!farm.remaining(t,now)).length;
+    const nextCrop=()=>{
+      const first=Math.min(...growing.map(t=>farm.remaining(t,now)));
+      return first?'再等 '+Math.ceil(first/1000)+' 秒可收获':'划过成熟作物收获';
+    };
     let line='';
     const drag=scene.preview();
     if(drag?.length){
@@ -50,22 +56,27 @@
       else line='松手种下 '+n+' 格'+crop.name+(crop.cost?' · '+crop.cost*n+' 金币':'');
     }else if(!s.completed){
       const n=4-amount('wheat'),w=s.plots.filter(t=>t?.crop==='wheat');
-      const growing=w.filter(t=>farm.remaining(t)>0);
+      const waiting=w.filter(t=>farm.remaining(t,now)>0);
       if(n<=0)line='小麦已备齐，点左侧订单交货';
-      else if(ripe)line='划过成熟的作物，收进仓库';
-      else if(!s.plots.includes(null))line='田已种满，等成熟后滑动收获';
-      else if(w.length>=n)line='小麦生长中 · '+Math.ceil(Math.min(...growing.map(t=>farm.remaining(t)))/1000)+' 秒后收获';
+      else if(ripe)line=ripe+' 格已成熟，划过作物收进仓库';
+      else if(!s.plots.includes(null))line='田已种满 · '+nextCrop();
+      else if(w.length>=n)line='小麦生长中 · '+Math.ceil(Math.min(...waiting.map(t=>farm.remaining(t,now)))/1000)+' 秒后收获';
       else if(selected!=='wheat')line='木匠还需要 '+n+' 份小麦';
       else line=w.length||n<4?'再种 '+(n-w.length)+' 格小麦，备齐首单':'在空田上划过 4 格，种下小麦';
     } else if(s.plots.length===12){
-      line=s.coins>=40?'点右下角「扩田」，开出第 13 块田':'扩田还差 '+(40-s.coins)+' 金币，去仓库卖些收成';
+      const gap=40-s.coins;
+      if(gap<=0)line='点右下角「扩田」，开出第 13 块田';
+      else if(stock())line='扩田还差 '+gap+' 金币，去仓库卖些收成';
+      else if(ripe)line='收获后去仓库出售，扩田还差 '+gap+' 金币';
+      else if(growing.length)line='扩田还差 '+gap+' 金币 · '+nextCrop();
+      else line='扩田还差 '+gap+' 金币，种 '+Math.ceil(gap/farm.crops.wheat.price)+' 格免费小麦去卖';
     } else if(ready(s.order))line='货物已备齐，可以交单啦';
     else if(ripe)line=ripe+' 格已成熟，滑动收获';
     else if(fieldOrder===s.order.id && s.order.items[selected]>amount(selected)){
       const crop=farm.crops[selected],n=s.order.items[selected]-amount(selected)-pending(selected,s);
       if(n<=0)line=crop.name+'已种够，成熟后滑动收获';
       else if(crop.cost>s.coins)line='种子钱不足，先种免费小麦去卖';
-      else if(!s.plots.includes(null))line='田已种满，收获后再播种';
+      else if(!s.plots.includes(null))line='田已种满 · '+nextCrop();
       else line=s.order.client+'订单 · 再种 '+n+' 格'+crop.name;
     }
     else if(s.coins===0&&!s.inventory.wheat&&!s.plots.some(t=>t?.crop==='wheat')&&!stock()&&!Object.values(s.workshops).some(q=>q?.length))
