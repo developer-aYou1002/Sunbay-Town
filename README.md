@@ -26,7 +26,7 @@
 2. 左下鸡舍花 12 金币和 1 份饲料。留 1 份饲料进鸡舍，移动竹篮接蛋 30 秒，避开炸弹。满 3、7、12 分分别得 1、2、3 枚蛋。
 3. 备齐鸡蛋和面粉后花 10 金币建灶。跟着火候指针下糊、翻面和出锅。第一张饼可卖 15 金币。
 
-两位主角沿用 0.2 修订后的步态，转弯时会侧身，收获时先俯身再蹲下。连续点按时，新的种收操作在松手时生效。
+两位主角走路时抿嘴，停步后微笑、眨眼。农活做完就留在田边，下次点按从原地出发。连续点按时，新的种收操作在松手时生效。
 
 每局过关才扣原料。鸡舍仅通过接蛋发奖，离开页面自动暂停。水磨坊与灶台后续加工可离线完成，未开工的配方可取消并全额退料。旧 0.3 保留已建工坊，未结算的自动产蛋任务退回饲料。
 
@@ -94,6 +94,7 @@ node tests/kitchen-0.3.cjs webkit "$checks/webkit"
 node tests/production-errors-0.3.cjs "$checks/exceptions"
 node tests/facing-0.2.cjs . "$checks/facing"
 node tests/motion-0.2.cjs . "$checks/motion"
+node tests/rest-0.3.cjs . "$checks/rest"
 node tests/touch-0.2.cjs . "$checks/touch"
 node tests/acceptance.cjs 0.3 "$checks/first-order"
 node tests/webkit-0.2.cjs "$checks/webkit-first"
