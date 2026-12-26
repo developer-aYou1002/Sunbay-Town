@@ -84,7 +84,9 @@
       }
     });
     function approach(start,target){
-      const score=p=>distance(p,target)+Math.max(0,p.y-target.y)*2+distance(p,start)*.23;
+      // 人物朝斜前方俯身，不能站在作物前面背对目标。给伸手和壶嘴留出横向距离。
+      const score=p=>distance(p,target)+distance(p,start)*.2
+        +Math.max(0,p.y-target.y+12)*10+Math.max(0,56-Math.abs(p.x-target.x))*2;
       for(const p of stops.slice().sort((a,b)=>score(a)-score(b))){
         const route=path(start,p);
         if(route)return route;

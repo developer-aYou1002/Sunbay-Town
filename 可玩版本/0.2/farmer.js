@@ -6,17 +6,22 @@
     boy:[[209,468],[186,465],[183,469],[155,465],[180,476],[148,479],[122,475],[157,478]],
     girl:[[198,454],[182,450],[181,456],[180,448],[148,460],[157,460],[138,450],[166,458]]
   };
+  // 背面图集第一行男主、第二行女主，各有站立和三个步态。
+  const rearAnchors={
+    boy:[[194,477],[181,475],[191,471],[177,478]],
+    girl:[[189,478],[180,480],[189,475],[177,480]]
+  };
   const walk=[1,2,3,2];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-  function farmer(hero,image,stepImage,paths,home,reduced){
-    let pos=home,route=[],target=null,task='',facing=1,phase='idle';
+  function farmer(hero,image,stepImage,paths,home,reduced,backImage){
+    let pos=home,route=[],target=null,task='',facing=1,away=false,phase='idle';
     let last=performance.now(),arrived=last,steps=0;
     function go(destination,action=''){
       const path=action?paths.approach(pos,destination):paths.path(pos,destination);
       if(!path)return false;
       route=path;target=destination;task=action;last=performance.now();
       phase='walk';
-      if(reduced)advance(last);
+      advance(last); // 起步或收工改道的第一帧也要面向新路段。
       return true;
     }
     function advance(t){
@@ -24,7 +29,12 @@
       last=t;
       while(route.length){
         const next=route[0],d=dist(pos,next);
-        if(Math.abs(next.x-pos.x)>1)facing=Math.sign(next.x-pos.x);
+        // 使用当前路段的方向，转过田角时同步转身。近乎竖直时沿用左右朝向。
+        const dx=next.x-pos.x,dy=next.y-pos.y;
+        if(d>0.01){
+          if(Math.abs(dx)>.06*d)facing=Math.sign(dx);
+          away=dy<-.24*Math.abs(dx);
+        }
         steps+=Math.min(d,stride);
         if(d>stride){
           pos={x:pos.x+(next.x-pos.x)*stride/d,y:pos.y+(next.y-pos.y)*stride/d};
@@ -33,7 +43,11 @@
         pos=route.shift();stride-=d;
         if(!route.length){
           arrived=t;
-          if(task)facing=target.x>=pos.x?1:-1;
+          if(task){
+            facing=target.x>=pos.x?1:-1;away=false;
+          }else if(target===home){
+            facing=1;away=false;
+          }
         }
       }
       const age=t-arrived;
@@ -52,9 +66,11 @@
       advance(t);
       const age=t-arrived,moving=phase==='walk';
       const i=moving?walk[Math.floor(steps/46)%4]:({idle:0,sow:4,water:5,gather:6,basket:7})[phase];
-      const [ax,ay]=anchors[hero][i];
-      const flip=(i<4? -1:1)*facing;
-      const scale=hero==='girl' ? .402 : .39;
+      const [ax,ay]=(away?rearAnchors:anchors)[hero][i];
+      // 新图集的脸、脚、手和农具都朝右。只有三视图的原始迈步帧朝左。
+      const originalStride=!away && i===3;
+      const flip=originalStride?-facing:facing;
+      const scale=away ? .387 : hero==='girl' ? .402 : .39;
       const bounce=reduced?0:moving?Math.sin(steps/92*Math.PI)**2*5:
         phase==='basket'?Math.sin(Math.PI*(age-370)/780)*6:Math.sin(t/510)*1.2;
       const {x,y}=pos;
@@ -68,7 +84,9 @@
       if(dim)c.globalAlpha=.54;
       shade(c,x+3,y-3,59,17);shade(c,x,y-3,32,9);
       c.translate(x,y-bounce);c.scale(flip*scale,scale);
-      if(i===3){
+      if(away){
+        c.drawImage(backImage,i*384,hero==='girl'?512:0,384,512,-ax,-ay,384,512);
+      }else if(originalStride){
         // 定稿三视图的迈步帧与图集交替，前脚左右换步。
         const h=hero==='girl'?452:462,w=h*stepImage.width/stepImage.height;
         c.drawImage(stepImage,-w/2,-h,w,h);
@@ -100,7 +118,7 @@
       c.quadraticCurveTo(x+12,y+4,x,y+6);
       c.quadraticCurveTo(x-11,y+5,x-13,y-4);c.fill();
     }
-    return {go,draw,inspect:()=>({...pos,phase,task,route:route.map(p=>({...p}))})};
+    return {go,draw,inspect:()=>({...pos,phase,task,facing,away,route:route.map(p=>({...p}))})};
   }
   window.TownFarmer=farmer;
 })();

@@ -105,7 +105,7 @@
     const paths=YardPaths(tiles,r,flowers);
     const home=rows===3?{x:377,y:518}:{x:346,y:527};
     const hero=Farm.state.hero;
-    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-field'],paths,home,reduced);
+    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-field'],paths,home,reduced,images.back);
   }
   const coords = [];
   for(let r=0;r<3;r++) for(let col=0;col<4;col++) coords.push([col,r]);
@@ -418,7 +418,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all(['river','home','garden','produce','girl-actions','boy-actions','boy-field','girl-field','boy','girl','logo'].map(async name=>{
+    await Promise.all(['river','home','garden','produce','girl-actions','boy-actions','back','boy-field','girl-field','boy','girl','logo'].map(async name=>{
       const img=images[name]=new Image();
       img.src='assets/'+name+'.png';
       await img.decode();
