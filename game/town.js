@@ -202,10 +202,11 @@
     const lines=Object.entries(o.items).map(([k,n])=>{
       const short=n-amount(k),r=farm.recipes[k],waiting=pending(k,s);
       const target=r?'去'+farm.stations[r.station].name:'去田里';
-      const progress=waiting?(r?' · 在做 ':' · 田里 ')+waiting:'';
+      const progress=waiting?(r?'在做 ':'田里 ')+waiting+' · '+(waiting>=short?
+        (r?'等入库':'收获即可'):(r?'再做 ':'再种 ')+(short-waiting)+(r?' 份':' 格')):'还差 '+short+' 份';
       return '<div class="requirement">'+art(k)+'<div class="summary">'+farm.goods[k].name+
         '　'+amount(k)+' / '+n+'<small class="'+(short>0?'warn':'good')+'">'+
-        (short>0?'还差 '+short+' 份'+progress:'可交 '+n+' 份')+'</small></div>'+
+        (short>0?progress:'可交 '+n+' 份')+'</small></div>'+
         (short>0?act('need-'+k,target+' ›','sub'):'<span class="packed">✓ 齐了</span>')+'</div>';
     }).join('');
     const swap=!s.unlocks.orders?'<span class="rule">首单不可替换</span>':s.replaced?
@@ -255,7 +256,8 @@
       $('confirmOrder').disabled=!choice;
       if(choice){
         const offer=offers.find(o=>o.code===choice);
-        say('swapNote','换成「'+farm.title(offer)+'」后保留库存，交货前不能再换');
+        const delta=(next,prior)=>next===prior?'不变':(next>prior?'+':'−')+Math.abs(next-prior);
+        say('swapNote','比原单 · 金币 '+delta(offer.coins,current.coins)+'，经验 '+delta(offer.xp,current.xp)+' · 库存保留，交货前不能再换');
       }
     }
     explain();
