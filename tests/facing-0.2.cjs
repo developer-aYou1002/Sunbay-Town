@@ -4,7 +4,6 @@ const target = require('./target.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
-const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
@@ -19,18 +18,38 @@ async function run(browser,hero){
   await page.addInitScript(()=>{
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     window.framesSeen=[];
+    window.photos={};
+    // 绘制时记录动作，帧末取画布。截图编码慢时，下一段动作也能独立留证。
+    function snapshot(canvas){
+      return new Promise((resolve,reject)=>queueMicrotask(()=>{
+        try{resolve(canvas.toDataURL('image/png').split(',')[1]);}catch(e){reject(e);}
+      }));
+    }
     CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
       const name=img.src?.split('/').pop();
       if(this.canvas.id==='world' && /^(back|(boy|girl)-(field|actions))\.png$/.test(name)){
         const m=this.getTransform();
         window.framesSeen.push({name,frame:args.length===8?args[0]/384:3,
           row:args.length===8?args[1]/512:0,flip:Math.sign(m.a),...window.Qingwan.actor()});
+        const {phase}=framesSeen.at(-1);
+        if(window.pending?.[0]===phase){
+          pending.shift();
+          poses.push(framesSeen.at(-1));
+          if(window.capture)photos[phase]=snapshot(this.canvas);
+        }
       }
       return draw.call(this,img,...args);
     };
   });
   try{
-    await page.goto(pathToFileURL(target.entry(version,path.join(root,'可玩版本'))).href);
+    // 同源本地拦截允许读取 Canvas，浏览器保持断网。
+    const dir=target.dir(version,path.join(root,'可玩版本'));
+    await page.route('http://sunbay.test/**',route=>{
+      const file=new URL(route.request().url()).pathname.slice(1);
+      if(!/^(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(file))return route.abort();
+      return route.fulfill({path:path.join(dir,file)});
+    });
+    await page.goto('http://sunbay.test/index.html');
     if(version>='0.3')await page.click('#newFarm');
     await page.click('#'+hero);await page.click('#start');
     await page.locator('#tray').waitFor();
@@ -44,17 +63,24 @@ async function run(browser,hero){
     const visit=async (i,sign,harvest)=>{
       const {x,y}=await center(i);
       const side=sign>0?'right':'left';
+      const phases=harvest?['gather','basket']:['sow','water'];
+      await page.evaluate(({phases,capture})=>{
+        window.photos={};window.pending=phases;window.poses=[];window.capture=capture;
+      },{phases,capture:!!out});
       await page.mouse.click(x,y);
       await page.mouse.move(50,880);
-      for(const phase of (harvest?['gather','basket']:['sow','water'])){
-        await wait(phase);
-        const pos=await page.evaluate(()=>Qingwan.actor());
-        assert.equal(pos.facing,sign,hero+' '+phase+' '+side);
+      await page.waitForFunction(()=>!window.pending.length,null,{timeout:12000});
+      const poses=await page.evaluate(()=>window.poses);
+      assert.deepEqual(poses.map(p=>p.phase),phases);
+      for(const pos of poses){
+        assert.equal(pos.facing,sign,hero+' '+pos.phase+' '+side);
         assert.equal(pos.away,false);
         assert.equal(Math.sign(x-(pos.x-56)),sign);
         assert.ok(pos.y-12.5<y);
-        if(out && phase==='water')await page.waitForTimeout(245);
-        await photo(side+'-'+phase);
+        if(out){
+          const data=await page.evaluate(phase=>photos[phase],pos.phase);
+          fs.writeFileSync(path.join(out,hero+'-'+side+'-'+pos.phase+'.png'),Buffer.from(data,'base64'));
+        }
       }
     };
     await visit(8,1,false);

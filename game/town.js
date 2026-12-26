@@ -151,11 +151,15 @@
     }else choose('boy');
     scene.show(s);
   }
-  function tend(mode,ids,key,first){
+  function tend(mode,ids,key,first,drag){
     const s=farm.state;
     if(!ids.length){
       const plant=s.plots[first];
       if(plant){
+        if(drag){
+          toast('还没成熟，'+Math.ceil(farm.remaining(plant)/1000)+' 秒后再滑收',1350);
+          return;
+        }
         scene.celebrate([first],'water');
         toast(farm.crops[plant.crop].name+' · 还需 '+Math.ceil(farm.remaining(plant)/1000)+' 秒',1100);
       }

@@ -476,9 +476,22 @@
     }else{
       farmer.go(tile(ids[0]),type);
     }
+    // 滑收保留每格的星光。同一手势按作物合计，飞向仓库的图标不盖住整片田。
+    const totals=new Map();
+    let cx=0,cy=0;
     for(const [index,i] of ids.entries()){
       const {x,y}=tile(i);
-      bursts.push({x,y,start,type,crop:before?.[i]?.crop,delay:Math.min(index*46,210)});
+      const crop=before?.[i]?.crop;
+      if(type==='harvest' && ids.length>1){
+        totals.set(crop,(totals.get(crop)||0)+1);
+        cx+=x;cy+=y;
+        bursts.push({x,y,start,type:'spark'});
+      }else bursts.push({x,y,start,type,crop,count:1,delay:Math.min(index*46,210)});
+    }
+    let slot=0;
+    for(const [crop,count] of totals){
+      const x=cx/ids.length+(slot-(totals.size-1)/2)*195;
+      bursts.push({x,y:cy/ids.length,start,type,crop,count,delay:slot++*60,summary:true});
     }
     dirty=true;
   }
@@ -491,10 +504,10 @@
       const goal=document.querySelector('#warehouse canvas').getBoundingClientRect();
       dest=world({x:goal.x+goal.width/2,y:goal.y+goal.height/2});
     }
-    for(const {x,y,start,type,crop,delay} of bursts){
+    for(const {x,y,start,type,crop,delay,count,summary} of bursts){
       const u=clamp((t-start)/800,0,1);
       c.save();c.globalAlpha=1-u*u;
-      for(let j=0;j<6;j++){
+      if(!summary)for(let j=0;j<6;j++){
         const a=j*1.047;
         const dx=x+Math.cos(a)*(12+u*85),dy=y+Math.sin(a)*u*46-26-u*27;
         if(type==='water'||type==='plant'){
@@ -505,7 +518,7 @@
       if(type==='harvest'){
         c.font='900 42px system-ui';c.textAlign='center';c.lineWidth=7;
         c.strokeStyle='#773612';c.fillStyle='#fff59e';
-        c.strokeText('+1',x+21,y-90*u);c.fillText('+1',x+21,y-90*u);
+        c.strokeText('+'+count,x+24,y-90*u);c.fillText('+'+count,x+24,y-90*u);
         const f=clamp((t-start-delay)/730,0,1);
         if(f<1){
           const travel=f*f, lift=Math.sin(f*Math.PI);
@@ -578,7 +591,7 @@
       gesture={kind:'pan',start:p,anchor:world(p),plus:isNext(p),site:siteAt(p),drag:false};
     }else{
       const plant=Farm.state.plots[id];
-      gesture={kind:'tend',last:p,ids:new Set(),mode:plant?'harvest':'plant',first:id,crop:game.selected()};
+      gesture={kind:'tend',start:p,last:p,ids:new Set(),unripe:new Set(),mode:plant?'harvest':'plant',first:id,crop:game.selected()};
       collect(p);
     }
   }
@@ -592,6 +605,7 @@
   }
   function collect(p){
     const g=gesture;
+    if(distance(g.start,p)>7)g.drag=true;
     // 按格高插值，快速划动也覆盖中间格。同一次手势只执行一种操作。
     const steps=Math.max(1,Math.ceil(distance(p,g.last)/(grid().r*zoom()*.28)));
     for(let j=1;j<=steps;j++){
@@ -604,12 +618,25 @@
         if(Math.abs(pos.x-center.x)/2+Math.abs(pos.y-center.y) > grid().r*.88)continue;
       }
       const plant=Farm.state.plots[id];
-      if(g.mode==='harvest'?plant && !Farm.remaining(plant):!plant) g.ids.add(id);
+      if(g.mode==='harvest'){
+        if(plant)g.unripe.add(id);
+      }else if(!plant)g.ids.add(id);
     }
+    refreshHarvest(g);
     g.last=p;lastTick=-1;
+  }
+  // 手指按住期间刚成熟的格子也可选中。只在松手时结算，第二指和系统取消仍丢弃预览。
+  function refreshHarvest(g){
+    for(const i of g.unripe){
+      const plant=Farm.state.plots[i];
+      if(plant && !Farm.remaining(plant)){
+        g.unripe.delete(i);g.ids.add(i);dirty=true;
+      }
+    }
   }
   function preview(){
     if(gesture?.kind!=='tend')return null;
+    refreshHarvest(gesture);
     return {length:gesture.ids.size,crop:gesture.crop,mode:gesture.mode};
   }
   function move(e){
@@ -640,7 +667,7 @@
     const g=gesture,p=point(e);
     if(g.kind==='tend' && enabled()){
       collect(p);gesture=null;
-      game.tend(g.mode,[...g.ids],g.crop,g.first);
+      game.tend(g.mode,[...g.ids],g.crop,g.first,g.drag);
     }else if(g.kind==='pan' && enabled()){
       pan(p);gesture=null;
       if(!g.drag){
