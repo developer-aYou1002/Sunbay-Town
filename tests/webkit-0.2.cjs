@@ -4,6 +4,8 @@ const output = process.argv[2] || __dirname;
 const {webkit} = require('playwright-core');
 const {pathToFileURL} = require('node:url');
 const assert = require('node:assert/strict');
+const version=process.env.SUNBAY_VERSION||'0.2';
+assert.ok(['0.2','0.3'].includes(version));
 const fs = require('node:fs/promises');
 const {setTimeout:sleep} = require('node:timers/promises');
 
@@ -26,7 +28,7 @@ const {setTimeout:sleep} = require('node:timers/promises');
     assert.deepEqual(await read(),prev);
   }
   try {
-    await page.goto(pathToFileURL(path.join(__dirname,'../可玩版本/0.2/index.html')).href);
+    await page.goto(pathToFileURL(path.join(__dirname,'../可玩版本/'+version+'/index.html')).href);
     await page.locator('#girl').waitFor();
     const start=Date.now();
     await button('girl'); await button('start'); await button('seed-wheat');
@@ -63,7 +65,7 @@ const {setTimeout:sleep} = require('node:timers/promises');
     process.exitCode=1;
   } finally {
     await browser.close();
-    await fs.writeFile(output+'/webkit-0.2.json',JSON.stringify(report,null,2)+'\n');
+    await fs.writeFile(output+'/webkit-'+version+'.json',JSON.stringify(report,null,2)+'\n');
     console.log(report);
   }
 })().catch(err=>{console.error(err);process.exitCode=1});

@@ -7,6 +7,8 @@ const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
+const version=process.env.SUNBAY_VERSION||'0.2';
+assert.ok(['0.2','0.3'].includes(version));
 if(out)fs.mkdirSync(out,{recursive:true});
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},offline:true});
@@ -27,7 +29,7 @@ async function run(browser,hero){
     };
   });
   try{
-    await page.goto(pathToFileURL(path.join(root,'可玩版本/0.2/index.html')).href);
+    await page.goto(pathToFileURL(path.join(root,'可玩版本',version,'index.html')).href);
     await page.click('#'+hero);await page.click('#start');
     await page.locator('#tray').waitFor();
     const center=i=>page.evaluate(i=>Qingwan.center(i),i);

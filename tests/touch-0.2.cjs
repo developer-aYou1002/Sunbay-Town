@@ -8,6 +8,8 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
 if(out)fs.mkdirSync(out,{recursive:true});
+const current=process.env.SUNBAY_VERSION||'0.2';
+assert.ok(['0.2','0.3'].includes(current));
 const profiles=[{width:844,height:390,hero:'girl'},{width:1024,height:768,hero:'boy'}];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 async function run(browser,{width,height,hero}){
@@ -22,7 +24,7 @@ async function run(browser,{width,height,hero}){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
-    if(url.origin!=='http://sunbay.test'||!/^\/0\.[12]\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
+    if(url.origin!=='http://sunbay.test'||!/^\/0\.[123]\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
       errors.push('意外请求 '+url.href);return route.abort();
     }
     return route.fulfill({path:path.join(root,'可玩版本',url.pathname)});
@@ -73,8 +75,20 @@ async function run(browser,{width,height,hero}){
     await stroke(0,1,2,3);
     const legacy=await state(),original=await raw();
     assert.equal(legacy.plots.filter(Boolean).length,4);
-    await open('0.2');
-    assert.deepEqual(await state(),legacy);assert.equal(await raw(),original);
+    await open(current);
+    if(current==='0.3'){
+      const migrated=await state();
+      for(const k of Object.keys(legacy)){
+        if(k==='version')assert.equal(migrated.version,2);
+        else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0});
+        else assert.deepEqual(migrated[k],legacy[k]);
+      }
+      assert.equal(await page.evaluate(()=>localStorage.getItem(Farm.legacyKey)),original);
+      assert.equal(await raw(),null);
+    }else{
+      assert.deepEqual(await state(),legacy);assert.equal(await raw(),original);
+    }
+    const untouched=await raw();
     check('读取同源 0.1 角色、订单与种植时间，未改写存档');
     const a=await pos(5),b=await pos(6);
     await start(a);await move(b);assert.equal((await preview()).length,2);
@@ -82,7 +96,7 @@ async function run(browser,{width,height,hero}){
     await start(a);await move(b);await start(b,await center('#warehouse'));
     await end();assert.equal(await preview(),null);
     assert.equal(await page.locator('#shade').isVisible(),false);
-    assert.equal(await raw(),original);
+    assert.equal(await raw(),untouched);
     check('系统取消与第二指落在仓库均不误操作');
     check('从空田起手缩放，控件不随动，未误种',await pinch(5,6));
 
@@ -94,7 +108,7 @@ async function run(browser,{width,height,hero}){
     const p={x:from.x-Math.abs((await pos(9)).x-from.x)*1.28,y:from.y};
     await start(p);await move(from);await end();
     assert.ok(distance(before,await pos(0))>20,'空地拖动应平移');
-    assert.equal(await raw(),original);assert.deepEqual(await actor(),initialActor);
+    assert.equal(await raw(),untouched);assert.deepEqual(await actor(),initialActor);
     await tap('focus');check('滚轮缩放与单指平移');
 
     // 目标在田地另一侧。对每段轨迹采样，独立按菱形方程验证脚底未穿田。
@@ -120,6 +134,10 @@ async function run(browser,{width,height,hero}){
     for(const [x,y] of [[460,265],[145,508],[327,729],[1460,375],[1130,332]]){
       const p=map(x,y);await page.touchscreen.tap(p.x,p.y);
       assert.deepEqual(await actor(),landed);
+      if(current==='0.3' && (x===327||x===1460)){
+        assert.equal(await page.locator('#heading').textContent(),x===327?'鸡舍':'水磨坊');
+        await tap('close');
+      }
     }
     check('绕行农田到达草地，拒绝走进住宅、温室、鸡舍、河水和信箱',walking.route.length);
 
@@ -149,9 +167,9 @@ async function run(browser,{width,height,hero}){
     await tap('order');await tap('deliver');await tap('expand');await tap('buy');
     const expanded=await state();
     assert.deepEqual([expanded.plots.length,expanded.xp,expanded.coins],[13,10,2]);
-    await open('0.1');assert.deepEqual(await state(),expanded);
-    await open('0.2');assert.deepEqual(await state(),expanded);
-    check('首单扩田后两版往返重载一致');
+    await open('0.1');assert.deepEqual(await state(),current==='0.3'?legacy:expanded);
+    await open(current);assert.deepEqual(await state(),expanded);
+    check('首单扩田后往返重载，复核各版存档');
 
     // 仅在隔离上下文中预置合法边界存档，逐格真实点按。
     for(const n of [12,24]){
@@ -160,7 +178,7 @@ async function run(browser,{width,height,hero}){
         if(n===12){s.unlocks.orders=false;s.order=null;}
         localStorage.setItem(Farm.key,JSON.stringify(s));
       },{n,s:expanded});
-      await open('0.2');
+      await open(current);
       assert.equal((await state()).plots.length,n);
       for(let i=0;i<n;i++){
         const {x,y}=await pos(i);
@@ -183,6 +201,6 @@ async function run(browser,{width,height,hero}){
     const report={browser:browser.version(),runs:[]};
     for(const profile of profiles)report.runs.push(await run(browser,profile));
     if(out)fs.writeFileSync(path.join(out,'touch.json'),JSON.stringify(report,null,2)+'\n');
-    console.log('WORK-035 PASS');
+    console.log(current,'touch PASS');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

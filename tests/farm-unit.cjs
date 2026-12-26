@@ -6,9 +6,9 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 const version = process.env.SUNBAY_VERSION || '0.1';
-assert.ok(['0.1','0.2'].includes(version));
+assert.ok(['0.1','0.2','0.3'].includes(version));
 const game = readFileSync(resolve(__dirname, '../可玩版本', version, 'farm.js'), 'utf8');
-const key = 'qingwan.farm.v1';
+const key = version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();
@@ -61,7 +61,7 @@ for (const hero of ['boy', 'girl']) {
     assert.equal(s.level, 1);
     assert.equal(s.plots.length, 12);
     assert.ok(s.plots.every(p => p === null));
-    assert.deepEqual(Object.values(s.inventory), [0, 0, 0]);
+    assert.deepEqual(Object.values(s.inventory), Array(version === '0.3' ? 7 : 3).fill(0));
     assert.equal(farm.order(s).items.wheat, 4);
     assert.equal(farm.order(s).client, '木匠');
     rejected(farm.expand(12));
@@ -225,7 +225,7 @@ test('损坏、缺字段、错版本、订单不符均保留原档，确认后�
   f.load();
   const s = success(f.start('girl'));
   const invalid = [
-    { version: 2 }, { xp: 99 }, { completed: 1 }, { level: 3 }, { coins: -1 },
+    { version: 99 }, { xp: 99 }, { completed: 1 }, { level: 3 }, { coins: -1 },
     { hero: '<div>' }, { order: null }, { order: { ...s.order, coins: 1000 } },
     { unlocks: {} }, { inventory: [] }, { inventory: { ...s.inventory, carrot: -3 } },
     { plots: Array(13).fill(null) }, { plots: [null] },
@@ -259,3 +259,125 @@ test('另一标签页修改或损坏存档后拒绝旧快照写入', () => {
   rejected(b.reset());
   assert.equal(env.store.get(key), '{');
 });
+
+if (version === '0.3') {
+  function kitchen(n=12) {
+    const env = setup(), f = env.open();
+    f.load();
+    success(f.start('girl'));
+    success(f.plant(ids(n), 'wheat'));
+    env.tick(10000);
+    success(f.harvest(ids(n)));
+    for (const id of ['mill','coop','stove']) success(f.build(id));
+    return { env, f };
+  }
+  test('建造去重、拒绝缺钱与未建先做，非法配方或缺料不扣款', () => {
+    const env = setup(), f = env.open();
+    f.load();success(f.start('boy'));
+    rejected(f.enqueue('feed'));
+    rejected(f.build('__proto__'));
+    success(f.build('coop'));
+    const s = success(f.plant(ids(4), 'tomato'));
+    assert.equal(s.coins,1);
+    const writes=env.writes;
+    rejected(f.build('coop'));rejected(f.build('mill'));rejected(f.enqueue('egg'));
+    for (const item of ['toString','wheat','__proto__',null,['egg']]) rejected(f.enqueue(item));
+    assert.equal(f.state,s);assert.equal(env.writes,writes);
+  });
+  test('三格排队、取消中间项退原料、后续提前、已开工与重复取消拒绝', () => {
+    const {env,f}=kitchen();
+    const before=f.state;
+    for(const item of ['feed','flour','feed']) success(f.enqueue(item));
+    rejected(f.enqueue('flour'));rejected(f.cancelJob(1));
+    const [a,b,c]=f.state.workshops.mill;
+    assert.equal(c.start,b.start+6000);
+    env.tick(3999);
+    const after=success(f.cancelJob(b.id));
+    assert.equal(after.inventory.wheat,before.inventory.wheat-2);
+    assert.equal(after.workshops.mill[1].start,a.start+4000);
+    rejected(f.cancelJob(b.id));
+    env.tick(1);
+    rejected(f.cancelJob(c.id));
+    assert.equal(f.state.inventory.feed,1);
+    assert.equal(f.state.inventory.wheat,10);
+    assert.equal(f.state.workshops.mill[0].id,c.id);
+  });
+  test('到期先结算，正好到点可投喂、跨工坊做饼、即刻售出，每次仅写一笔', () => {
+    const {env,f}=kitchen(3);
+    success(f.enqueue('feed'));success(f.enqueue('flour'));
+    const writes=env.writes;
+    env.tick(4000);success(f.enqueue('egg'));
+    assert.equal(env.writes,writes+1);
+    env.tick(8000);success(f.enqueue('pancake'));
+    assert.equal(env.writes,writes+2);
+    env.tick(6000);success(f.sell('pancake',1));
+    assert.equal(env.writes,writes+3);assert.equal(f.state.coins,25);
+    assert.deepEqual(Object.values(f.state.inventory),Array(7).fill(0));
+    assert.equal(f.state.baked,true);
+    rejected(f.sell('pancake',1));
+  });
+  test('材料只够一半时保留面粉，等待中的鸡蛋饼取消后两种原料都退回', () => {
+    const {env,f}=kitchen(6);
+    success(f.enqueue('flour'));success(f.enqueue('flour'));success(f.enqueue('feed'));
+    env.tick(12000);rejected(f.enqueue('pancake'));
+    assert.equal(f.state.inventory.flour,2);
+    env.tick(4000);success(f.enqueue('egg'));success(f.enqueue('feed'));
+    env.tick(4000);success(f.enqueue('egg'));
+    env.tick(12000);success(f.enqueue('pancake'));
+    const before=f.state;
+    const two=success(f.enqueue('pancake'));
+    const after=success(f.cancelJob(two.workshops.stove[1].id));
+    assert.deepEqual(after.inventory,before.inventory);
+    assert.deepEqual(after.workshops,before.workshops);
+    assert.equal(after.coins,before.coins);
+  });
+  test('离线多队列一次入库，重复刷新与时钟回拨不重复生产', () => {
+    const {env,f}=kitchen();
+    success(f.enqueue('feed'));success(f.enqueue('feed'));
+    env.tick(8000);
+    success(f.enqueue('egg'));success(f.enqueue('egg'));
+    success(f.enqueue('flour'));success(f.enqueue('feed'));
+    const writes=env.writes;
+    env.tick(86400000);
+    const restored=env.open();
+    const s=success(restored.load());
+    assert.deepEqual(Object.values(s.inventory),[7,0,0,1,1,2,0]);
+    env.tick(-3600000);success(restored.settle());success(restored.load());
+    assert.equal(env.writes,writes+1);
+    assert.deepEqual(restored.state,s);
+    rejected(f.settle());
+    assert.deepEqual(JSON.parse(env.store.get(key)),JSON.parse(JSON.stringify(s)));
+  });
+  test('队列写入、退料、离线结算与连带操作写失败均回滚，重试只结算一次', () => {
+    const {env,f}=kitchen();
+    success(f.enqueue('feed'));success(f.enqueue('flour'));
+    const initial=f.state, raw=env.store.get(key);
+    env.denyWrite=true;
+    rejected(f.enqueue('flour'));rejected(f.cancelJob(2));
+    env.tick(4000);
+    rejected(f.enqueue('egg'));rejected(f.settle());
+    assert.equal(f.state,initial);assert.equal(env.store.get(key),raw);
+    const retry=env.open();rejected(retry.load());
+    assert.equal(retry.state.inventory.feed,0);
+    env.denyWrite=false;success(retry.enqueue('egg'));
+    assert.equal(retry.state.inventory.feed,0);
+    env.tick(8000);success(retry.load());success(retry.load());
+    assert.equal(retry.state.inventory.egg,1);assert.equal(retry.state.inventory.flour,1);
+  });
+  test('坏队列不会自动发货或覆盖原文', () => {
+    const {env,f}=kitchen();
+    success(f.enqueue('feed'));success(f.enqueue('flour'));
+    const [a,b]=f.state.workshops.mill;
+    const base=env.store.get(key);
+    env.tick(99999);
+    for(const jobs of [[a,a],[a,{...b,id:a.id}],[a,{...b,start:a.start}], [{...a,item:'egg'}],
+        [{...a,item:'toString'}],[{...a,start:-1}],[null],{},[a,b,a,b]]){
+      const s=JSON.parse(base);
+      s.workshops.mill=jobs;
+      const raw=JSON.stringify(s);
+      env.store.set(key,raw);
+      assert.equal(f.load().status,'broken');rejected(f.settle());
+      assert.equal(env.store.get(key),raw);
+    }
+  });
+}
