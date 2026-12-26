@@ -1,0 +1,49 @@
+/* 游戏面板沿用小院的逻辑像素与安全区。 */
+#panel.minigame{width:930px}
+#panel.brief #content{gap:20px}
+#panel.minigame p{white-space:pre-line}
+.intro-art{width:248px;height:171px;display:grid;place-items:center;background:radial-gradient(ellipse,#ffdc76,#ffdc7611 69%,transparent)}
+.intro-art canvas{width:176px;height:176px;filter:drop-shadow(0 5px 1px #97451d3b)}
+#panel.playing-game{width:1200px;padding:67px 30px 28px}
+#panel.playing-game #content{gap:12px}
+.game-info{display:flex;width:100%;align-items:center;justify-content:space-between;padding:0 5px;height:72px}
+#score{font-size:30px;text-align:left}
+#meter{font-size:30px;color:#994514;background:#ffd37c70;border-radius:50px;padding:10px 25px}
+#content #pauseGame{min-width:154px;padding:8px 24px 13px;font-size:28px}
+.game-stage{position:relative;width:100%;height:478px;border:6px solid #89451c;border-radius:32px;overflow:hidden;box-shadow:0 4px #fffbcc;background:repeating-linear-gradient(#eaa756,#efba73 43px,#cf8341 84px,#ac6125 86px,#89431b 88px)}
+#catch{width:100%;height:100%;cursor:ew-resize;touch-action:none}
+.game-note{font-size:26px;color:#784019;padding:3px 0}
+#breakGame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:#391e0ce8;color:#fff5c9;gap:28px}
+.bench{position:absolute;inset:0;display:flex;justify-content:space-evenly;align-items:center;background:radial-gradient(ellipse at center,#ffcf6f55,#63230555)}
+#board{width:515px;height:432px;display:grid;place-items:center}
+#guide{width:507px;border-radius:28px;padding:24px;background:var(--cream);border:5px solid #965024;box-shadow:inset 0 0 0 6px #fff8d8,0 6px #8d461d}
+#guide p{margin-top:12px}
+#guide #tools{margin-top:19px;color:#774113}
+#tools canvas{width:86px;height:86px;vertical-align:middle}
+#skillet{width:540px;height:422px;filter:drop-shadow(0 11px 4px #682b1580);pointer-events:none}
+.sieve{grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+.kernel{background:radial-gradient(#fffbcd,#ffdb85);border-radius:32px;border:5px solid #965024;box-shadow:inset 0 0 0 6px #fff1c8,0 6px 0 #783c15;width:151px;height:127px}
+.kernel canvas{height:106px;width:106px}
+.kernel:disabled{opacity:.95;font-size:54px;background:#fff1c6;filter:none}
+#board.millwheel{width:428px;height:428px;position:relative;cursor:grab;touch-action:none}
+.millwheel canvas{position:absolute;inset:25px;width:378px;height:378px;filter:drop-shadow(0 7px 4px #64361b94);pointer-events:none}
+.quarter{position:absolute;width:86px;height:86px;border-radius:50%;color:#fff6a3;background:linear-gradient(#d79550,#a75425);border:4px solid #833f1e;box-shadow:inset 0 0 0 5px #ffe4a4,0 4px #784118;font-size:37px}
+#quarter-0{right:-3px}#quarter-1{bottom:-3px}#quarter-2{left:-3px}#quarter-3{top:-3px}
+.quarter.next-turn{background:linear-gradient(#beee4d,#5da919);color:white;border-color:#467409;box-shadow:inset 0 0 0 5px #f5ffb3,0 4px #547015,0 0 19px 7px #fff57d}
+.turn-track,#heat{position:relative;background:#9c5428;height:36px;border:4px solid #813f16;border-radius:40px;box-shadow:0 4px #fff5c4;margin:24px 0}
+.turn-track i,#heat i{position:absolute;top:0;left:0;background:linear-gradient(#d2f752,#76b620);height:100%;border-radius:33px}
+#heat{background:linear-gradient(90deg,#e07636,#ffae36,#e87331);margin:32px 0}
+#heat b{position:absolute;width:14px;height:56px;background:#fff;border:4px solid #692c14;border-radius:16px;top:-15px;transform:translateX(-50%)}
+#heat i{border-radius:0;box-shadow:inset 3px 0 #fff9c8,inset -3px 0 #fff9c8}
+#hitHeat{width:94%}
+#content .project{display:flex;align-items:center;gap:34px;width:100%;justify-content:center}
+.project>canvas{width:230px;height:230px;filter:drop-shadow(0 7px #95541228)}
+.project section{width:509px;text-align:left;border-radius:26px;background:#fffded;padding:15px 24px;border:3px solid #ecbb7f}
+.project p{display:flex;align-items:center;gap:7px;min-height:49px}
+.project p canvas{width:50px;height:50px}
+#content .project p{font-size:25px;font-weight:800}
+.project p small{font-size:22px;color:#945427}
+#content .build .sub{font-size:28px}
+#content .recipe .product small{font-size:22px}
+.egg-bonus{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px;font-size:25px}
+.egg-bonus canvas{width:72px;height:72px}

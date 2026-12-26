@@ -1,14 +1,15 @@
 // WORK-038 · 地基、入口、旧档和交易。独立内存存储，测试浏览器逻辑的同一组脚本。
 'use strict';
+const target = require('./target.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
-function load(store=new Map(),v='0.5'){
+function load(store=new Map(),v=process.env.SUNBAY_VERSION==='main'?'main':'0.5'){
   const window={localStorage:{
     getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),
     setItem(k,raw){if(store.locked)throw Error('QuotaExceededError');store.set(k,raw);}
   }};
-  const files=v==='0.5'?['paths','layout','craft','farm']:['craft','farm'];
-  const code=files.map(n=>fs.readFileSync(path.join(__dirname,'../可玩版本',v,n+'.js'),'utf8')).join('\n');
+  const files=target.yard(v)?['paths','layout','craft','farm']:['craft','farm'];
+  const code=files.map(n=>fs.readFileSync(path.join(target.dir(v),n+'.js'),'utf8')).join('\n');
   vm.runInNewContext(code,{window,Date,performance});
   const f=window.Farm,H=window.Homestead;
   if(f.load().status==='new')assert.ok(f.start('girl').ok);

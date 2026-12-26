@@ -1,16 +1,17 @@
 // node --test tests/order-unit-0.4.cjs
 'use strict';
+const target = require('./target.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 function scripts(version){
-  const dir=resolve(__dirname,'../可玩版本',version);
-  return (version==='0.5'?['craft.js','paths.js','layout.js','farm.js']:['craft.js','farm.js']).map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n');
+  const dir=target.dir(version);
+  return (target.yard(version)?['craft.js','paths.js','layout.js','farm.js']:['craft.js','farm.js']).map(file=>readFileSync(resolve(dir,file),'utf8')).join('\n');
 }
-const latest=process.env.SUNBAY_VERSION==='0.5';
-const game=scripts(latest?'0.5':'0.4'), key=latest?'qingwan.farm.v4':'qingwan.farm.v3';
+const current=process.env.SUNBAY_VERSION || '0.4', latest=target.yard(current);
+const game=scripts(latest?current:'0.4'), key=current==='main'?'qingwan.farm.main':latest?'qingwan.farm.v4':'qingwan.farm.v3';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();

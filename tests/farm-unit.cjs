@@ -1,15 +1,16 @@
 // node --test tests/farm-unit.cjs
 'use strict';
+const target = require('./target.cjs');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 const version = process.env.SUNBAY_VERSION || '0.1';
-assert.ok(['0.1','0.2','0.3','0.4','0.5'].includes(version));
-const game = (version==='0.5'?['craft.js','paths.js','layout.js','farm.js']:version>='0.3'?['craft.js','farm.js']:['farm.js'])
-  .map(file=>readFileSync(resolve(__dirname,'../可玩版本',version,file),'utf8')).join('\n');
-const key = version === '0.5' ? 'qingwan.farm.v4' : version === '0.4' ? 'qingwan.farm.v3' : version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
+assert.ok(['0.1','0.2','0.3','0.4','0.5','main'].includes(version));
+const game = (target.yard(version)?['craft.js','paths.js','layout.js','farm.js']:version>='0.3'?['craft.js','farm.js']:['farm.js'])
+  .map(file=>readFileSync(resolve(target.dir(version),file),'utf8')).join('\n');
+const key = version === 'main' ? 'qingwan.farm.main' : version === '0.5' ? 'qingwan.farm.v4' : version === '0.4' ? 'qingwan.farm.v3' : version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();

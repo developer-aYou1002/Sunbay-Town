@@ -1,0 +1,17 @@
+// main 永远使用 game/ 或指定的解压目录。旧目录仅用于复测历史行为和生成迁移输入。
+'use strict';
+const path = require('node:path');
+const archive = path.resolve(__dirname, '../可玩版本');
+const main = path.resolve(process.env.SUNBAY_GAME || path.join(__dirname, '../game'));
+function dir(version, history = archive) {
+  if (version === 'main') return main;
+  if (!/^0\.[1-5]$/.test(version)) throw Error('未知的历史快照 ' + version);
+  return path.join(history, version);
+}
+function route(pathname, history) {
+  const [, version, ...files] = pathname.split('/');
+  return path.join(dir(version, history), ...files);
+}
+const entry = (version, history) => path.join(dir(version, history), 'index.html');
+const yard = v => v === 'main' || v === '0.5';
+module.exports = {dir, route, entry, yard};

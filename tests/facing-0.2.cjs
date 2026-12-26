@@ -1,5 +1,6 @@
 // WORK-035 · 通过鼠标在田地两侧来回作业。校验实际画到画布的朝向，留图供肉眼核对。
 'use strict';
+const target = require('./target.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
@@ -8,7 +9,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
 const version=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3','0.4','0.5'].includes(version));
+assert.ok(['0.2','0.3','0.4','0.5','main'].includes(version));
 if(out)fs.mkdirSync(out,{recursive:true});
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},offline:true});
@@ -29,7 +30,7 @@ async function run(browser,hero){
     };
   });
   try{
-    await page.goto(pathToFileURL(path.join(root,'可玩版本',version,'index.html')).href);
+    await page.goto(pathToFileURL(target.entry(version,path.join(root,'可玩版本'))).href);
     if(version>='0.3')await page.click('#newFarm');
     await page.click('#'+hero);await page.click('#start');
     await page.locator('#tray').waitFor();

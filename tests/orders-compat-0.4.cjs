@@ -1,13 +1,14 @@
 // WORK-037 · 0.3 → 0.4 或 0.4 → 0.5 同源切换，触控操作。只控制时钟和模拟保存失败，不造库存。
 'use strict';
+const target = require('./target.cjs');
 const {watchDrops,craft}=require('./play-orders.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../可玩版本');
-const latest=process.env.SUNBAY_VERSION==='0.5';
-const previous=latest?'0.4':'0.3',current=latest?'0.5':'0.4';
+const latest=target.yard(process.env.SUNBAY_VERSION);
+const previous=latest?'0.4':'0.3',current=latest?process.env.SUNBAY_VERSION:'0.4';
 const out=process.argv[2];
 if(out)fs.mkdirSync(out,{recursive:true});
 
@@ -21,10 +22,10 @@ if(out)fs.mkdirSync(out,{recursive:true});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[345]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
       report.errors.push(u.href);return route.abort();
     }
-    return route.fulfill({path:path.join(root,u.pathname)});
+    return route.fulfill({path:target.route(u.pathname,root)});
   });
   await page.addInitScript(()=>{
     Date.now=()=>Number(sessionStorage.getItem('time'))||Date.UTC(2026,11,27);

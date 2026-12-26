@@ -1,10 +1,11 @@
 // WORK-035 · 用真实图集及 Canvas 变换测量步态。固定浏览器帧间隔以重现连续改道。
 'use strict';
+const target = require('./target.cjs');
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const current=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3','0.4','0.5'].includes(current));
-const root=path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本',current);
+assert.ok(['0.2','0.3','0.4','0.5','main'].includes(current));
+const root=target.dir(current,path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本'));
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},hasTouch:true});
   const errors=[];

@@ -1,6 +1,7 @@
 // WORK-036 · 在隔离的 Chromium 中检查存档升级、交易边界和失败回滚。
 // 通过本地路由呈现同源的两个版本。固定 Date.now 以在同一事件内精确重现到期竞态。
 'use strict';
+const target = require('./target.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -8,7 +9,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../可玩版本');
 const out=process.argv[2];
 const version=process.env.SUNBAY_VERSION||'0.3';
-assert.ok(['0.3','0.4','0.5'].includes(version));
+assert.ok(['0.3','0.4','0.5','main'].includes(version));
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const browser=await chromium.launch();
@@ -20,10 +21,10 @@ if(out)fs.mkdirSync(out,{recursive:true});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[2345]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[2345])\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
       report.errors.push(u.href);return route.abort();
     }
-    return route.fulfill({path:path.join(root,u.pathname)});
+    return route.fulfill({path:target.route(u.pathname,root)});
   });
   await page.addInitScript(()=>{
     Date.now=()=>Number(sessionStorage.getItem('now'))||Date.UTC(2026,11,27);
@@ -70,7 +71,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await open();
     const migrated=await state();
     for(const [k,v] of Object.entries(previous)){
-      if(k==='version')assert.equal(migrated.version,version==='0.5'?4:version==='0.4'?3:2);
+      if(k==='version')assert.equal(migrated.version,target.yard(version)?4:version==='0.4'?3:2);
       else if(k==='inventory')assert.deepEqual(migrated[k],{...v,feed:0,flour:0,egg:0,pancake:0});
       else assert.deepEqual(migrated[k],v);
     }

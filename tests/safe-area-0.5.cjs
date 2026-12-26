@@ -1,12 +1,13 @@
 // WORK-038 · node tests/safe-area-0.5.cjs 输出目录 [解压目录下的 index.html]
 'use strict';
+const target = require('./target.cjs');
 const {chromium}=require('playwright-core');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'),assert=require('node:assert/strict');
 const fs=require('node:fs');
 assert.ok(process.argv[2],'请提供结果目录');
 const output=path.resolve(process.argv[2]);
-const input=path.resolve(process.argv[3]||path.join(__dirname,'../可玩版本/0.5/index.html'));
+const input=path.resolve(process.argv[3]||target.entry(process.env.SUNBAY_VERSION==='main'?'main':'0.5'));
 fs.mkdirSync(output,{recursive:true});
 (async()=>{
  const b=await chromium.launch();

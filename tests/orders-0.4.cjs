@@ -1,6 +1,7 @@
 // WORK-037 · 三条同起点的断网实时时钟路线。独立新档，经营只通过触屏操作。
 // node tests/orders-0.4.cjs chromium|webkit [结果目录] [可选的离线包入口]
 'use strict';
+const target = require('./target.cjs');
 const {watchDrops,craft}=require('./play-orders.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -10,7 +11,7 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const [engine='chromium',out,file]=process.argv.slice(2);
 assert.ok(['chromium','webkit'].includes(engine));
 const type=require('playwright-core')[engine];
-const url=pathToFileURL(path.resolve(file||path.join(__dirname,'../可玩版本',process.env.SUNBAY_VERSION==='0.5'?'0.5':'0.4','index.html'))).href;
+const url=pathToFileURL(path.resolve(file||target.entry(target.yard(process.env.SUNBAY_VERSION)?process.env.SUNBAY_VERSION:'0.4'))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 const viewport=engine==='chromium'?{width:844,height:390}:{width:852,height:393};
 const hero=engine==='chromium'?'girl':'boy';

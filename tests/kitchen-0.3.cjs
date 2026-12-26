@@ -1,5 +1,6 @@
 // WORK-036 修订 · 真实计时、触控输入。通过实际画到画布的落物位置操纵篮子。
 'use strict';
+const target = require('./target.cjs');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -7,8 +8,8 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const engine=process.argv[2]||'chromium',out=process.argv[3];
 assert.ok(['chromium','webkit'].includes(engine));
 const version=process.env.SUNBAY_VERSION||'0.3';
-assert.ok(['0.3','0.4','0.5'].includes(version));
-const url=pathToFileURL(fs.realpathSync(process.argv[4]||path.join(__dirname,'../可玩版本/'+version+'/index.html'))).href;
+assert.ok(['0.3','0.4','0.5','main'].includes(version));
+const url=pathToFileURL(fs.realpathSync(process.argv[4]||target.entry(version))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const browser=await require('playwright-core')[engine].launch();

@@ -1,10 +1,11 @@
 // WORK-038 · node tests/yard-0.5.cjs chromium|webkit [输出目录] [离线包的 index.html]
 // 第一阶段用新档 20 金币。第二阶段预置 160 金币和三座工坊，独立检查搬迁和遮挡。
 'use strict';
+const target = require('./target.cjs');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const [engine='chromium',out,file]=process.argv.slice(2);
-const url=pathToFileURL(path.resolve(file||path.join(__dirname,'../可玩版本/0.5/index.html'))).href;
+const url=pathToFileURL(path.resolve(file||target.entry(process.env.SUNBAY_VERSION==='main'?'main':'0.5'))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 assert.ok(['chromium','webkit'].includes(engine));
 (async()=>{

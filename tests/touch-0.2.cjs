@@ -1,6 +1,7 @@
 // WORK-035 · node tests/touch-0.2.cjs [游戏根目录] [可选的截图输出目录]
 // 在隔离的 Chromium 中运行。只从本地读取这两个版本，映射到同一来源验证旧档往返。
 'use strict';
+const target = require('./target.cjs');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const fs=require('node:fs');
@@ -9,7 +10,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
 if(out)fs.mkdirSync(out,{recursive:true});
 const current=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3','0.4','0.5'].includes(current));
+assert.ok(['0.2','0.3','0.4','0.5','main'].includes(current));
 const profiles=[{width:844,height:390,hero:'girl'},{width:1024,height:768,hero:'boy'}];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 async function run(browser,{width,height,hero}){
@@ -24,10 +25,10 @@ async function run(browser,{width,height,hero}){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
-    if(url.origin!=='http://sunbay.test'||!/^\/0\.[12345]\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
+    if(url.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[12345])\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
       errors.push('意外请求 '+url.href);return route.abort();
     }
-    return route.fulfill({path:path.join(root,'可玩版本',url.pathname)});
+    return route.fulfill({path:target.route(url.pathname,path.join(root,'可玩版本'))});
   });
   const open=async version=>{
     await page.goto('http://sunbay.test/'+version+'/index.html');
@@ -80,7 +81,7 @@ async function run(browser,{width,height,hero}){
     if(current>='0.3'){
       const migrated=await state();
       for(const k of Object.keys(legacy)){
-        if(k==='version')assert.equal(migrated.version,current==='0.5'?4:current==='0.4'?3:2);
+        if(k==='version')assert.equal(migrated.version,target.yard(current)?4:current==='0.4'?3:2);
         else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0});
         else assert.deepEqual(migrated[k],legacy[k]);
       }

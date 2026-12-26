@@ -1,11 +1,12 @@
 // node tests/webkit-0.2.cjs [截图和结果目录]
+const target = require('./target.cjs');
 const path = require('node:path');
 const output = process.argv[2] || __dirname;
 const {webkit} = require('playwright-core');
 const {pathToFileURL} = require('node:url');
 const assert = require('node:assert/strict');
 const version=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3','0.4','0.5'].includes(version));
+assert.ok(['0.2','0.3','0.4','0.5','main'].includes(version));
 const fs = require('node:fs/promises');
 const {setTimeout:sleep} = require('node:timers/promises');
 
@@ -29,7 +30,7 @@ const {setTimeout:sleep} = require('node:timers/promises');
     assert.deepEqual(await read(),prev);
   }
   try {
-    await page.goto(pathToFileURL(path.join(__dirname,'../可玩版本/'+version+'/index.html')).href);
+    await page.goto(pathToFileURL(target.entry(version)).href);
     if(version>='0.3')await button('newFarm');
     await page.locator('#girl').waitFor();
     const start=Date.now();

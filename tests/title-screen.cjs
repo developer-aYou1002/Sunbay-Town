@@ -1,5 +1,6 @@
 // 启动页实测。两个版本共用隔离的浏览器来源，断言进入首页时没有读取、迁移或结算。
 'use strict';
+const target = require('./target.cjs');
 const assert = require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
 const [engine='chromium',out,dir]=process.argv.slice(2);
@@ -17,10 +18,10 @@ async function testVersion(browser,version){
   page.setDefaultTimeout(14000);
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[345]\/(assets\/)?[\w.-]+\.(html|png|js|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|png|js|css)$/.test(u.pathname)){
       errors.push(u.href);return route.abort();
     }
-    return route.fulfill({path:path.join(root,u.pathname)});
+    return route.fulfill({path:target.route(u.pathname,root)});
   });
   await page.addInitScript(()=>{
     window.slotOps=[];
@@ -116,7 +117,7 @@ async function testVersion(browser,version){
     await page.evaluate(()=>{window.denyRead=false;});assert.equal(await save(),'{');
     check('坏档和存储不可用均可返回首页，未误删原文');
     if(version>='0.4'){
-      const previous=version==='0.5'?'0.4':'0.3';
+      const previous=target.yard(version)?'0.4':'0.3';
       const source=await page.evaluate(()=>{
         localStorage.removeItem(Farm.key);
         const p=Farm.previousKey;
@@ -136,6 +137,33 @@ async function testVersion(browser,version){
       await open();await tap('continueFarm');assert.equal((await state()).workshops.mill,null);
       check('同源只有 '+previous+' 旧档时可选继续或全新开始，'+previous+' 原档保持不变');
     }
+    if(version==='main'){
+      // 0.5 与首次整合使用相同的数据结构。实际摆放后检查新旧存储位置互不覆盖。
+      await page.evaluate(()=>localStorage.removeItem(Farm.key));
+      await page.goto('http://sunbay.test/0.5/index.html');
+      await tap('newFarm');await tap('girl');await tap('start');
+      const placeWell=async(x,y)=>{
+        await tap('design');await tap('design-well');
+        const point=await page.evaluate(p=>Qingwan.screen(p),{x,y});
+        await page.touchscreen.tap(point.x,point.y);
+        await tap('applyEdit');await page.locator('#design').waitFor();
+        assert.deepEqual((await state()).layout.sites.well,{x,y});
+      };
+      await placeWell(840,990);
+      const old=await save();
+      const key=await page.evaluate(()=>Farm.key);
+      await open();await tap('continueFarm');
+      assert.equal(await page.evaluate(()=>Farm.key),'qingwan.farm.main');
+      assert.deepEqual(await state(),JSON.parse(old));assert.equal(await save(),null);
+      await placeWell(1120,940);
+      const current=await save();
+      assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),old);
+      await open();await tap('continueFarm');assert.deepEqual(await state(),JSON.parse(current));
+      await shot('07-import-yard');
+      await page.goto('http://sunbay.test/0.5/index.html');await tap('continueFarm');
+      assert.deepEqual(await state(),JSON.parse(old));
+      check('0.5 买井并继承布局，主线搬井后重载独立保存，旧入口保留原位');
+    }
     assert.deepEqual(errors,[]);
     return {version,viewport,steps,pass:true};
   }catch(e){await shot('failure');throw e;}
@@ -145,7 +173,7 @@ async function testVersion(browser,version){
   const b=await require('playwright-core')[engine].launch();
   const result={engine,version:b.version(),runs:[],pass:false};
   try{
-    for(const v of (process.env.SUNBAY_VERSION==='0.5'?['0.5']:['0.3','0.4']))result.runs.push(await testVersion(b,v));
+    for(const v of (target.yard(process.env.SUNBAY_VERSION)?[process.env.SUNBAY_VERSION]:['0.3','0.4']))result.runs.push(await testVersion(b,v));
     result.pass=true;
   }finally{
     await b.close();

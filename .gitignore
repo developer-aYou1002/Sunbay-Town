@@ -5,3 +5,6 @@ node_modules/
 tests/*.png
 tests/results.json
 tests/failed.json
+
+/dist/
+__pycache__/

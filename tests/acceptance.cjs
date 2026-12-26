@@ -1,9 +1,10 @@
 /**
- * 首单与扩田回归。运行 node tests/acceptance.cjs [0.1、0.2、0.3、0.4 或 0.5] [截图和结果目录]
+ * 首单与扩田回归。运行 node tests/acceptance.cjs [0.1、0.2、0.3、0.4、0.5 或 main] [截图和结果目录]
  * 使用 Playwright 自带的无头 Chromium。无需 HTTP 服务器、已登录账号或已有存档。
  * 读游戏状态仅用于断言，除故意重放交单请求外，所有操作均通过屏幕控件和指针完成。
  */
 'use strict';
+const target = require('./target.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -14,10 +15,10 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const pw = require('playwright');
 const root = path.resolve(__dirname, '..');
 const version = process.argv[2] || '0.1';
-assert.ok(['0.1','0.2','0.3','0.4','0.5'].includes(version));
+assert.ok(['0.1','0.2','0.3','0.4','0.5','main'].includes(version));
 const output = process.argv[3] || __dirname;
 fs.mkdirSync(output, {recursive:true});
-const entry = '可玩版本/' + version + '/index.html';
+const entry = path.relative(root, target.entry(version));
 const url = pathToFileURL(path.join(root, entry)).href;
 const profiles = [
   {hero: 'boy', width: 1440, height: 810, touch: false, dpr: 1},
