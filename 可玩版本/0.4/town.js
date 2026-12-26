@@ -12,7 +12,7 @@
   let refreshPanel=null,retryAt=0,fieldOrder=null;
   let hero='boy',selected='wheat',toastTimer,canClose=true,dialogOpen=false;
   function toast(message,ms=2150,delivery=false){
-    clearTimeout(toastTimer);say('toast',message);
+    clearTimeout(toastTimer);$('toast').classList.remove('receipt');say('toast',message);
     $('toast').classList.toggle('delivery',delivery);
     $('toast').hidden=false;$('toast').classList.toggle('up',dialogOpen);
     toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
@@ -168,6 +168,18 @@
     const recipe=farm.recipes[k];
     return recipe?s.workshops[recipe.station].filter(j=>j.item===k).length:s.plots.filter(t=>t?.crop===k).length;
   }
+  function receipt(o,levelUp){
+    toast('',3400);
+    const t=$('toast');
+    t.classList.add('receipt');
+    t.innerHTML=portrait(o)+'<div>'+o.client+' · '+farm.thanks(o)+'<small>+'+o.coins+' 金币　+'+o.xp+
+      ' 经验'+(levelUp?'　升至 '+farm.state.level+' 级！':'')+'</small></div>';
+    scene.icons(t);
+  }
+  function estimate(o){
+    const {seconds,status,short}=farm.estimate(o);
+    return status+(short?' · 差 '+short+' 金币':seconds?' · 约 '+seconds+' 秒':'');
+  }
   function order(){
     const s=farm.state,o=s.order;
     if(!o)return expand();
@@ -184,7 +196,7 @@
     const swap=!s.unlocks.orders?'<span class="rule">首单不可替换</span>':s.replaced?
       '<span class="rule">交货后可再换</span>':act('replace','换一单','sub');
     modal(o.client+'的订单','<div class="request"><div class="sender">'+portrait(o)+
-      '<p>'+farm.message(o)+'</p></div><div class="slip"><div class="legend">仓库库存 / 需要数量</div>'+
+      '<p>'+farm.message(o)+'</p></div><div class="slip"><div class="legend">库存 / 所需　·　<span data-eta="current">'+estimate(o)+'</span></div>'+
       lines+'<div class="reward">'+art('coin')+' +'+o.coins+' 金币<span class="star">★</span> +'+o.xp+
       ' 经验</div><div class="compare">直接出售 '+base+' 金币　交单多赚 '+(o.coins-base)+' 金币</div></div></div>'+
       '<div class="actions">'+swap+(full?act('deliver','交付订单'):'<button class="primary" disabled>备货中</button>')+'</div>');
@@ -203,28 +215,39 @@
     }
     if(full)on('deliver',()=>{
       if(!success(farm.deliver(o.id)))return;
-      close();toast('交单成功　+'+o.coins+' 金币　+'+o.xp+' 经验'+(farm.state.level>s.level?'　升至 '+farm.state.level+' 级！':''));
+      close();receipt(o,farm.state.level>s.level);
     });
   }
   function board(choice){
     const current=farm.state.order,offers=farm.alternatives();
+    if(!offers.some(o=>o.code===choice))choice=null;
+    const summary=Object.entries(current.items).map(([k,n])=>farm.goods[k].name+' × '+n).join('、');
     const cards=offers.map(o=>{
       const list=Object.entries(o.items).map(([k,n])=>'<span class="'+(amount(k)>=n?'good':'warn')+'">'+art(k)+
         farm.goods[k].name+' '+amount(k)+' / '+n+'</span>').join('');
       return '<button class="offer" id="offer-'+o.code+'" aria-pressed="'+(choice===o.code)+'">'+
-        portrait(o)+o.client+'<span class="wants">'+list+'</span><span class="pay">'+art('coin')+
+        '<span class="kind">'+o.label+'</span><span class="person">'+portrait(o)+'<span>'+o.client+'<small>'+farm.title(o)+'</small></span></span>'+
+        '<span class="wants">'+list+'</span><span class="eta" data-eta="'+o.code+'">'+estimate(o)+'</span><span class="pay">'+art('coin')+
         '+'+o.coins+'　★ +'+o.xp+'</span></button>';
     }).join('');
-    modal('换一张订单','<div class="legend">点选新委托　·　库存 / 需要　·　每单可免费换一次</div>'+
-      '<div class="offers">'+cards+'</div><div class="caption">确认后替换'+current.client+'的订单，保留库存，交货才领奖励。</div>'+
+    modal('换一张订单','<div class="original">原单 · '+current.client+'　'+summary+
+      '　'+art('coin')+current.coins+'　★ '+current.xp+'</div>'+
+      '<div class="offers">'+cards+'</div><div class="caption" id="swapNote">库存 / 所需　·　每单免费换一次，交货才领奖</div>'+
       '<div class="actions">'+act('keepOrder','保留原单','sub')+act('confirmOrder','确认换单')+'</div>');
     $('panel').classList.add('wide','board');
     refreshPanel=()=>board(choice);
-    $('confirmOrder').disabled=!choice;
+    function explain(){
+      $('confirmOrder').disabled=!choice;
+      if(choice){
+        const offer=offers.find(o=>o.code===choice);
+        say('swapNote','换成「'+farm.title(offer)+'」后保留库存，交货前不能再换');
+      }
+    }
+    explain();
     for(const o of offers)on('offer-'+o.code,()=>{
       choice=o.code;
       for(const opt of offers)$('offer-'+opt.code).setAttribute('aria-pressed',String(opt.code===choice));
-      $('confirmOrder').disabled=false;
+      explain();
     });
     on('keepOrder',order);
     on('confirmOrder',()=>{
@@ -298,6 +321,17 @@
         toast(result.error,4000);
       }else{
         update();refreshPanel?.();arrival(result.produced);
+      }
+    }
+    const forecasts=$('content').querySelectorAll('[data-eta]');
+    if(forecasts.length){
+      const offers=farm.alternatives();
+      for(const el of forecasts){
+        const o=el.dataset.eta==='current'?farm.state.order:offers.find(o=>o.code===el.dataset.eta);
+        if(o){
+          const text=estimate(o);
+          if(el.textContent!==text)el.textContent=text;
+        }
       }
     }
     for(const el of $('content').querySelectorAll('[data-until]')){
@@ -394,7 +428,7 @@
   }
   function warehouse(){
     modal('小院仓库','<div class="stock">'+goods.map(([k,c])=>'<div class="line">'+art(k)+'<div class="summary">'+c.name+' × '+amount(k)+
-      '<small>每份 '+c.price+' 金币</small></div><button class="primary" id="sell-'+k+'"'+
+      '<small>每份 '+c.price+' 金币'+(farm.state.order?.items[k]?'<b class="reserved">订单 × '+farm.state.order.items[k]+'</b>':'')+'</small></div><button class="primary" id="sell-'+k+'"'+
       (amount(k)?'':' disabled')+'>出售</button></div>').join('')+
       act('cookbook',art('pancake')+'鸡蛋饼食谱 ›','sub')+'</div>'+
       '<p class="note">'+(stock()?'小麦能交单、做饲料或磨粉，卖出后会减少库存。':'小麦免费，点空田种下，成熟后划过收获。')+'</p>');
@@ -412,15 +446,28 @@
       (active?'当前订单需要 '+offer.items[k]+' 份'+c.name:offer.client+'的货已备齐')+
       '<small>整单比直售多赚 '+(offer.coins-farm.value(offer.items))+' 金币</small></div>'+
       act('inspectOffer',active?'看订单 ›':'看换单 ›','return')+'</div>':'';
-    modal('出售'+c.name,art(k,'big')+'<strong>库存 '+n+' 份 · 单价 '+c.price+' 金币</strong>'+note+
-      '<div class="actions">'+act('sellOne','卖 1 份　+'+c.price,'sub')+(n>1?act('sellAll','全部卖出　+'+c.price*n):'')+'</div>'+act('back','返回仓库','small'));
+    const reserve=current?.items[k]||0,spare=Math.max(0,n-reserve);
+    const extra=reserve && spare ? act('sellExtra','只卖多余 '+spare+' 份　+'+c.price*spare) : '';
+    modal('出售'+c.name,art(k,'big')+'<strong>库存 '+n+' 份 · 单价 '+c.price+' 金币</strong>'+note+extra+
+      '<div class="actions">'+act('sellOne','卖 1 份　+'+c.price,'sub')+(n>1?act('sellAll','全部卖出　+'+c.price*n,extra?'sub':'primary'):'')+'</div>'+act('back','返回仓库','small'));
+    $('panel').classList.add('sale');
     if(offer)on('inspectOffer',()=>active?order():board(offer.code));
     const sell=qty=>{
       if(!success(farm.sell(k,qty)))return;
-      warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+(qty*c.price)+' 金币',1300);
+      warehouse();toast('卖出 '+qty+' 份'+c.name+'　+'+qty*c.price+' 金币',1400);
+    };
+    const chooseSale=qty=>{
+      if(n-qty>=reserve)return sell(qty);
+      modal('会用到订单备货',portrait(current)+'<p>'+current.client+'需要 '+reserve+' 份'+c.name+
+        '。卖出 '+qty+' 份后，<br>这张订单还差 <b class="warn">'+(reserve-n+qty)+' 份'+c.name+'</b>。</p>'+
+        '<div class="actions">'+act('confirmSale','仍然卖出　+'+qty*c.price,'sub')+act('cancelSale','留给订单')+'</div>');
+      $('panel').classList.add('saleConfirm');
+      on('confirmSale',()=>sell(qty));on('cancelSale',()=>sale(k));
+      refreshPanel=()=>sale(k);
     };
     refreshPanel=()=>sale(k);
-    on('sellOne',()=>sell(1));if(n>1)on('sellAll',()=>sell(n));on('back',warehouse);
+    if(extra)on('sellExtra',()=>sell(spare));
+    on('sellOne',()=>chooseSale(1));if(n>1)on('sellAll',()=>chooseSale(n));on('back',warehouse);
   }
   function profile(){
     const s=farm.state,next=s.level===1?10:10+(s.level-1)*30;
@@ -432,7 +479,7 @@
     modal('小镇设置','<p>选择种子，点按或划过空田播种，自动浇水。<br>点幼苗可浇水查看余时，成熟后划过收获。</p>'+
       '<p>点空地让主角走过去，拖动空地平移。<br>双指或滚轮缩放，点右上角定位键复位。</p>'+
       '<p class="note">点木牌建造，点建筑玩小游戏，仓库可查食谱。<br>扩田后可换单，点缺货旁的按钮去备料。<br>进度保存在本浏览器，离开后种植与加工继续。</p>'+
-      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 0.4</p>');
+      '<div class="actions">'+act('again','清档重开','sub')+act('resume','继续游戏')+'</div>'+act('goTitle','返回首页','small')+'<p class="note">晴湾小镇 · 0.4 修订版</p>');
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }
   function confirmReset(broken){

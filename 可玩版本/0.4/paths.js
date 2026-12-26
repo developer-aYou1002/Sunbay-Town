@@ -94,7 +94,22 @@
       }
       return null;
     }
-    return {walkable,clear,path,approach};
+    // 扩田或建造后仍站在原地。脚下被占时，沿新边界找最近的可走点。
+    function stand(p){
+      if(walkable(p))return {x:p.x,y:p.y};
+      let best=null;
+      function consider(q){
+        if(walkable(q) && (!best||distance(q,p)<distance(best,p)))best=q;
+      }
+      for(const poly of polygons)poly.forEach((a,i)=>{
+        const b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y;
+        const u=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)));
+        consider({x:a.x+u*dx,y:a.y+u*dy});
+      });
+      corners.forEach(consider);
+      return best;
+    }
+    return {walkable,clear,path,approach,stand};
   }
   window.YardPaths=yard;
 })();

@@ -62,6 +62,11 @@ if(out)fs.mkdirSync(out,{recursive:true});
     assert.equal((await state()).inventory.wheat,s.inventory.wheat+n);
   }
   async function play(k){
+    // 0.4 的两条制饼路线共用按指针位置点击、按关卡进度判断成功的操作。
+    if(version==='0.4' && k==='pancake'){
+      await require('./play-orders.cjs').craft(page,k,()=>snap('09-cooking'));
+      return;
+    }
     await tap('make-'+k);await tap('startGame');
     await page.locator('#pauseGame').waitFor();
     if(k==='feed'){

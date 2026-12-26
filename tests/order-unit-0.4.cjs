@@ -85,7 +85,7 @@ function play(env,f,item){
   assert.ok(g.read().done);success(g.claim());rejected(g.claim());
 }
 const plain=o=>JSON.parse(JSON.stringify(o));
-test('八种建筑组合，现单与所有备选都要求完整上游链，按直售价 1.5 倍向上取整',()=>{
+test('八种建筑组合，现单与所有备选都要求完整上游链，三类选项不重样，四档价与经验逐笔核对',()=>{
   const needs={flour:1,egg:3,pancake:7,wheat:0,carrot:0,tomato:0};
   for(let mask=0;mask<8;mask++){
     const env=setup(), f=newFarm(env);
@@ -102,11 +102,16 @@ test('八种建筑组合，现单与所有备选都要求完整上游链，按�
       const order=f.state.order;
       clients.add(order.client);
       assert.equal(order.id,i+2);
-      for(const o of [order,...f.alternatives()]){
+      const offers=plain(f.alternatives());
+      assert.deepEqual(offers.map(o=>o.label),['轻松完成','日常经营','高额委托']);
+      assert.equal(new Set([order,...offers].map(o=>f.title(o))).size,4);
+      for(const o of [order,...offers]){
         assert.ok(Object.keys(o.items).every(k=>(mask&needs[k])===needs[k]),JSON.stringify(o));
         const total=Object.entries(o.items).reduce((value,[k,n])=>value+n*f.goods[k].price,0);
-        assert.equal(o.coins,Math.ceil(total*1.5));
-        assert.equal(o.xp,5);assert.ok(f.message(o));
+        const kinds=Object.keys(o.items);
+        const [factor,xp]=o.items.pancake?[200,10]:kinds.some(k=>needs[k])?[180,8]:kinds.length>1?[150,5]:[130,3];
+        assert.equal(o.coins,Math.ceil(total*factor/100));
+        assert.equal(o.xp,xp);assert.ok(f.message(o));assert.ok(f.thanks(o));
       }
       success(f.deliver(order.id));success(f.load());
     }
@@ -114,7 +119,7 @@ test('八种建筑组合，现单与所有备选都要求完整上游链，按�
   }
 });
 test('提前接了摊主的鸡蛋单，下一轮改要鲜菜。耗尽金币后仍能靠免费麦恢复',()=>{
-  const env=setup(),f=newFarm(env);finishFirst(env,f);built(env,f);
+  const env=setup(),f=newFarm(env);finishFirst(env,f);built(env,f,['mill','coop']);
   success(f.plant([6,7,8,9,10],'carrot'));assert.equal(f.state.coins,0);
   success(f.replace(2,'eggs'));
   wheat(env,f,3);success(f.sell('wheat',1));success(f.plant([0],'carrot'));
@@ -122,7 +127,7 @@ test('提前接了摊主的鸡蛋单，下一轮改要鲜菜。耗尽金币后�
   play(env,f,'egg');
   success(f.harvest([0]));
   const next=success(f.deliver(3));
-  assert.equal(next.coins,24);assert.deepEqual(plain(next.order.items),{tomato:2});
+  assert.equal(next.coins,29);assert.deepEqual(plain(next.order.items),{tomato:2});
   success(f.load());
 });
 test('首单与扩田间隙不可换单，伪造报酬、未解锁选项与无效单号均无效',()=>{
@@ -144,7 +149,7 @@ test('免费换单只改订单和次数，扩田和重载不刷新，旧单拒�
   wheat(env,f,6);
   const before=f.state;
   const next=success(f.replace(2,'timber'));
-  assert.deepEqual(plain(next.order),{id:3,client:'木匠',items:{wheat:6},coins:18,xp:5});
+  assert.deepEqual(plain(next.order),{id:3,client:'木匠',items:{wheat:6},coins:16,xp:3});
   assert.deepEqual(plain(next),{...plain(before),order:plain(next.order),replaced:true,exchanges:1});
   success(f.expand(13));success(f.load());
   const expanded=f.state;
@@ -153,11 +158,11 @@ test('免费换单只改订单和次数，扩田和重载不刷新，旧单拒�
   rejected(f.replace(3,'basket'));rejected(f.replace(2,'timber'));rejected(f.deliver(2));
   assert.equal(f.state,expanded);
   const after=success(f.deliver(3));
-  assert.equal(after.coins,expanded.coins+18);assert.equal(after.xp,15);
+  assert.equal(after.coins,expanded.coins+16);assert.equal(after.xp,13);
   assert.equal(after.inventory.wheat,0);
   rejected(f.deliver(3));assert.equal(f.state,after);
   assert.ok(f.alternatives().length);assert.equal(after.order.id,4);
-  success(f.replace(4,'timber'));rejected(f.deliver(5));
+  success(f.replace(4,'rolls'));rejected(f.deliver(5));
 });
 test('两种货只备齐其一不扣货，换单和交单写入失败回滚，另页旧单不能覆盖新单',()=>{
   const env=setup(),f=newFarm(env);finishFirst(env,f);wheat(env,f,6);
@@ -169,7 +174,7 @@ test('两种货只备齐其一不扣货，换单和交单写入失败回滚，�
   assert.deepEqual(JSON.parse(env.store.get(key)),plain(changed));
   env.denyWrite=true;rejected(f.deliver(3));assert.equal(f.state,changed);
   env.denyWrite=false;success(stale.load());success(stale.deliver(3));rejected(f.deliver(3));
-  assert.equal(success(f.load()).coins,28);assert.equal(f.state.xp,15);
+  assert.equal(success(f.load()).coins,26);assert.equal(f.state.xp,13);
 });
 test('零金币烙饼，完成前不能交付，到期同毫秒先入库再交单，失败两步一起回滚',()=>{
   const env=setup(),f=newFarm(env);finishFirst(env,f);built(env,f);
@@ -184,7 +189,7 @@ test('零金币烙饼，完成前不能交付，到期同毫秒先入库再交�
   rejected(f.deliver(3));assert.equal(f.state,baking);
   env.denyWrite=false;const sold=success(f.deliver(3));
   assert.equal(env.writes,writes+1);assert.equal(sold.inventory.pancake,0);
-  assert.equal(sold.coins,23);assert.equal(sold.xp,15);
+  assert.equal(sold.coins,30);assert.equal(sold.xp,20);
   success(f.load());rejected(f.deliver(3));assert.deepEqual(f.state,sold);
 });
 test('旧档已建全套并有排队任务，保留旧委托，离线产出仅入新版，清除新版不复活',()=>{
@@ -192,7 +197,7 @@ test('旧档已建全套并有排队任务，保留旧委托，离线产出仅�
   wheat(env,prev,3);play(env,prev,'feed');play(env,prev,'flour');
   const old=env.store.get(prev.key);env.store.set(prev.legacyKey,'{');
   const f=env.open();success(f.load());
-  assert.deepEqual(plain(f.state),{...plain(prev.state),version:3,replaced:false,exchanges:0});
+  assert.deepEqual(plain(f.state),{...plain(prev.state),version:3,replaced:false,exchanges:0,book:{basic:0,combo:0,craft:0,meal:0,recent:[],honored:false}});
   assert.equal(env.store.get(key),undefined);
   env.tick(10000);success(f.load());success(f.load());
   assert.equal(f.state.inventory.feed,1);assert.equal(f.state.inventory.flour,1);
@@ -236,27 +241,77 @@ test('拒绝篡改换单次数、单价、单号、商品数量和跳过上游�
   }
 });
 
-test('连续交 100 张木匠干粮单，每单实际消耗 6 份小麦，重载后遍历旧编号不得再领奖或换单',()=>{
-  const env=setup(),f=newFarm(env),seen=new Set();
+test('原版 0.4 已换单的委托按原报酬完成，保留累计经验、换单限制和单号',()=>{
+  const env=setup(),f=newFarm(env);finishFirst(env,f);
+  const old=plain(f.state);
+  delete old.book;
+  Object.assign(old,{completed:8,xp:45,level:3,replaced:true,exchanges:2,
+    order:{client:'木匠',items:{wheat:6},coins:18,xp:5,id:11}});
+  old.inventory.wheat=6;
+  env.store.set(key,JSON.stringify(old));
+  const next=env.open();success(next.load());assert.equal(next.alternatives().length,0);
+  assert.deepEqual(plain(next.state.order),old.order);
+  env.denyWrite=true;rejected(next.deliver(11));assert.equal(env.store.get(key),JSON.stringify(old));
+  env.denyWrite=false;success(next.deliver(11));success(next.load());
+  assert.equal(next.state.xp,50);assert.equal(next.state.coins,28);
+  assert.equal(next.state.book.honored,false);rejected(next.deliver(11));
+  assert.equal(next.state.order.id,12);assert.equal(next.state.inventory.wheat,0);
+  assert.equal(next.alternatives().find(o=>o.code==='rolls').xp,3);
+});
+test('原版 0.4 未换单旧价可保留或主动更换，拒绝伪造报酬与损坏账本',()=>{
+  const env=setup(),f=newFarm(env);finishFirst(env,f);
+  const old=plain(f.state);delete old.book;
+  Object.assign(old,{completed:2,xp:15,order:{client:'摊主',items:{tomato:2},coins:36,xp:5,id:3}});
+  env.store.set(key,JSON.stringify(old));success(f.load());assert.equal(f.state.order.coins,36);
+  wheat(env,f,6);success(f.load());assert.equal(f.state.book.honored,true);
+  success(f.replace(3,'timber'));assert.equal(f.state.book.honored,false);
+  success(f.deliver(4));assert.equal(f.state.xp,18);assert.equal(f.state.coins,26);
+  for(const bad of [{...old,order:{...old.order,coins:999}}, {...f.state,xp:20},
+    {...f.state,book:{...f.state.book,recent:['first','rolls','tomato']}}]){
+    env.store.set(key,JSON.stringify(bad));assert.equal(env.open().load().status,'broken');
+  }
+});
+test('备货估时以实际缺口为准，田格并行，排队按时间递减，鸡蛋不自动生产',()=>{
+  const env=setup(),f=newFarm(env);finishFirst(env,f);
+  const offer=code=>f.alternatives().find(o=>o.code===code);
+  assert.equal(f.estimate(offer('basket')).seconds,60);
+  success(f.plant([0,1,2],'carrot'));success(f.plant([3],'tomato'));env.tick(12000);
+  assert.equal(f.estimate(offer('basket')).seconds,48);
+  assert.equal(f.estimate(offer('basket')).short,0);
+  env.tick(48000);assert.equal(f.estimate(offer('basket')).status,'可以收获');
+  success(f.harvest(ids(4)));assert.equal(f.estimate(offer('basket')).status,'可立即交付');
+  const e=setup(),g=newFarm(e);finishFirst(e,g);built(e,g);wheat(e,g,6);
+  const pie={items:{pancake:1}},flour={items:{flour:2}};
+  assert.ok(g.estimate(pie).seconds>=40);
+  play(e,g,'flour');play(e,g,'flour');
+  assert.equal(g.estimate(flour).seconds,12);e.tick(5000);
+  assert.equal(g.estimate(flour).seconds,7);e.tick(7000);success(g.settle());
+  assert.equal(g.estimate(flour).seconds,0);assert.equal(g.state.inventory.egg,0);
+});
+test('100 单免费麦路线，近期委托降权，重复预览不变，重载后逐一拒绝旧单',()=>{
+  const env=setup(),f=newFarm(env),seen=new Set(),history=[];
   finishFirst(env,f);
+  let coins=10;
   for(let i=0;i<100;i++){
     const prior=f.state.order;
     if(!prior.items.wheat || Object.keys(prior.items).length>1){
-      const next=success(f.replace(prior.id,'timber'));
-      assert.equal(next.coins,10+18*i);assert.equal(next.xp,10+i*5);
+      const options=plain(f.alternatives());success(f.load());assert.deepEqual(plain(f.alternatives()),options);
+      const target=options[0];assert.ok(['timber','rolls'].includes(target.code));
+      if(i===1)assert.equal(target.code,'rolls');
+      const next=success(f.replace(prior.id,target.code));
+      assert.equal(next.coins,coins);assert.equal(next.xp,10+i*3);
       rejected(f.deliver(prior.id));rejected(f.replace(next.order.id,'basket'));
       success(f.load());assert.deepEqual(plain(f.state.order),plain(next.order));
     }
     const current=f.state.order;
-    assert.deepEqual(plain(current.items),{wheat:6});
+    assert.ok([4,6].includes(current.items.wheat));
     assert.ok(!seen.has(current.id));seen.add(current.id);
     rejected(f.deliver(current.id));
-    wheat(env,f,6);
-    success(f.deliver(current.id));success(f.load());
+    wheat(env,f,current.items.wheat);coins+=current.items.wheat===6?16:11;
+    success(f.deliver(current.id));success(f.load());history.unshift(current.items.wheat===6?'timber':'rolls');
+    if(i)assert.deepEqual(plain(f.state.book.recent),history.slice(0,2));
     for(const id of seen){rejected(f.deliver(id));rejected(f.replace(id,'timber'));}
-    assert.equal(f.state.coins,10+18*(i+1));
-    assert.equal(f.state.xp,10+5*(i+1));
-    assert.equal(f.state.inventory.wheat,0);
-    assert.equal(f.state.completed,i+2);
+    assert.equal(f.state.coins,coins);assert.equal(f.state.xp,10+3*(i+1));
+    assert.equal(f.state.inventory.wheat,0);assert.equal(f.state.completed,i+2);
   }
 });

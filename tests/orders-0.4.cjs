@@ -1,4 +1,4 @@
-// WORK-037 · 两条同起点的断网实时时钟路线。独立新档，经营只通过触屏操作。
+// WORK-037 · 三条同起点的断网实时时钟路线。独立新档，经营只通过触屏操作。
 // node tests/orders-0.4.cjs chromium|webkit [结果目录] [可选的离线包入口]
 'use strict';
 const {watchDrops,craft}=require('./play-orders.cjs');
@@ -74,7 +74,9 @@ async function run(browser,route){
       for(let i=0;i<n;i++)await map(i);
     };
     const sell=async(all=true)=>{
-      await tap('warehouse');await tap('sell-wheat');await tap(all?'sellAll':'sellOne');await tap('close');
+      await tap('warehouse');await tap('sell-wheat');await tap(all?'sellAll':'sellOne');
+      if(await page.locator('#confirmSale').count())await tap('confirmSale');
+      await tap('close');
     };
     const build=async id=>{
       await map(id);await tap('build');await tap('close');
@@ -93,7 +95,7 @@ async function run(browser,route){
       assert.match(await page.locator('.requirement').textContent(),/在做 1/);
       assert.equal(await page.locator('#deliver').count(),0);
       await page.locator('#deliver').waitFor({timeout:9000});
-      await fits();await snap('10-ready');await tap('deliver');
+      await fits();await snap('10-ready');await tap('deliver');await snap('10a-thanks');
     };
     await crop(12);
     await tap('order');await tap('deliver');await tap('expand');await tap('buy');
@@ -107,16 +109,51 @@ async function run(browser,route){
     assert.equal(await page.locator('#seed-carrot').getAttribute('aria-pressed'),'true');
     assert.match(await page.locator('#hint').textContent(),/再种 2 格胡萝卜/);
     await tap('order');await tap('replace');await fits();
-    assert.deepEqual(await page.locator('.offer').evaluateAll(es=>es.map(e=>e.id)),['offer-timber','offer-basket']);
-    await tap('offer-timber');await tap('keepOrder');await tap('close');
+    assert.deepEqual(await page.locator('.offer').evaluateAll(es=>es.map(e=>e.id)),['offer-timber','offer-muffin','offer-basket']);
+    assert.match(await page.locator('#offer-timber').textContent(),/可立即交付/);
+    assert.match(await page.locator('#offer-muffin').textContent(),/约 30 秒/);
+    assert.match(await page.locator('#offer-basket').textContent(),/约 60 秒/);
+    await tap('offer-timber');await snap('02a-compare');await tap('keepOrder');await tap('close');
     assert.deepEqual(await state(),before);
     await tap('seed-wheat');
     for(let i=0;i<9;i++)await map(i);
     const planted=await state();
     await sleep(Math.max(0,planted.plots[8].plantedAt+10300-Date.now()));
     for(let i=0;i<3;i++)await map(i);
+    if(route==='wheat'){
+      for(let i=3;i<9;i++)await map(i);
+      for(const [i,code] of ['timber','rolls','timber'].entries()){
+        if(i===2)await crop(4);
+        await tap('order');
+        if((await state()).order.items.wheat!==[6,4,6][i]){
+          await tap('replace');await fits();
+          assert.equal(await page.locator('.offer').first().getAttribute('id'),'offer-'+code);
+          await tap('offer-'+code);await tap('confirmOrder');
+          await page.locator('#deliver:enabled').waitFor();
+        }
+        const posted=(await state()).order;
+        assert.deepEqual(posted.items,{wheat:[6,4,6][i]});
+        await tap('deliver');
+        assert.match(await page.locator('#toast').textContent(),new RegExp(posted.client));
+        assert.equal((await state()).coins,[26,37,53][i]);
+        await record('基础单 '+code+' 实交 '+posted.items.wheat+' 份');
+      }
+      assert.equal((await state()).inventory.wheat,5);
+      await sell();await record('剩下 5 麦出售');
+      const end=await state();
+      assert.deepEqual([end.coins,end.xp,end.completed],[63,19,4]);
+      assert.deepEqual(Object.values(end.inventory),Array(7).fill(0));
+      report.result={wheatAfterFirstOrder:21,initialCoins:10,construction:0,coins:63,net:53,xp:9,
+        elapsedAfterExpansionMs:Date.now()-decision};
+      await reload();await record('重载核对');assert.deepEqual(report.errors,[]);report.pass=true;
+      return report;
+    }
     await tap('warehouse');await tap('sell-wheat');await fits();await snap('02b-sale');
     const notSold=await raw();
+    assert.match(await page.locator('#sellExtra').textContent(),/多余 9 份/);
+    await tap('sellAll');await fits();await snap('02c-warn');
+    assert.match(await page.locator('#content').textContent(),/还差 2 份小麦/);
+    await tap('cancelSale');assert.equal(await raw(),notSold);
     await tap('inspectOffer');assert.ok(await page.locator('#need-carrot').isVisible());
     assert.equal(await raw(),notSold);await tap('close');
     await sell(); // 8 + 3 = 11 份换 22 金币
@@ -154,16 +191,16 @@ async function run(browser,route){
       assert.equal(built.coins,0);assert.deepEqual(built.order,before.order);
       await snap('04-built');await swap();
       const swapped=await state();
-      assert.deepEqual(swapped.order,{id:3,client:'面点师',items:{pancake:1},coins:23,xp:5});
+      assert.deepEqual(swapped.order,{id:3,client:'面点师',items:{pancake:1},coins:30,xp:10});
       assert.deepEqual(swapped,{...built,order:swapped.order,exchanges:1,replaced:true});
-      assert.match(await page.locator('#content').textContent(),/直接出售 15 金币.*交单多赚 8 金币/);
+      assert.match(await page.locator('#content').textContent(),/直接出售 15 金币.*交单多赚 15 金币/);
       await snap('05-request');await reload();
       await tap('order');assert.equal(await page.locator('#replace').count(),0);
       await cook();
       const delivered=await state();
-      assert.deepEqual([delivered.coins,delivered.xp,delivered.completed,delivered.replaced,delivered.inventory.egg],[23,15,2,false,2]);
+      assert.deepEqual([delivered.coins,delivered.xp,delivered.completed,delivered.replaced,delivered.inventory.egg],[30,20,2,false,2]);
       assert.deepEqual(delivered.order.items,{egg:2,carrot:1});
-      await record('接蛋满 30 秒获 3 枚，建造三处耗尽 32 金币，零金币烙饼交单后余 23');
+      await record('接蛋满 30 秒获 3 枚，建造三处耗尽 32 金币，零金币烙饼交单后余 30');
       const replay=await page.evaluate(()=>[Farm.deliver(2).ok,Farm.deliver(3).ok,Farm.replace(2,'timber').ok]);
       assert.deepEqual(replay,[false,false,false]);assert.deepEqual(await state(),delivered);
       await tap('order');await fits();await snap('11-market');
@@ -189,7 +226,7 @@ async function run(browser,route){
     const end=await state();
     assert.deepEqual(Object.values(end.inventory),Array(7).fill(0));
     assert.ok(Object.values(end.workshops).every(q=>!q?.length));
-    assert.deepEqual([end.coins,end.xp,end.completed],route==='direct'?[52,10,1]:[69,25,4]);
+    assert.deepEqual([end.coins,end.xp,end.completed],route==='direct'?[52,10,1]:[90,40,4]);
     report.result={wheatAfterFirstOrder:21,initialCoins:before.coins,construction:route==='direct'?0:32,
       firstBalance:first.coins,coins:end.coins,net:end.coins-before.coins,xp:end.xp-before.xp,
       elapsedAfterExpansionMs:report.events.at(-1).ms-(decision-begin)};
@@ -204,7 +241,7 @@ async function run(browser,route){
 (async()=>{
   const browser=await type.launch();
   try{
-    const runs=await Promise.all(['direct','kitchen'].map(route=>run(browser,route)));
+    const runs=await Promise.all(['direct','kitchen','wheat'].map(route=>run(browser,route)));
     const pass=runs.every(r=>r.pass);
     const report={engine,version:browser.version(),viewport,offline:true,clock:'real',runs,pass};
     if(out)fs.writeFileSync(path.join(out,'orders.json'),JSON.stringify(report,null,2)+'\n');

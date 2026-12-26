@@ -27,12 +27,37 @@
     buns:    ['面点师', { wheat: 2, carrot: 2 }, '今天蒸胡萝卜花卷，想用现磨的麦子。'],
     tomato:  ['摊主', { tomato: 2 }, '早市开摊啦，给我挑两颗红透的番茄吧！'],
     timber:  ['木匠', { wheat: 6 }, '明早要去河边量木料，先给大伙儿备足干粮。'],
+    market:  ['摊主', { tomato: 2, carrot: 1 }, '番茄红了，配根脆萝卜做一份早市沙拉吧！'],
+    muffin:  ['面点师', { carrot: 3 }, '想给孩子们蒸一锅萝卜糕，挑几根甜的吧！'],
+    rolls:   ['面点师', { wheat: 4 }, '留几穗好麦给我，下午做一炉小麦卷。'],
     basket:  ['摊主', { carrot: 3, tomato: 1 }, '给河畔的客人拼个菜篮，红的橙的都要！'],
     flour:   ['面点师', { flour: 2 }, '第一笼包子卖光了，等你送来面粉再揉面。'],
     eggs:    ['摊主', { egg: 2, carrot: 1 }, '我把鲜蛋搁在菜篮里，给熟客带一份。'],
     lunch:   ['木匠', { flour: 1, egg: 1 }, '木架搭好啦！大伙儿想自己擀顿鸡蛋面。'],
     pancake: ['面点师', { pancake: 1 }, '蒸笼还腾不开，帮我赶一张热乎的鸡蛋饼吧！']
   });
+  // 每类订单按整单定价，使用整数百分比。收据的第二句在交替回访时出现。
+  const notes = freeze({
+    first: ['修桥备粮','师傅们今天有热馒头吃啦！','多谢这袋新麦！'],
+    buns: ['花卷馅料','这批胡萝卜甜，蒸出来肯定香！','花卷刚好赶上了早市！'],
+    tomato: ['鲜红番茄','瞧这色泽，摆在头一排准没错！','老顾客正等着这篮番茄呢！'],
+    timber: ['工地干粮','屋顶刚铺好，正好开饭！','量完木料，大家都饿了！'],
+    market: ['早市沙拉','一拌就香，开摊喽！','这篮鲜菜，刚摆出来就有人问！'],
+    muffin: ['萝卜甜糕','甜丝丝的，孩子们一定喜欢！','萝卜糕这就上笼！'],
+    rolls: ['麦香小卷','这麦香，隔着纸袋都闻得到！','小麦卷出炉了，给你留一个！'],
+    basket: ['时蔬拼篮','红的橙的，搭在一起真好看！','这篮鲜蔬，我给河畔人家送去！'],
+    flour: ['面铺补粉','这粉细，揉出面团准筋道！','赶上第二笼了，多亏你！'],
+    eggs: ['晨市鲜货','我拿麦秆垫好，路上磕不坏！','鸡蛋配鲜菜，熟客就爱这一篮！'],
+    lunch: ['工棚午餐','一碗鸡蛋面，干起活来有劲！','大伙儿都夸这碗面香！'],
+    pancake: ['趁热送饼','饼边焦脆，火候真准！','热饼来得巧，客人刚落座！']
+  });
+  const tariffs = freeze({ basic:[130,3], combo:[150,5], craft:[180,8], meal:[200,10] });
+  function tier(code) {
+    if (code === 'pancake') return 'meal';
+    const items = Object.keys(requests[code][1]);
+    if (items.some(k => recipes[k])) return 'craft';
+    return items.length > 1 ? 'combo' : 'basic';
+  }
   const rotation = [
     ['buns','flour','pancake'], ['tomato','eggs'], ['timber','lunch'], ['basket']
   ];
@@ -54,10 +79,11 @@
   }
   const eligible = (s, code) => Object.keys(requests[code][1]).every(k => unlocked(s, k));
   const value = items => Object.entries(items).reduce((sum, [k, n]) => sum + goods[k].price * n, 0);
-  function ticket(code, id) {
+  function ticket(code, id, honored = false) {
     const [client, items] = requests[code];
-    return { id, client, items, coins: code === 'first' ? 30 : Math.ceil(value(items) * 1.5),
-      xp: code === 'first' ? 10 : 5 };
+    const [rate, reward] = tariffs[honored ? 'combo' : tier(code)];
+    return { id, client, items, coins: code === 'first' ? 30 : Math.ceil(value(items) * rate / 100),
+      xp: code === 'first' ? 10 : reward };
   }
   function identify(order) {
     return Object.keys(requests).find(code => {
@@ -72,19 +98,46 @@
   function nextOrder(s) {
     if (s.plots.length === 12) return null;
     const choices = group(s.completed);
-    const preferred = best(s, choices);
+    const preferred = best(s, choices.filter(k => !s.book.recent.includes(k))) || best(s, choices);
     // 刚换到的恰好是下一轮的招牌菜时，优先换用这位街坊的另一种需求。
+    const fallback = { timber:'rolls', basket:'market', tomato:'market', buns:'rolls' };
     const code = s.order && identify(s.order) === preferred
-      ? best(s, choices.filter(k => k !== preferred)) || preferred : preferred;
+      ? best(s, choices.filter(k => k !== preferred)) || fallback[preferred] || preferred : preferred;
     return ticket(code, s.completed + s.exchanges + 1);
   }
+  // 同一份进度总是给出相同选项。预览、取消和刷新不改变近期记录。
   function alternatives(s) {
     if (!s?.unlocks.orders || s.replaced) return [];
-    const active = identify(s.order);
-    // 保留一条无需种子钱的路线，另列当季鲜货与面点委托。预览不消耗换单机会。
-    return [['timber','lunch'], ['eggs','basket','tomato'], ['pancake','flour','buns']]
-      .map(codes => codes.find(code => code !== active && eligible(s, code)))
-      .filter(Boolean).map(code => ({ code, ...ticket(code, s.order.id + 1) }));
+    const used = new Set([identify(s.order)]);
+    const rows = [];
+    const recent = s.book.recent;
+    const ready = code => Object.entries(requests[code][1]).every(([k,n]) => s.inventory[k] >= n);
+    function pick(label, pool, bonus) {
+      const score = code => bonus(code) - (recent[0] === code ? 17 : recent.includes(code) ? 12 : 0);
+      const code = pool.filter(c => !used.has(c) && eligible(s,c))
+        .sort((a,b) => score(b) - score(a))[0];
+      if (!code) return;
+      used.add(code);
+      rows.push({code, label, ...ticket(code, s.order.id + 1)});
+    }
+    // 至少一张随时可交或仅需免费麦。订单免种子钱时，零金币也能继续。
+    pick('轻松完成', ['timber','rolls',...['tomato','buns','flour','muffin'].filter(ready)],
+      c => (ready(c) ? 40 : 0) + (c === 'timber' ? 1 : 0));
+    pick('高额委托', ['pancake','eggs','lunch','basket','market'],
+      c => (ready(c) ? 40 : 0) + (c === 'pancake' && s.inventory.egg ? (s.inventory.flour ? 60 : 18) : 0));
+    pick('日常经营', ['flour','buns','muffin','tomato'],
+      c => (ready(c) ? 20 : 0) + (c === 'flour' && s.workshops.mill?.some(j => j.item === 'flour') ? 8 : 0)
+        - (rows.some(o=>o.client === requests[c][0]) ? 6 : 0));
+    return [rows[0],rows[2],rows[1]];
+  }
+  function validBook(s) {
+    const b = s.book, kinds = Object.keys(tariffs);
+    if (!sameKeys(b,[...kinds,'recent','honored']) || !kinds.every(k=>count(b[k]))
+        || typeof b.honored !== 'boolean' || (b.honored && (!s.order || !s.completed))
+        || !Array.isArray(b.recent) || b.recent.length > Math.min(s.completed,2)
+        || !b.recent.every(c => typeof c === 'string' && has(requests,c))) return false;
+    return kinds.reduce((n,k)=>n+b[k],0) === Math.max(0,s.completed-1)
+      && s.xp === kinds.reduce((n,k)=>n+b[k]*tariffs[k][1],s.completed ? 10 : 0);
   }
   function validOrder(s, source) {
     const { completed, order } = s, old = source < version;
@@ -94,15 +147,17 @@
     if (completed && !s.unlocks.orders) return order === null;
     if (!sameKeys(order, ['id','client','items','coins','xp'])) return false;
     const code = identify(order);
-    if (!code) return false;
+    if (!code || (['market','rolls','muffin'].includes(code) && (!s.book || s.book.honored))) return false;
+    if (s.book?.honored && (s.book.recent.length || tier(code) === 'combo')) return false;
     if (!completed) {
       if (code !== 'first') return false;
     } else if (old) {
       if (code !== group(completed)[0]) return false;
-    } else if (code === 'first' || !eligible(s, code) || (!s.replaced && !group(completed).includes(code))) {
+    } else if (code === 'first' || !eligible(s, code) || (!s.replaced && !group(completed).includes(code)
+        && !(code === 'rolls' && completed % 2 === 1) && !(code === 'market' && completed % 2 === 0))) {
       return false;
     }
-    const expected = ticket(code, completed + (old ? 0 : s.exchanges) + 1);
+    const expected = ticket(code, completed + (old ? 0 : s.exchanges) + 1, !s.book || s.book.honored);
     return count(order.id) && ['id','coins','xp'].every(k => order[k] === expected[k]);
   }
   function freeze(data) {
@@ -138,20 +193,82 @@
         return !i || (jobs[i-1].id < job.id && finish(jobs[i-1]) === job.start);
       })));
   }
+  // 估算只读库存与排队快照。栽种可并行，同一台磨坊的加工串行，接蛋按一局过关。
+  function estimate(s,order,now) {
+    const stock = {...s.inventory}, stationsFree = {}, fields = [];
+    const pending = Object.fromEntries(Object.keys(goods).map(k=>[k,[]]));
+    let plant = false, play = false, harvest = false, waiting = false, seeds = 0, hands = 0;
+    for (const plot of s.plots) {
+      const ms = remaining(plot,now);
+      fields.push(ms);
+      if (plot) pending[plot.crop].push(ms);
+    }
+    for (const [id,jobs] of Object.entries(s.workshops)) {
+      stationsFree[id] = 0;
+      for (const job of jobs || []) {
+        const ms = Math.max(0,finish(job)-now);
+        pending[job.item].push(ms);
+        stationsFree[id] = ms;
+      }
+    }
+    for (const list of Object.values(pending)) list.sort((a,b)=>a-b);
+    function need(k,n) {
+      const take = Math.min(stock[k],n);
+      stock[k] -= take;
+      n -= take;
+      if (!n) return 0;
+      let done = 0;
+      while (n && pending[k].length) {
+        done = Math.max(done,pending[k].shift());
+        if (isCrop(k)) harvest=true;
+        else waiting=true;
+        n--;
+      }
+      if (!n) return done;
+      if (isCrop(k)) {
+        plant = true; seeds += n*crops[k].cost;
+        for (let i=0;i<n;i++) {
+          fields.sort((a,b)=>a-b);
+          fields[0] += crops[k].seconds*1000;
+          done = Math.max(done,fields[0]);
+        }
+        return done;
+      }
+      play = true;
+      const r = recipes[k], batches = k === 'egg' ? 1 : n;
+      for (let i=0;i<batches;i++) {
+        const starts = Object.entries(r.inputs).map(([item,count])=>need(item,count));
+        const start = Math.max(hands,...starts);
+        hands = start + ({feed:3000,flour:4000,egg:30000,pancake:4000})[k];
+        stationsFree[r.station] = Math.max(hands,stationsFree[r.station]) + (k === 'egg' ? 0 : duration(k));
+        done = Math.max(done,stationsFree[r.station]);
+      }
+      return done;
+    }
+    const ms = Math.max(...Object.entries(order.items).map(([k,n])=>need(k,n)));
+    const status = seeds > s.coins ? '先攒种子钱' : play ? '需要加工' : plant ? '需要种植'
+      : waiting ? '等待入库' : harvest ? (ms ? '田里生长中' : '可以收获') : '可立即交付';
+    return {status, seconds:Math.ceil(ms/1000), short:Math.max(0,seeds-s.coins)};
+  }
   function addWorkshops(s) {
     return { ...s, version, inventory: { ...s.inventory, feed: 0, flour: 0, egg: 0, pancake: 0 },
       workshops: { mill: null, coop: null, stove: null }, nextJob: 1, baked: false };
   }
   function upgrade(s) {
-    return { ...(s.version === 1 ? addWorkshops(s) : s), version, exchanges: 0, replaced: false };
+    // 原 0.4 同样使用 v3 位置。没有账本的档按旧规则校验后迁移，保留在手单及换单状态。
+    const prior = s.version === version;
+    return { ...(s.version === 1 ? addWorkshops(s) : s), version,
+      exchanges: prior ? s.exchanges : 0, replaced: prior ? s.replaced : false,
+      book: { basic:0, combo:Math.max(0,s.completed-1), craft:0, meal:0, recent:[],
+        honored:!!(s.order && s.completed && tier(identify(s.order)) !== 'combo') } };
   }
-  function valid(s, source = version) {
+  function valid(s, source = version, original = false) {
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source === version ? ['exchanges', 'replaced'] : [])])
+        ...(source === version ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book'])])
         || s.version !== source || !isHero(s.hero) || !count(s.coins)) return false;
-    if (!count(s.completed) || !count(s.xp) || s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0)
+    if (!count(s.completed) || !count(s.xp) || (original ? s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0) : !validBook(s))
         || s.level !== levelFor(s.xp)) return false;
     if (!legacy && !validProduction(s)) return false;
     if (!sameKeys(s.inventory, Object.keys(legacy ? crops : goods)) || !Object.values(s.inventory).every(count)) return false;
@@ -205,8 +322,9 @@
     if (status === 'broken') {
       try {
         const { raw, source } = snapshot, data = JSON.parse(raw);
-        if (valid(data, source)) {
-          state = freeze(source === version ? data : upgrade(data));
+        const original = source < version || !has(data,'book');
+        if (valid(data, source, original)) {
+          state = freeze(original ? upgrade(data) : data);
           status = 'ok';
         }
       } catch { /* 原始内容保留供玩家处理 */ }
@@ -403,7 +521,7 @@
     if (s.replaced) return reject('这次已换过单，交货后可再换。');
     const offer = alternatives(s).find(o => o.code === choice);
     if (!offer) return reject('这份委托暂不可选。');
-    return change({ ...s, order: ticket(choice, offer.id), exchanges: s.exchanges + 1, replaced: true });
+    return change({ ...s, order: ticket(choice, offer.id), exchanges: s.exchanges + 1, replaced: true, book:{...s.book,honored:false} });
   }
   function deliver(s, now, orderId) {
     const order = s.order;
@@ -415,7 +533,10 @@
     }
     const xp = s.xp + order.xp;
     const completed = s.completed + 1;
-    const next = { ...s, coins: s.coins + order.coins, inventory, xp, level: levelFor(xp), completed,
+    const code = identify(order);
+    const book = { ...s.book, honored:false, recent:[code,...s.book.recent].slice(0,2) };
+    if (s.completed) book[s.book.honored ? 'combo' : tier(code)]++;
+    const next = { ...s, coins: s.coins + order.coins, inventory, xp, level: levelFor(xp), completed, book,
       replaced: false, unlocks: { ...s.unlocks, expansion: true } };
     return change({ ...next, order: nextOrder(next) });
   }
@@ -432,7 +553,9 @@
   window.Farm = Object.freeze({
     key, previousKey, legacyKey, crops, stations, recipes, goods, capacity, get state() { return state; },
     alternatives: () => alternatives(state), replace: (id, code) => transact(replace, id, code),
-    value, message: o => requests[identify(o)][2],
+    estimate: (o,now=Date.now()) => estimate(state,o,now),
+    value, message: o => requests[identify(o)][2], title: o => notes[identify(o)][0],
+    thanks: o => notes[identify(o)][1 + Math.floor((state.completed - 1) / 4) % 2],
     load, leave, prepareStart, start, expandCost, remaining, finish, settle, order: s => s.order,
     sell: (item, qty) => transact(sell, item, qty), deliver: id => transact(deliver, id),
     expand: n => transact(expand, n), build: id => transact(build, id),

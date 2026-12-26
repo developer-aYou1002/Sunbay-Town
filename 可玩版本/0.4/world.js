@@ -100,7 +100,7 @@
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
   let farmer=null,flowers=[];
-  function buildYard(){
+  function buildYard(keepPosition=false){
     const n=Farm.state.plots.length,g=grid(n),r=g.r;
     const rows=n>=15?4:3,cols=n>20?6:n>12?5:4;
     flowers=Array.from({length:cols*3},(_,i)=>({
@@ -111,7 +111,8 @@
     const paths=YardPaths(tiles,r,flowers,Farm.state.workshops);
     const home=rows===3?{x:377,y:518}:{x:346,y:527};
     const hero=Farm.state.hero;
-    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,home,reduced,images.back);
+    const prior=keepPosition?farmer?.inspect():null;
+    farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,home,reduced,images.back,prior);
   }
   const coords = [];
   for(let r=0;r<3;r++) for(let col=0;col<4;col++) coords.push([col,r]);
@@ -326,7 +327,7 @@
   function celebrate(ids,type,before){
     const start=performance.now();
     if(type==='buy'){
-      bursts=[];buildYard();
+      bursts=[];buildYard(true);
     }else{
       farmer.go(tile(ids[0]),type);
     }
@@ -528,5 +529,5 @@
     paint(performance.now());
   }
   window.Qingwan=Object.freeze({init,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
-    site:siteCenter, rebuild:()=>{buildYard();dirty=true;},sprite,actor:()=>farmer?.inspect()});
+    site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,actor:()=>farmer?.inspect()});
 })();

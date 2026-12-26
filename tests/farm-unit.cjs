@@ -148,11 +148,13 @@ test('循环订单收益、累计经验升级、旧单拒付', () => {
   f.load();
   success(f.start('girl'));
   finishFirst(env, f);
+  let total = 10;
   for (let i = 0; i < 12; i++) {
     const { id, items, coins, xp } = f.order(f.state);
     assert.equal(id, i + 2);
-    assert.equal(coins, [24, 36, 18, 45][i % 4]);
-    assert.equal(xp, 5);
+    assert.equal(coins, (version==='0.4' ? [24,32,16,45] : [24,36,18,45])[i % 4]);
+    assert.equal(xp, version==='0.4' ? [5,3,3,5][i % 4] : 5);
+    total+=xp;
     for (const [crop, n] of Object.entries(items)) {
       success(f.plant(ids(n), crop));
       env.tick(f.crops[crop].seconds * 1000);
@@ -163,8 +165,8 @@ test('循环订单收益、累计经验升级、旧单拒付', () => {
     assert.equal(f.state, before);
     const after = success(f.deliver(id));
     assert.equal(after.coins, before.coins + coins);
-    assert.equal(after.level, 2 + Math.floor((i + 1) / 6));
-    assert.equal(after.xp, 10 + 5 * (i + 1));
+    assert.equal(after.level, 2 + Math.floor((total - 10) / 30));
+    assert.equal(after.xp, total);
     rejected(f.deliver(id));
     assert.equal(f.load().status, 'ok');
   }

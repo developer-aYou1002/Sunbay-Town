@@ -153,7 +153,10 @@ async function run(browser,{width,height,hero}){
     const all=await state();assert.equal(all.plots.filter(Boolean).length,12);
     assert.equal(all.coins,12);assert.equal((await actor()).task,'plant');
     check('快速往返只扣四格费用，行走中下一笔四格即时落地');
-    await phase('sow');await snap('sow');await phase('water');await snap('water');
+    // 截图编码可能比一段动作更久。截图期间同时观察后续动作，仍需两个阶段都出现。
+    await phase('sow');
+    await Promise.all([phase('water'),snap('sow')]);
+    await snap('water');
     await stroke(4);assert.equal((await actor()).task,'water');assert.deepEqual(await state(),all);
     await phase('water');check('播后自动浇水，点苗浇水不改变生长时间');
     await page.waitForFunction(()=>Farm.remaining(Farm.state.plots[3])===0,null,{timeout:12000});
@@ -162,8 +165,9 @@ async function run(browser,{width,height,hero}){
     assert.equal((await state()).inventory.wheat,4);
     assert.equal(await page.locator('#warehouse b').textContent(),'4');
     assert.match(await page.locator('#toast').textContent(),/小麦 \+4.*已入库/);
-    if(out)await page.waitForTimeout(235);
-    await snap('store');await phase('gather');await phase('basket');await snap('basket');
+    const lifted=(async()=>{await phase('gather');await phase('basket');})();
+    const stored=(async()=>{if(out)await page.waitForTimeout(235);await snap('store');})();
+    await Promise.all([lifted,stored]);await snap('basket');
     check('滑收往返仅入库四份，仓库角标、提示和提篮动作一致');
     await tap('order');await tap('deliver');await tap('expand');await tap('buy');
     const expanded=await state();

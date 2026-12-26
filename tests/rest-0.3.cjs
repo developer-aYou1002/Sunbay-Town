@@ -2,7 +2,9 @@
 'use strict';
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const dir=path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本','0.3');
+const version=process.env.SUNBAY_VERSION||'0.3';
+assert.ok(['0.3','0.4'].includes(version));
+const dir=path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本',version);
 const out=process.argv[3];
 if(out)fs.mkdirSync(out,{recursive:true});
 async function check(browser,hero){

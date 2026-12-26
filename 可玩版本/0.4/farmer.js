@@ -20,10 +20,87 @@
   const turnFrames=[0,1,1,2,3,4,4,5];
   const wrap=n=>((n+20)%14)-6;
   const turnMs=46;
-  function farmer(hero,image,turnImage,paths,home,reduced,backImage){
-    let pos=home,route=[],target=null,task='',facing=1,away=false,phase='idle';
+  // 只在斜前方的站立和三帧步态上绘制表情。坐标随原画帧一起翻转和缩放。
+  const lips={
+    boy:[[234,164],[207,163],[207,164],[185,163]],
+    girl:[[235,164],[216,164],[203,164],[203,164]]
+  };
+  const clamp01=n=>Math.max(0,Math.min(1,n));
+  function expression(c,hero,frame,age,finished,reduced){
+    const girl=hero==='girl',walking=frame!==0;
+    const [x,y]=lips[hero][frame];
+    // 赶路时抿嘴，停下后慢慢笑起来。收工先保留提篮时的笑容，再放松。
+    const smile=walking?0:(reduced||finished?1:clamp01(age/220));
+    const delight=!walking && finished && !reduced?clamp01((720-age)/320):0;
+    if(delight<1){
+      c.save();
+      c.translate(x,y);
+      if(girl)c.scale(.86,.84);
+      const skin=c.createRadialGradient(-3,2,1,-3,2,17);
+      skin.addColorStop(0,'#ffc7a3');skin.addColorStop(.6,'#fec09b');skin.addColorStop(1,'#fcb38d');
+      c.fillStyle=skin;
+      c.beginPath();c.moveTo(-15,-5);
+      c.quadraticCurveTo(-15,-10,-10,-8);
+      c.quadraticCurveTo(-2,-6,12,-7);
+      c.quadraticCurveTo(20,-6,11,2);
+      c.bezierCurveTo(7,13,-7,15,-15,-5);c.fill();
+      c.lineCap='round';c.lineJoin='round';
+      const w=7.5+smile*3+delight*1.8,top=-.6-smile*2.1-delight*2;
+      c.translate(0,top);
+      c.beginPath();c.moveTo(-w,0);
+      c.quadraticCurveTo(-1,2.5+smile*1.6,w*.88,.7);
+      if(smile>.04){
+        const depth=2.5+smile*6.6+delight*5;
+        c.bezierCurveTo(w*.38,depth*1.2,-w*.45,depth*1.24,-w,0);
+        const inside=c.createLinearGradient(0,2,0,depth);
+        inside.addColorStop(0,'#5c130d');inside.addColorStop(.44,'#8f281e');
+        inside.addColorStop(.68,'#e65b4d');inside.addColorStop(1,'#fa9481');
+        c.fillStyle=inside;c.fill();
+      }
+      c.lineWidth=2.4-smile*.92;c.strokeStyle='#702415';c.stroke();
+      if(smile>.55){
+        c.beginPath();c.moveTo(-w*.77,1.95);
+        c.quadraticCurveTo(0,5,w*.67,2.02);
+        c.strokeStyle='#fff5e6';c.lineWidth=1.83*smile;c.stroke();
+      }
+      c.restore();
+    }
+    if(walking||reduced)return;
+    // 停步后偶尔眨眼，收工时短暂笑弯眼睛。两次眨眼之间的间隔交替变化。
+    const t=age%7850;
+    const blink=ms=>Math.min(clamp01(ms/56),clamp01((184-ms)/85));
+    const happy=finished?Math.min(clamp01((age-45)/82),clamp01((448-age)/128)):0;
+    const lid=Math.max(happy,blink(t-1660),blink(t-5090));
+    if(lid<=0)return;
+    // 上下眼睑沿同一条弧线合拢。远眼沿鼻侧轮廓收窄，避免盖到鬓发。
+    const eyes=girl?[[198,234,138,140,121,152],[248.5,263,138,133,120,149]]:
+                    [[201,233,139,138,120,150],[243,256.5,138,133,120,147]];
+    for(const [left,right,y1,y2,top,bottom] of eyes){
+      const w=right-left,far=w<20,mid=left+w*.58;
+      const skin=c.createLinearGradient(0,top,0,bottom);
+      skin.addColorStop(0,far?'#efa17b':'#f6ae88');
+      skin.addColorStop(.55,far?'#ffc099':'#ffc4a0');skin.addColorStop(1,'#f9b08a');
+      const crease=(y1+y2)/2+(happy>0?-10:7);
+      const hi=top-9+(crease-top+9)*lid,lo=bottom+8+(crease-bottom-8)*lid;
+      c.fillStyle=skin;
+      c.beginPath();
+      c.moveTo(left,y1);c.bezierCurveTo(mid-w*.28,top-1,right,top-3,right,y2);
+      c.quadraticCurveTo(mid,hi,left,y1);c.fill();
+      c.beginPath();c.moveTo(left,y1);
+      c.bezierCurveTo(left,bottom,right,bottom+3,right,y2);
+      c.quadraticCurveTo(mid,lo,left,y1);c.fill();
+      c.fillStyle='#482115';
+      c.beginPath();c.moveTo(left+.75,y1-.3);
+      c.quadraticCurveTo(mid,hi-(far?2.5:3.6),right-1,y2);
+      c.quadraticCurveTo(mid,hi+(far?2.1:3.1),left+.75,y1-.3);c.fill();
+    }
+  }
+  function farmer(hero,image,turnImage,paths,home,reduced,backImage,prior=null){
+    let pos=prior?paths.stand(prior):home,route=[],target=null,task='',phase='idle';
+    let facing=prior?.facing??1,away=prior?.away??false,finished=false;
+    let layer=null;
     let last=performance.now(),arrived=last,steps=0,speed=0;
-    let heading=2,aim=2,turnAt=0,working=false,rise=null;
+    let heading=facing*(away?6:2),aim=heading,turnAt=0,working=false,rise=null;
     function look(t,side,back){
       facing=side;away=back;
       const next=side*(back?6:2);
@@ -39,7 +116,6 @@
         const side=Math.abs(dx)>.06*Math.hypot(dx,dy)?Math.sign(dx):facing;
         look(t,side,dy<-.24*Math.abs(dx));
       }else if(task)look(t,target.x>=pos.x?1:-1,false);
-      else if(target===home)look(t,1,false);
     }
     function go(destination,action=''){
       const path=action?paths.approach(pos,destination):paths.path(pos,destination);
@@ -49,7 +125,7 @@
         rise={side:facing,at:performance.now(),half:phase==='gather'?80:0};
       }
       route=path.filter((p,i)=>dist(i?path[i-1]:pos,p)>.01);
-      target=destination;task=action;working=false;last=performance.now();
+      target=destination;task=action;working=false;finished=false;last=performance.now();
       phase='walk';
       orient(last);
       if(reduced)advance(last);
@@ -116,8 +192,10 @@
       if(phase==='idle'){
         const end=task==='harvest'?1400:task==='plant'?1360:900;
         if(age<end+95)phase='lean';
-        else if(!reduced && age>end+330){go(home);turning(last);}
-        else if(reduced)task='';
+        else{
+          // 放好工具就停在田边，只有玩家的新指令才能发起下一段路。
+          target=null;task='';arrived=t;finished=true;
+        }
       }
     }
     function draw(c,t,{shade,oval,glint},dim){
@@ -146,7 +224,25 @@
       c.translate(x,y-bounce);c.scale(flip*scale,scale);
       const source=transition?turnImage:away?backImage:image;
       const row=source===backImage?Number(hero==='girl'):Math.floor(i/4);
-      c.drawImage(source,i%4*384,row*512,384,512,-ax,-ay,384,512);
+      const face=source===image && i<4;
+      // 预览田格时，先把表情与身体画在一起，再整体淡出，避免嘴和眼睛出现重影。
+      if(dim && face){
+        if(!layer){
+          const canvas=document.createElement('canvas');
+          canvas.width=384;canvas.height=512;
+          layer=canvas.getContext('2d');
+        }
+        layer.clearRect(0,0,384,512);
+        layer.drawImage(source,i*384,0,384,512,0,0,384,512);
+        expression(layer,hero,i,age,finished,reduced);
+        c.drawImage(layer.canvas,-ax,-ay);
+      }else{
+        c.drawImage(source,i%4*384,row*512,384,512,-ax,-ay,384,512);
+        if(face){
+          c.translate(-ax,-ay);
+          expression(c,hero,i,age,finished,reduced);
+        }
+      }
       c.restore();
       if(reduced)return;
       if(phase==='water'||phase==='sow'){
