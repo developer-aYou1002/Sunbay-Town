@@ -7,6 +7,8 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../可玩版本');
 const out=process.argv[2];
+const version=process.env.SUNBAY_VERSION||'0.3';
+assert.ok(['0.3','0.4'].includes(version));
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const browser=await chromium.launch();
@@ -18,7 +20,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/0\.[23]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/0\.[234]\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
       report.errors.push(u.href);return route.abort();
     }
     return route.fulfill({path:path.join(root,u.pathname)});
@@ -32,7 +34,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
       return write.call(this,k,v);
     };
   });
-  const open=async(v='0.3')=>{
+  const open=async(v=version)=>{
     await page.goto('http://sunbay.test/'+v+'/index.html');
     await page.locator('#loading').waitFor({state:'hidden'});
   };
@@ -67,7 +69,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await open();
     const migrated=await state();
     for(const [k,v] of Object.entries(previous)){
-      if(k==='version')assert.equal(migrated.version,2);
+      if(k==='version')assert.equal(migrated.version,version==='0.4'?3:2);
       else if(k==='inventory')assert.deepEqual(migrated[k],{...v,feed:0,flour:0,egg:0,pancake:0});
       else assert.deepEqual(migrated[k],v);
     }

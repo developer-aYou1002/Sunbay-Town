@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
 const version=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3'].includes(version));
+assert.ok(['0.2','0.3','0.4'].includes(version));
 if(out)fs.mkdirSync(out,{recursive:true});
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},offline:true});

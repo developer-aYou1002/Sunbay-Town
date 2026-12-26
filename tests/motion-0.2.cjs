@@ -2,7 +2,9 @@
 'use strict';
 const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const root=path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本','0.2');
+const current=process.env.SUNBAY_VERSION||'0.2';
+assert.ok(['0.2','0.4'].includes(current));
+const root=path.resolve(process.argv[2]||path.join(__dirname,'..'),'可玩版本',current);
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},hasTouch:true});
   const errors=[];

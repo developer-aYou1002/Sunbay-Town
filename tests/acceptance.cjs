@@ -1,5 +1,5 @@
 /**
- * 首单与扩田回归。运行 node tests/acceptance.cjs [0.1、0.2 或 0.3] [截图和结果目录]
+ * 首单与扩田回归。运行 node tests/acceptance.cjs [0.1、0.2、0.3 或 0.4] [截图和结果目录]
  * 使用 Playwright 自带的无头 Chromium。无需 HTTP 服务器、已登录账号或已有存档。
  * 读游戏状态仅用于断言，除故意重放交单请求外，所有操作均通过屏幕控件和指针完成。
  */
@@ -14,7 +14,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const pw = require('playwright');
 const root = path.resolve(__dirname, '..');
 const version = process.argv[2] || '0.1';
-assert.ok(['0.1','0.2','0.3'].includes(version));
+assert.ok(['0.1','0.2','0.3','0.4'].includes(version));
 const output = process.argv[3] || __dirname;
 fs.mkdirSync(output, {recursive:true});
 const entry = '可玩版本/' + version + '/index.html';
@@ -24,7 +24,7 @@ const profiles = [
   {hero: 'girl', width: 844, height: 390, touch: true, dpr: 2},
 ];
 const slots = [0, 1, 2, 3];
-const empty = {wheat: 0, carrot: 0, tomato: 0, ...(version==='0.3' ? {feed: 0, flour: 0, egg: 0, pancake: 0} : {})};
+const empty = {wheat: 0, carrot: 0, tomato: 0, ...(version>='0.3' ? {feed: 0, flour: 0, egg: 0, pancake: 0} : {})};
 function clipError(error) { return String(error.stack || error).replaceAll(root, '.'); }
 function compact(s) {
   return {

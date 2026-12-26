@@ -2,6 +2,14 @@
 
 手机横屏优先的田园经营游戏。从一座小院开始，种下第一片麦田，交付街坊订单，逐步建设河湾两岸。
 
+## 0.4 街坊订单与经济 · WORK-037
+
+[0.4 游戏入口](可玩版本/0.4/index.html) · [试玩说明](可玩版本/0.4/试玩说明.md) · [验收记录](可玩版本/0.4/验收记录.md) · [素材来源](可玩版本/0.4/素材来源.md)
+
+横屏打开本地入口即可离线游玩。也可在仓库根目录执行 `python3 -m http.server 8000 --bind 127.0.0.1`，打开[本机小院](http://127.0.0.1:8000/可玩版本/0.4/index.html)。首次进入优先读取同源 0.3 进度，再尝试 0.1 / 0.2。保存后独立续存。浏览器可能按路径隔离本地文件的存储。
+
+交木匠首单后扩出第 13 格。点街坊头像查看库存缺口、交单奖励和直售价。缺货旁的按钮会选好种子或打开供应货物的工坊。普通单可免费换一次，确认才换单，交货才领奖。工坊建成后再接加工单，筛麦、转磨、30 秒接蛋和控火烙饼都需要动手。
+
 ## 0.3 养殖与加工 · WORK-036
 
 [0.3 游戏入口](可玩版本/0.3/index.html) · [玩法设计](可玩版本/0.3/建造与小游戏设计.md) · [开发计划](晴湾小镇开发计划.md) · [试玩说明](可玩版本/0.3/试玩说明.md) · [验收记录](可玩版本/0.3/验收记录.md) · [素材来源](可玩版本/0.3/素材来源.md)
@@ -33,6 +41,35 @@
 选主角，在空田上划过四格播种小麦。等十秒后划过成熟作物收割，交付木匠订单，再花 40 金币扩出第 13 块田。
 
 ## 验证
+
+### 复测 0.4
+
+在仓库根目录执行。经营单测仅需 Node.js。触屏回归使用 Playwright 的隔离浏览器，截图和结果写入临时目录。
+
+```sh
+export SUNBAY_VERSION=0.4
+node --test tests/farm-unit.cjs tests/order-unit-0.4.cjs
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium webkit
+checks=$(mktemp -d)
+node tests/orders-0.4.cjs chromium "$checks/chromium"
+node tests/orders-0.4.cjs webkit "$checks/webkit"
+node tests/orders-compat-0.4.cjs "$checks/compat"
+node tests/production-errors-0.3.cjs "$checks/exceptions"
+node tests/kitchen-0.3.cjs chromium "$checks/kitchen"
+node tests/kitchen-0.3.cjs webkit "$checks/kitchen-webkit"
+node tests/touch-0.2.cjs . "$checks/touch"
+node tests/facing-0.2.cjs . "$checks/facing"
+node tests/motion-0.2.cjs . "$checks/motion"
+node tests/acceptance.cjs 0.4 "$checks/first"
+node tests/webkit-0.2.cjs "$checks/webkit-first"
+unset SUNBAY_VERSION
+echo "$checks"
+```
+
+两条收益路线从新档开始，使用真实时钟。每条收获 25 份小麦，核对直售和建造后交三张饼单的余额、库存、经验及重载结果。接蛋测试根据画面上的落物位置点按篮子，目标为 12 分以上。结果目录后可追加离线包解压后的 `index.html` 路径。旧档专项在同一来源运行 0.3 和 0.4，控制作物和队列时间，接蛋仍用真实 30 秒。小游戏异常专项另用可控时钟覆盖暂停与失败。
+
+### 复测早期版本
 
 经营单测只需 Node.js。浏览器测试请先安装 Playwright 和浏览器引擎。下面的命令从仓库根目录执行，截图和结果进入独立临时目录，脚本使用隔离的浏览器存储。
 

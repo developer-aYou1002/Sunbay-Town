@@ -6,10 +6,10 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const vm = require('node:vm');
 const version = process.env.SUNBAY_VERSION || '0.1';
-assert.ok(['0.1','0.2','0.3'].includes(version));
-const game = (version==='0.3'?['craft.js','farm.js']:['farm.js'])
+assert.ok(['0.1','0.2','0.3','0.4'].includes(version));
+const game = (version>='0.3'?['craft.js','farm.js']:['farm.js'])
   .map(file=>readFileSync(resolve(__dirname,'../可玩版本',version,file),'utf8')).join('\n');
-const key = version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
+const key = version === '0.4' ? 'qingwan.farm.v3' : version === '0.3' ? 'qingwan.farm.v2' : 'qingwan.farm.v1';
 function setup() {
   let time = Date.UTC(2026, 11, 27);
   const store = new Map();
@@ -62,7 +62,7 @@ for (const hero of ['boy', 'girl']) {
     assert.equal(s.level, 1);
     assert.equal(s.plots.length, 12);
     assert.ok(s.plots.every(p => p === null));
-    assert.deepEqual(Object.values(s.inventory), Array(version === '0.3' ? 7 : 3).fill(0));
+    assert.deepEqual(Object.values(s.inventory), Array(version >= '0.3' ? 7 : 3).fill(0));
     assert.equal(farm.order(s).items.wheat, 4);
     assert.equal(farm.order(s).client, '木匠');
     rejected(farm.expand(12));
@@ -261,7 +261,7 @@ test('另一标签页修改或损坏存档后拒绝旧快照写入', () => {
   assert.equal(env.store.get(key), '{');
 });
 
-if (version === '0.3') {
+if (version >= '0.3') {
   function fresh(){
     const env=setup(),f=env.open();f.load();success(f.start('girl'));
     return {env,f};

@@ -6,7 +6,9 @@ const {pathToFileURL}=require('node:url');
 const {setTimeout:sleep}=require('node:timers/promises');
 const engine=process.argv[2]||'chromium',out=process.argv[3];
 assert.ok(['chromium','webkit'].includes(engine));
-const url=pathToFileURL(fs.realpathSync(process.argv[4]||path.join(__dirname,'../可玩版本/0.3/index.html'))).href;
+const version=process.env.SUNBAY_VERSION||'0.3';
+assert.ok(['0.3','0.4'].includes(version));
+const url=pathToFileURL(fs.realpathSync(process.argv[4]||path.join(__dirname,'../可玩版本/'+version+'/index.html'))).href;
 if(out)fs.mkdirSync(out,{recursive:true});
 (async()=>{
   const browser=await require('playwright-core')[engine].launch();

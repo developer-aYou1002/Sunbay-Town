@@ -9,7 +9,7 @@ const root=path.resolve(process.argv[2]||path.join(__dirname,'..'));
 const out=process.argv[3];
 if(out)fs.mkdirSync(out,{recursive:true});
 const current=process.env.SUNBAY_VERSION||'0.2';
-assert.ok(['0.2','0.3'].includes(current));
+assert.ok(['0.2','0.3','0.4'].includes(current));
 const profiles=[{width:844,height:390,hero:'girl'},{width:1024,height:768,hero:'boy'}];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 async function run(browser,{width,height,hero}){
@@ -24,7 +24,7 @@ async function run(browser,{width,height,hero}){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
-    if(url.origin!=='http://sunbay.test'||!/^\/0\.[123]\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
+    if(url.origin!=='http://sunbay.test'||!/^\/0\.[1234]\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
       errors.push('意外请求 '+url.href);return route.abort();
     }
     return route.fulfill({path:path.join(root,'可玩版本',url.pathname)});
@@ -76,10 +76,10 @@ async function run(browser,{width,height,hero}){
     const legacy=await state(),original=await raw();
     assert.equal(legacy.plots.filter(Boolean).length,4);
     await open(current);
-    if(current==='0.3'){
+    if(current>='0.3'){
       const migrated=await state();
       for(const k of Object.keys(legacy)){
-        if(k==='version')assert.equal(migrated.version,2);
+        if(k==='version')assert.equal(migrated.version,current==='0.4'?3:2);
         else if(k==='inventory')assert.deepEqual(migrated[k],{...legacy[k],feed:0,flour:0,egg:0,pancake:0});
         else assert.deepEqual(migrated[k],legacy[k]);
       }
@@ -134,7 +134,7 @@ async function run(browser,{width,height,hero}){
     for(const [x,y] of [[460,265],[145,508],[327,729],[1460,375],[1130,332]]){
       const p=map(x,y);await page.touchscreen.tap(p.x,p.y);
       assert.deepEqual(await actor(),landed);
-      if(current==='0.3' && x===327){
+      if(current>='0.3' && x===327){
         assert.equal(await page.locator('#heading').textContent(),'鸡舍');
         await tap('close');
       }
@@ -167,7 +167,7 @@ async function run(browser,{width,height,hero}){
     await tap('order');await tap('deliver');await tap('expand');await tap('buy');
     const expanded=await state();
     assert.deepEqual([expanded.plots.length,expanded.xp,expanded.coins],[13,10,2]);
-    await open('0.1');assert.deepEqual(await state(),current==='0.3'?legacy:expanded);
+    await open('0.1');assert.deepEqual(await state(),current>='0.3'?legacy:expanded);
     await open(current);assert.deepEqual(await state(),expanded);
     check('首单扩田后往返重载，复核各版存档');
 
