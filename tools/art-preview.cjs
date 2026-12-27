@@ -1,6 +1,7 @@
 // node tools/art-preview.cjs <空白临时目录>，只在临时副本替换绘制逻辑。
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const homes=process.argv.includes('--homes');
+const manor=process.argv.includes('--manor');
+const homes=manor||process.argv.includes('--homes');
 const second=homes||process.argv.includes('--v2');
 const dir=path.resolve(process.argv[2]),out=path.join(__dirname,'../docs/WORK-063',second?'第二版':'');
 fs.mkdirSync(dir);
@@ -15,6 +16,7 @@ edit('world','shade(c,0,-s.r*.65,size*.56,size*.19);sprite(c,s.art,0,0,size);',`
   if(window.spring&&id==='home'){const level=window.houseLevel;
    shade(c,0,-22,level===1?132:182,30);
    if(level===1)c.drawImage(window.houses,20,245,680,610,-156,-209,302,226);
+   else if(window.manor)c.drawImage(window.manor,-229,-307,438,316);
    else if(level===3){
     const h=window.raised?310:282;
     c.drawImage(window.houses,722,14,1035,842,-221,14-h,426,h);
@@ -69,14 +71,16 @@ edit('outfits','function kiosk(c,x,y){',`$&
   const folder=path.join(__dirname,'../docs/WORK-064');
   await page.evaluate(async data=>{window.houses=new Image();houses.src=data;await houses.decode()},
     'data:image/png;base64,'+fs.readFileSync(path.join(folder,'红瓦与花廊.png')).toString('base64'));
-  for(const clean of [false,true])for(const stage of [1,2,3,4]){
+  if(manor)await page.evaluate(async data=>{window.manor=new Image();window.manor.src=data;await window.manor.decode()},
+    'data:image/png;base64,'+fs.readFileSync(path.join(folder,'晴湾庄园.png')).toString('base64'));
+  for(const clean of [false,true])for(const stage of (manor?[3]:[1,2,3,4])){
    await page.evaluate(({stage,clean})=>{
     Object.assign(window,{proof:atlas,boy:false,houseLevel:Math.min(stage,3),raised:stage===4,clean});
     document.querySelector('#hud').style.visibility=clean?'hidden':'';
     Qingwan.cancel();
    },{stage,clean});
    await page.waitForTimeout(300);
-   await page.screenshot({path:path.join(folder,width+'-'+(stage===4?'3高':stage)+(clean?'-净景':'')+'.png')});
+   await page.screenshot({path:path.join(folder,width+'-'+(manor?'3庄园':stage===4?'3高':stage)+(clean?'-净景':'')+'.png')});
   }
   await page.close();continue;
  }

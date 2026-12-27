@@ -7,18 +7,18 @@ button{border:1px solid #ddbf92;padding:6px 12px;border-radius:14px;font:inherit
 button[aria-pressed=true]{background:#226955;color:white;border-color:#226955}img{display:block;max-width:100%;max-height:78vh;border-radius:16px;margin:auto}a{color:#226955}
 @media(max-height:530px){nav,button,strong{font-size:12px}button{padding:3px}nav{margin-bottom:4px}}
 </style>
-<nav><strong>晴湾小镇 · 住宅成长</strong><button>Ⅰ 红瓦小院</button><button>Ⅱ 现代庭院</button><button>Ⅲ 花廊别墅</button><button>Ⅲ 高屋脊</button><button>隐藏界面</button><button>切到小屏</button></nav>
-<img alt="住宅升级预览"><p></p><small>静态试画　·　左右键切换外观　·　<a href="红瓦与花廊.png">查看一级与三级原稿</a></small>
+<nav><strong>晴湾小镇 · 住宅成长</strong><button>Ⅰ 红瓦小院</button><button>Ⅱ 现代庭院</button><button>Ⅲ 花廊别墅</button><button>Ⅲ 高屋脊</button><button>Ⅲ 晴湾庄园</button><button>隐藏界面</button><button>切到小屏</button></nav>
+<img alt="住宅升级预览"><p></p><small>静态试画　·　左右键切换外观　·　<a href="红瓦与花廊.png">查看一级与三级原稿</a> · <a href="晴湾庄园.png">新版庄园原稿</a></small>
 <script>
-let index=0,clean=false,small=false;
+let index=4,clean=false,small=false;
 const buttons=[...document.querySelectorAll('button')],photo=document.querySelector('img');
 function show(){
- photo.src=(small?667:1280)+'-'+['1','2','3','3高'][index]+(clean?'-净景':'')+'.png';
+ photo.src=(small?667:1280)+'-'+['1','2','3','3高','3庄园'][index]+(clean?'-净景':'')+'.png';
  photo.alt=buttons[index].textContent;
- document.querySelector('p').textContent=['单层红瓦，门口有暖灯、雏菊和橘树。','保留第二版的双层结构，主窗、露台和光伏板都能从院子里看见。','花廊沿露台左侧展开，右侧添了玻璃阳光房。','同为三级。屋脊提高约一成，用来检查顶部按钮的遮挡。'][index];
- buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i<4?i===index:i===4?clean:small));
- buttons[4].textContent=clean?'显示界面':'隐藏界面';buttons[5].textContent=small?'切到大屏':'切到小屏';
+ document.querySelector('p').textContent=['单层红瓦，门口有暖灯、雏菊和橘树。','保留第二版的双层结构，主窗、露台和光伏板都能从院子里看见。','花廊沿露台左侧展开，右侧添了玻璃阳光房。','同为三级。屋脊提高约一成，用来检查顶部按钮的遮挡。','三级新版。低侧楼与主楼由紫藤花廊相接，右侧观景塔和主屋形成错层。'][index];
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i<5?i===index:i===5?clean:small));
+ buttons[5].textContent=clean?'显示界面':'隐藏界面';buttons[6].textContent=small?'切到大屏':'切到小屏';
 }
-buttons.forEach((b,i)=>b.onclick=()=>{if(i<4)index=i;else if(i===4)clean=!clean;else small=!small;show()});
-document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){index=(index+(e.key==='ArrowLeft'?3:1))%4;show()}};show()
+buttons.forEach((b,i)=>b.onclick=()=>{if(i<5)index=i;else if(i===5)clean=!clean;else small=!small;show()});
+document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){index=(index+(e.key==='ArrowLeft'?4:1))%5;show()}};show()
 </script></html>
