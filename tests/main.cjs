@@ -65,6 +65,7 @@ if (mode==='full') {
 }
 if(mode!=='unit'){
   for(const browser of engine==='both'?(mode==='full'?['chromium','webkit']:['chromium']):[engine]){
+    run('style-'+browser,'style',browser);
     run('square-'+browser,'square',browser);
     run('production-'+browser,'production',browser);
     run('court-'+browser,'court',browser);

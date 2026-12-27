@@ -3,27 +3,44 @@
 window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,refresh})=>{
   const $=id=>document.getElementById(id);
   const {suits,feast,bonus}=farm;
-  const clothes={
-    boy:['牛仔背带裤 · 胡萝卜胸袋','橄榄绿衬衫 · 金黄领巾','双杠红夹克 · 跑鞋','木扣绞花衫 · 苔绿围巾'],
-    girl:['背带裙 · 雏菊草帽','蓝格棉裙 · 蝴蝶结发带','网球裙 · 透气遮阳帽','绞花毛衣 · 绒球帽']
-  };
   const row=actions=>'<div class="actions">'+actions+'</div>';
-  function closet(selected=farm.outfit(farm.state)){
-    const {hero}=farm.state,current=farm.outfit(farm.state);
-    const keys=Object.keys(suits).filter(k=>farm.closet(farm.state,k)),picked=keys.indexOf(selected),same=selected===current;
-    modal('我的衣橱','<div class="rack">'+keys.map(k=>
-      '<button id="try-'+k+'" aria-pressed="'+(selected===k)+'"><canvas></canvas><strong>'+suits[k]+
-      '</strong>'+(k===current?'<span class="worn">穿着中</span>':'')+'</button>').join('')+'</div>'+
-      '<div class="hem"><span>'+(farm.prices[selected]?'小满裁缝铺 · '+suits[selected]:clothes[hero][picked])+'<small>已拥有的衣服可以随时更换</small></span>'+
-      row((farm.state.town.bridge?act('toTailor','服装店','sub'):'')+act('keepSuit','取消','sub')+act('wear',same?'穿着中':'穿上'+suits[selected]))+'</div>');
-    $('panel').classList.add('closet');
+  const group={farmer:'work',daily:'day',sport:'day',knit:'day',petal:'work',breeze:'day',gala:'party',
+    morning:'day',sage:'work',baking:'work',rain:'day',weekend:'day',star:'party'};
+  const unlock={morning:'完成首单',baking:'完成三份街坊早餐',weekend:'首次接待旅客'};
+  function closet(selected=farm.outfit(farm.state),tab='all'){
+    const s=farm.state,{hero}=s,current=farm.outfit(s),stars=s.favorites||[];
+    const keys=Object.keys(suits).filter(k=>farm.closet(s,k)&&(tab==='all'||(tab==='liked'?stars.includes(k):group[k]===tab)));
+    if(!keys.includes(selected))selected=keys[0];
+    const same=current===selected,pinned=stars.includes(selected);
+    const tabs=Object.entries({all:'全部',day:'日常',work:'工作',party:'节庆',liked:'★ 收藏'}).map(([k,label])=>
+      act('group-'+k,label,k===tab?'gold':'sub')).join('');
+    const cards=keys.map(k=>'<button id="try-'+k+'" aria-pressed="'+(selected===k)+'"><canvas></canvas><strong>'+
+      (stars.includes(k)?'★':'')+suits[k]+'</strong>'+(k===current?'<span class="worn">穿着中</span>':'')+'</button>').join('');
+    const hint=Object.keys(unlock).filter(k=>!farm.closet(s,k)).map(k=>suits[k]+' · '+unlock[k]).join('　');
+    modal('我的衣橱 · '+Object.keys(suits).filter(k=>farm.closet(s,k)).length+'/13',
+      '<div class="wardTabs">'+tabs+'</div><div class="rack outfits">'+(cards||'<p class="note">'+
+        (tab==='liked'?'选中衣服后，点收藏留在这里。':'暂无节庆装，可到小满店试穿。')+'</p>')+'</div>'+
+      (hint&&tab==='all'?'<small class="unlockHint">'+hint+'</small>':'')+
+      row((s.town.bridge?act('toTailor','服装店','sub'):'')+(selected?act('favorite',pinned?'取消收藏':'☆ 收藏','sub')+act('compare','对照','sub'):'')+
+        act('keepSuit','取消','sub')+(selected?act('wear',same?'穿着中':'穿上') :'')));
+    $('panel').classList.add('closet','organized');
+    for(const id of ['all','day','work','party','liked'])on('group-'+id,()=>closet(selected,id));
     for(const k of keys){
       TownOutfits.show($('try-'+k).querySelector('canvas'),hero,k);
-      on('try-'+k,()=>closet(k));
+      on('try-'+k,()=>closet(k,tab));
     }
     if($('toTailor'))on('toTailor',()=>tailor());
-    $('wear').disabled=same;
     on('keepSuit',close);
+    if(!selected)return;
+    on('favorite',()=>{if(success(farm.favorite(selected,pinned)))closet(selected,tab)});
+    on('compare',()=>{
+      modal('穿搭对照','<div class="rack pairing">'+[current,selected].map((k,i)=>
+        '<div><canvas id="pair-'+i+'"></canvas><strong>'+(i?'试穿':'当前')+' · '+suits[k]+'</strong></div>').join('')+'</div>'+act('backRack','返回衣橱'));
+      $('panel').classList.add('wide');
+      [current,selected].forEach((k,i)=>TownOutfits.show($('pair-'+i),hero,k));
+      on('backRack',()=>closet(selected,tab));
+    });
+    $('wear').disabled=same;
     on('wear',()=>{
       if(!success(farm.wear(selected)))return;
       close();toast('换好啦 · '+suits[selected],1200);

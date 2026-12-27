@@ -642,7 +642,7 @@
   }
 
   // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
-  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织',petal:'花房围裙',breeze:'海风便装',gala:'花集礼服'});
+  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织',petal:'花房围裙',breeze:'海风便装',gala:'花集礼服',morning:'晴湾日常',sage:'花房午后',baking:'麦香早晨',rain:'雨后散步',weekend:'周末去车站',star:'星灯晚宴'});
   // 钻石从交花回执推导，原有的交付量作为起点，导入旧档不会重复补发。
   const wallet=s=>s.style??{base:s.garden?.delivered??0,purchases:[]};
   const jobs=s=>(s.garden?.delivered??0)-wallet(s).base;
@@ -654,8 +654,14 @@
     const next=jobs(s)?repeatGems:firstGems;
     return 1+Math.ceil(Math.max(0,short-next)/repeatGems);
   }
-  const prices=freeze({petal:30,breeze:30,gala:45});
-  const closet=(s,k)=>has(suits,k)&&(!has(prices,k)||wallet(s).purchases.includes(k));
+  const prices=freeze({petal:30,breeze:30,gala:45,sage:30,rain:30,star:45});
+  const closet=(s,k)=>has(suits,k)&&(k==='morning'?s.completed>0:k==='baking'?kitchen(s).breakfast===3:
+    k==='weekend'?street(s).trips>0:!has(prices,k)||wallet(s).purchases.includes(k));
+  function favorite(s,now,k,expected){
+    const list=s.favorites||[];
+    if(typeof k!=='string'||!closet(s,k)||list.includes(k)!==expected)return reject('请重新打开衣橱。');
+    return change({...s,favorites:expected?list.filter(id=>id!==k):[...list,k]});
+  }
   const diamonds=s=>earned(jobs(s))-wallet(s).purchases.reduce((n,k)=>n+prices[k],0);
   function validPet(p){
     return sameKeys(p,['rev','name','kind','follow','love','pat','feed'])&&count(p.rev)&&p.rev>0
@@ -714,7 +720,7 @@
       (a.wish===''||typeof a.wish==='string'&&has(prices,a.wish))&&
       (a.display===''||typeof a.display==='string'&&closet(s,a.display))&&
       Array.isArray(a.looks)&&new Set(a.looks).size===a.looks.length&&
-      a.looks.every(k=>['daily','sport','knit'].includes(k));
+      a.looks.every(k=>typeof k==='string'&&k!=='farmer'&&!has(prices,k)&&closet(s,k));
   }
   function setSquare(s,now,key,value){
     if(!['pin','wish','display','color','back'].includes(key)||
@@ -786,7 +792,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair','square','avenue'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair','square','avenue','favorites'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -816,6 +822,8 @@
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
     if(has(s,'pet')&&(!s.town.bridge||!validPet(s.pet)))return false;
     if(has(s,'avenue')&&!validAvenue(s))return false;
+    if(has(s,'favorites')&&(!Array.isArray(s.favorites)||new Set(s.favorites).size!==s.favorites.length||
+        !s.favorites.every(k=>typeof k==='string'&&closet(s,k))))return false;
     if(has(s,'square')&&!validSquare(s))return false;
     if(has(s,'flowerFair')&&(s.garden?.stage!==2||!validFair(s.flowerFair)))return false;
     return validOrder(s, source);
@@ -1356,7 +1364,7 @@
     mixSeed,works,tiersOf,slots,pricesBySite,sideOf,produce:(...args)=>transact(produce,...args),
     tendRack:(...args)=>transact(tendRack,...args),
     petAction:(...args)=>transact(petAction,...args),
-    square,district,collection,setSquare:(...args)=>transact(setSquare,...args),
+    favorite:(...args)=>transact(favorite,...args),square,district,collection,setSquare:(...args)=>transact(setSquare,...args),
     bundlesNeeded,prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,

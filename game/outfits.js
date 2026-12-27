@@ -61,7 +61,11 @@ window.TownOutfits=(()=>{
     tailor.getContext('2d').drawImage(layer,59,647,136,179,0,0,136,179);
   }
   // 复用原角色的骨架和遮挡。新衣按朝向绘制布料、领子和缝线。
-  const patterns={petal:['daily','#df536e','#8d3550'],gala:['knit','#8666c1','#523378'],breeze:['sport','#1685ad','#164877']};
+  const patterns={
+    morning:['daily','#65b8ba','#1d6469'],sage:['knit','#a5c576','#507545'],
+    baking:['daily','#f6edcb','#ae5b32'],rain:['sport','#ffc735','#e2771d'],
+    weekend:['knit','#d0915f','#683d36'],star:['daily','#345487','#142952'],
+    petal:['daily','#df536e','#8d3550'],gala:['knit','#8666c1','#523378'],breeze:['sport','#1685ad','#164877']};
   const cloth=new Map();
   function garment(hero,id){
     const key=hero+'-'+id;
@@ -86,7 +90,81 @@ window.TownOutfits=(()=>{
       c.beginPath();c.moveTo(-26,4);c.quadraticCurveTo(0,14,26,4);
       c.lineTo(31,40);c.lineTo(42,len);c.quadraticCurveTo(0,len+13,-42,len);c.lineTo(-31,40);c.closePath();c.fill();c.stroke();
       c.strokeStyle='#ffe7b7';c.lineWidth=5;c.beginPath();c.moveTo(-29,4);c.lineTo(0,24);c.lineTo(28,4);c.stroke();
-      if(id==='gala'){
+      if(['morning','sage','baking','rain','weekend','star'].includes(id)){
+        // 衣摆、背带、门襟和贴花随身体缩短或侧转，保留原帧的手与提篮轮廓。
+        const girl=hero==='girl',hem=bent?55:girl?100:76;
+        const ink=girl&&id==='star'?'#f7efd9':color;
+        const line=(points,width,tint)=>{
+          c.strokeStyle=tint;c.lineWidth=width;c.beginPath();
+          points.forEach(([u,v])=>c.lineTo(u,v));c.stroke();
+        };
+        const dot=(u,v,r,tint)=>{c.fillStyle=tint;c.beginPath();c.arc(u,v,r,0,7);c.fill()};
+        const panel=(u,v,w,h,tint)=>{c.fillStyle=tint;c.fillRect(u,v,w,h)};
+        const coat=(top,bottom,w,shade)=>{
+          c.fillStyle=shade;c.beginPath();c.moveTo(-29,top);c.lineTo(29,top);
+          c.lineTo(w,bottom);c.quadraticCurveTo(0,bottom+10,-w,bottom);c.closePath();c.fill();
+        };
+        const check=(y,h,tint)=>{
+          c.save();c.globalAlpha=.48;
+          for(let x=-30;x<36;x+=15)panel(x,y,6,h,tint);
+          for(let v=y;v<y+h;v+=13)panel(-34,v,68,5,tint);
+          c.restore();
+        };
+        if(id==='morning'){
+          coat(35,hem,40,girl?'#275d79':'#33536b');
+          if(!girl&&!bent)line([[0,59],[0,77]],3,'#18324b');
+          panel(-20,22,40,30,'#36637a');
+          for(const u of [-15,15]){
+            line([[u*1.3,7],[u,29]],8,'#23445b');dot(u,27,3,'#ffce60');
+          }
+          if(!back)line([[-11,34],[-10,43],[0,47],[10,43],[11,34]],2,'#fff1c3');
+        }else if(id==='sage'){
+          coat(24,hem,girl?51:32,fabric);
+          line([[-32,43],[0,47],[32,43]],7,'#ffe4a9');
+          for(let j=0;j<(girl?7:3);j++){
+            const x=(j%4-1.5)*16,y=55+Math.floor(j/4)*21;
+            if(y>hem)break;
+            for(let n=0;n<5;n++)dot(x+4*Math.cos(n*1.257),y+4*Math.sin(n*1.257),3,'#fff5dd');
+            dot(x,y,2.7,'#ec9a2d');
+          }
+        }else if(id==='baking'){
+          coat(39,hem,girl?49:36,'#c5513c');check(42,hem-40,'#fff1cb');
+          if(!back){
+            panel(-19,33,38,hem-37,'#fff5de');
+            line([[-13,45],[-12,54],[0,57],[12,54],[13,45]],2,'#b0653d');
+            dot(0,49,4,'#e2923a');
+          }
+          line([[-31,9],[0,26],[30,9]],11,'#a43122');
+          if(!back)line([[0,23],[-7,43]],9,'#de4930');
+        }else if(id==='rain'){
+          coat(9,hem,49,fabric);
+          line([[-33,hem-9],[0,hem-5],[33,hem-9]],6,'#fff3bd');
+          line([[-31,8],[0,23],[31,8]],9,'#ffdb74');
+          if(back)line([[-25,9],[0,29],[25,9]],12,'#e88322');
+          else{
+            line([[0,18],[0,hem-8]],3,'#b75323');
+            for(let j=26;j<hem-10;j+=17)dot(6,j,3,'#fff4ce');
+            panel(-28,42,18,13,'#287e96');
+          }
+        }else if(id==='weekend'){
+          coat(27,hem,42,fabric);
+          if(!back){
+            line([[-24,6],[0,41],[24,6]],9,'#ffe1a2');
+            for(const u of [-9,9])for(let y=42;y<hem;y+=14)dot(u,y,3,'#54323d');
+          }
+          if(girl)for(let j=-3;j<=3;j++)line([[j*8,53],[j*12,hem]],2,'#89523b');
+        }else{
+          coat(10,hem,girl?53:36,girl?ink:fabric);
+          line([[-28,8],[0,28],[28,8]],5,'#ffce58');
+          line([[-32,45],[0,47],[32,45]],6,girl?'#5d7bbb':'#e9aa4c');
+          if(!back)dot(0,27,5,'#74dce0');
+          for(const [u,v] of [[-14,28],[19,52],[-20,73],[3,86]]){
+            if(v>hem)continue;
+            for(let i=0;i<4;i++)line([[u,v],[u+7*Math.cos(i*1.57),v+9*Math.sin(i*1.57)]],3,'#f0ae32');
+            dot(u,v,3,'#ffffe1');
+          }
+        }
+      }else if(id==='gala'){
         const skirt=hero==='girl'&&!bent;
         c.fillStyle=fabric;
         c.beginPath();c.moveTo(-29,42);c.lineTo(29,42);

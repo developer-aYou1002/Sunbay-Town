@@ -1,0 +1,79 @@
+// WORK-068 两位主角的纪念装、付费装与换端。
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const [engine,out]=process.argv.slice(2);
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const browser=await require('playwright-core')[engine].launch();
+ try{
+ const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,offline:true});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000);
+ const tap=async(...ids)=>{for(const id of ids)await p.locator('#'+id).tap()};
+ const snap=async file=>{await p.waitForTimeout(300);await p.screenshot({path:path.join(out,file+'.png')});console.log(file)};
+ const state=()=>p.evaluate(()=>Farm.state);
+ const hit=async id=>{
+   const q=await p.evaluate(k=>typeof k==='number'?Qingwan.center(k):Qingwan.site(k),id);
+   assert.equal(await p.evaluate(q=>document.elementFromPoint(q.x,q.y)?.id,q),'world',String(id));
+   await p.touchscreen.tap(q.x,q.y);
+ };
+ const resume=async()=>{await p.reload();await tap('continueFarm');await p.locator('#tray').waitFor()};
+ try{
+ await p.addInitScript(()=>{Date.now=()=>1800000080000+(window.advance||0);
+ const set=Storage.prototype.setItem;Storage.prototype.setItem=function(...args){if(window.quota)throw Error('quota');return set.apply(this,args)}});
+ await p.goto(require('node:url').pathToFileURL(require('./target.cjs').entry('main')).href);
+ await tap('newFarm','girl','start');await snap('01-new');
+ await p.evaluate(()=>{
+   const s=structuredClone(Farm.state);
+   Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
+    unlocks:{orders:true,expansion:true},order:{id:2,client:'面点师',items:{wheat:2,carrot:2},coins:24,xp:5}});
+   s.plots=Array.from({length:13},(_,i)=>i%6===5?null:{crop:['wheat','carrot','tomato'][Math.floor(i/4)%3],plantedAt:Date.now()-90000});
+   s.town.bridge=true;s.garden={stage:2,rev:2,coupon:false,pots:Array(3).fill(null),gifts:3,stems:[0,0,0],delivered:0,wraps:[0,0]};
+   Object.assign(s.inventory,{wheat:30,feed:4,pancake:7,carrot:9,tomato:9});
+   s.kitchen={...Farm.kitchen(s),breed:'snow',growth:2,coopLevel:2,breakfast:3,stall:true,milled:3,good:3,perfect:3};
+   Object.assign(s.town,{bought:2,sown:2,vendor:true,baker:true,fountain:true});
+   s.street={stage:3,readyAt:0,trays:0,supplied:0,trips:1,shipments:0};
+   Object.assign(s.garden,{rev:55,delivered:45});
+   s.style={base:0,purchases:['petal','breeze','gala']};
+   localStorage.setItem(Farm.key,JSON.stringify(s));
+ });
+ await resume();
+ const owns=()=>p.evaluate(()=>Object.keys(Farm.suits).filter(k=>Farm.closet(Farm.state,k)).length);
+ assert.equal(await owns(),10);
+ await tap('wardrobe','try-morning','favorite','compare');await snap('morning');
+ await tap('backRack','group-liked','try-morning','wear');await resume();
+ assert.equal((await state()).outfit,'morning');
+ for(const k of ['sage','rain','star']){
+   const before=await state();
+   await tap('wardrobe','toTailor','fit-'+k,'buySuit','leaveShop','leaveShop');
+   assert.deepEqual(await state(),before);
+   await tap('wardrobe','toTailor','fit-'+k,'buySuit');
+   await p.evaluate(()=>window.quota=true);await tap('buySuit');assert.deepEqual(await state(),before);
+   await p.evaluate(()=>window.quota=false);await tap('buySuit','wear');await resume();
+   assert.equal((await state()).outfit,k);
+ }
+ assert.equal(await owns(),13);
+ await p.setViewportSize({width:667,height:375});
+ for(const hero of ['girl','boy']){
+   await p.evaluate(hero=>localStorage.setItem(Farm.key,JSON.stringify({...Farm.state,hero})),hero);
+   await resume();await tap('wardrobe');await snap(hero);
+   assert.equal(await p.locator('.outfits button').count(),13);
+   assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelectorAll('#heading,#panel button')).filter(el=>{
+     const b=el.getBoundingClientRect();return b.width&&(b.top<0||b.bottom>innerHeight+1||b.left<0||b.right>innerWidth+1);
+   }).map(el=>el.id)),[]);
+   await tap('group-party','try-star','keepSuit');
+   for(const k of ['morning','sage','baking','rain','weekend','star']){
+     await tap('wardrobe','try-'+k,'wear');
+     assert.equal(await p.locator('#portrait').getAttribute('data-suit'),hero+'-'+k);
+     await p.evaluate(k=>{
+       const c=document.createElement('canvas').getContext('2d');
+       for(let i=0;i<20;i++){c.save();TownOutfits.draw(c,Farm.state.hero,k,i,10,false,false);c.restore()}
+     },k);
+   }
+   await tap('neighbors','enterHome');assert.equal(await p.locator('.roomActor').getAttribute('data-suit'),hero+'-star');await tap('leaveRoom');
+   await hit('bridge');await tap('street');await snap(hero+'-station');await tap('returnYard');
+   const before=await state();await resume();assert.deepEqual(await state(),before);
+ }
+ assert.deepEqual(errors,[]);console.log('PASS',engine);
+ }catch(e){console.log(errors);await snap('failure');throw e}
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -71,3 +71,20 @@
 #hud.compact:not(.away) #festival canvas,#hud.compact:not(.away) #neighbors #weather{display:none}
 #hud.compact:not(.away) #festival.active{font-size:22px}
 #hud.compact:not(.away) #neighbors{left:21px;width:127px;height:76px}
+/* 全部套装最多两行，类别较少时恢复大图。 */
+#panel.closet.organized{padding:66px 32px 25px}
+.wardTabs{display:flex;align-items:center;justify-content:center;gap:14px}
+#panel.organized .wardTabs button,#panel.organized .actions button{min-width:153px;min-height:60px;font-size:30px;padding:9px 20px 12px}
+#panel.organized #content{gap:14px}
+#panel.organized .outfits{display:grid;grid-template-columns:repeat(auto-fit,minmax(137px,1fr));gap:10px}
+#panel.organized .outfits button{padding:7px 0;gap:4px;border-radius:21px}
+#panel.closet.organized .rack.outfits canvas{height:250px}
+#panel.closet.organized .rack.outfits:has(button:nth-child(8)) canvas{height:166px}
+#panel.closet.organized .rack.outfits strong{font-size:23px;white-space:nowrap}
+#panel.organized .outfits .worn{font-size:19px;right:-2px}
+#panel.organized .outfits .note{grid-column:1/-1}
+#panel.organized .unlockHint{font-size:23px;color:#84552d}
+#panel.closet.boutique .rack canvas{height:256px}
+#panel.closet.boutique .rack strong{font-size:24px}
+.pairing>div{flex:1;text-align:center}
+.pairing canvas{display:block;height:327px}
