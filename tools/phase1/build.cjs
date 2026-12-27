@@ -17,3 +17,8 @@ for(const f of ['scene.html','scene.js'])fs.copyFileSync(path.join(__dirname,f),
 fs.copyFileSync(path.join(game,'assets/production.png'),path.join(out,'production.png'));
 if(cc)fs.copyFileSync(cc,path.join(out,'cc.js'));
 else fs.writeFileSync(path.join(out,'cc.js'),'// Canvas only');
+// Isolated animation sample uses the existing tailor and one atlas.
+for(const f of ['motion.html','motion.js'])fs.copyFileSync(path.join(__dirname,f),path.join(out,f));
+const atlas=fs.readFileSync(path.join(game,'assets/boy-daily.png')).toString('base64');
+const tailor=fs.readFileSync(path.join(game,'outfits.js'),'utf8');
+fs.writeFileSync(path.join(out,'outfits.js'),tailor+"\nconst boySheet='data:image/png;base64,"+atlas+"';");
