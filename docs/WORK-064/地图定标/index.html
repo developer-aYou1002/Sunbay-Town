@@ -1,0 +1,21 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晴湾小镇 · 院门到田边</title>
+<style>
+body{font:16px/1.55 system-ui;color:#50331e;background:#fff8e9;max-width:1440px;width:96%;margin:2vh auto}nav{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}strong{font-size:20px;margin-right:auto}button{background:#fffdf4;border:1px solid #d5ba89;border-radius:14px;color:inherit;font:inherit;padding:6px 12px;cursor:pointer}button[aria-pressed=true]{background:#226858;color:white}img{display:block;margin:auto;max-width:100%;max-height:79vh;border-radius:14px}p{text-align:center}a{color:#216750}@media(max-height:540px){button,strong{font-size:12px;padding:3px}nav{margin-bottom:4px}}
+</style>
+<nav><strong>晴湾小镇 · 院门到田边</strong></nav><img alt="小院引擎预览"><p></p>
+<script>
+const scenes=[
+ ['默认中景','默认 1×','13 格 · 保持原倍率，镜头向南移。底栏后还有田地，可向南拖动查看。'],
+ ['农场中景','院田同框','13 格 · 0.84× · 隐藏界面查看道路与农田。'],
+ ['间距','量间距','两格宽包括主路和两侧草带。绿色菱形是等大的测量格。'],
+ ['满田全景','24 格全景','4∶3 视口 · 0.815× · 田地从东北向西南扩展，靠近住宅的边界不变。'],
+ ['田边','满田操作','24 格 · 1× · 向南平移后，首尾格都能直接操作。'],
+ ['庭院','院内近景','1.22× · 水井、茶座、栅栏和主楼分层绘制。'],
+ ['手机中景','小屏','667 × 375 · 1× · 浏览器模拟横屏。']
+];
+let at=0;const nav=document.querySelector('nav'),pic=document.querySelector('img');
+function show(n){at=(n+scenes.length)%scenes.length;const [file,title,note]=scenes[at];pic.src=file+'.png';pic.alt=title;document.querySelector('p').textContent=note;[...nav.querySelectorAll('button')].forEach((b,i)=>b.setAttribute('aria-pressed',i===at))}
+scenes.forEach(([,title],i)=>{const b=document.createElement('button');b.textContent=title;b.onclick=()=>show(i);nav.append(b)});
+document.onkeydown=e=>{if(e.key==='ArrowLeft')show(at-1);if(e.key==='ArrowRight')show(at+1)};show(1)
+</script></html>
