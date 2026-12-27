@@ -42,6 +42,8 @@ const [engine='chromium',out]=process.argv.slice(2);
   assert.deepEqual((await state()).garden.stems,[1,1,1]);
   await tap('tieFlowers');await snap('recipe');await tap('bundle-1','sendFlowers');await snap('order');
   await tap('bundle-1');assert.equal((await state()).coins,36);await snap('paid');
+  assert.equal(await page.evaluate(()=>Farm.diamonds(Farm.state)),30);
+  await tap('gemBill');await snap('bill');await tap('billBack');
   await tap('flowersBack','close','returnYard','hint');await snap('handbook');
   await tap('flowerTask','leaveGlass');
   await resume();await map('glass');await tap('bloom-1','pot-0','addRack','backRack','addRack','buyRack');

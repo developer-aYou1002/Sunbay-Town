@@ -145,7 +145,7 @@ test('扎花与交付分开，重复订单不重发，旧存档可重建',()=>{
     const raw=store.get(main);
     store.fail=true;no(go('deliver',0));store.fail=false;assert.equal(raw,store.get(main));
     ok(f.load());ok(go('deliver',0));no(f.gardening(rev,'deliver',0));no(go('deliver',0));
-    assert.equal(f.state.garden.delivered,round);assert.equal(f.state.coins,round===1?14:25);
+    assert.equal(f.diamonds(f.state),round===1?30:35);assert.equal(f.state.garden.delivered,round);assert.equal(f.state.coins,round===1?14:25);
   }
   ok(go('rack'));no(go('rack'));assert.equal(f.state.coins,5);
   for(const patch of [{stems:[-1,0,0]},{wraps:[10,99]},{pots:[]},{delivered:-1}]){

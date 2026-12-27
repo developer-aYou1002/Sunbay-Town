@@ -535,6 +535,16 @@
 
   // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
   const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织'});
+  // 钻石从交花回执推导，原有的交付量作为起点，导入旧档不会重复补发。
+  const wallet=s=>s.style??{base:s.garden?.delivered??0,purchases:[]};
+  const jobs=s=>(s.garden?.delivered??0)-wallet(s).base;
+  const earned=n=>n?30+(n-1)*5:0;
+  const diamonds=s=>earned(jobs(s));
+  function validStyle(s){
+    const w=s.style;
+    return s.garden?.stage===2&&sameKeys(w,['base','purchases'])&&count(w.base)&&
+      count(jobs(s))&&count(diamonds(s))&&Array.isArray(w.purchases)&&!w.purchases.length;
+  }
   const outfit=s=>s.outfit??'farmer';
   function wear(s,now,id){
     if(typeof id!=='string'||!has(suits,id))return reject('请选择衣橱里的套装。');
@@ -598,7 +608,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['outfit','festival','garden'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['outfit','festival','garden','style'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -623,6 +633,7 @@
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!has(suits,s.outfit)))return false;
     if(has(s,'festival') && !validFestival(s))return false;
     if(has(s,'garden') && (!s.town.bridge || !validGarden(s.garden)))return false;
+    if(has(s,'style')&&!validStyle(s))return false;
     return validOrder(s, source);
   }
 
@@ -1007,7 +1018,7 @@
       }else return reject('这盆花还不能操作。');
     }else return reject('请先核对花房进度。');
     if(coins<0)return reject('还差 '+(-coins)+' 金币，卖些收成再来吧。');
-    return change({...s,coins,garden:next});
+    return change({...s,coins,garden:next,...(action==='deliver'?{style:wallet(s)}:{})});
   }
   function repair(s) {
     if(s.town.bridge)return reject('旧桥已经修好了。');
@@ -1123,7 +1134,7 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
-    suits,outfit,wear:id=>transact(wear,id),
+    diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),

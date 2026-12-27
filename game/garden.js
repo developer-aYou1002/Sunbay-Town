@@ -64,6 +64,14 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       on('backRack',render);on('buyRack',()=>use(g,'双层花架已装好','rack'));
     });
   }
+  function ledger(atShop){
+    const s=farm.state,n=farm.jobs(s);
+    modal('小满的花饰委托','<strong>钻石余额　💎 '+farm.diamonds(s)+'</strong>'+
+      '<p>在花摊交任意花束，金币和钻石一起入账。<br>首次送花 +30 钻，之后每束 +5 钻。</p>'+
+      '<div class="gemBill">'+(n?'首次花饰　+30':'等待第一束花')+(n>1?'<br>日常委托 × '+(n-1)+'　+'+(n-1)*5:'')+'</div>'+
+      act('billBack','回到订单'));
+    on('billBack',()=>orders(atShop));
+  }
   function orders(atShop){
     const s=farm.state,g=farm.garden(s);
     const cards=farm.bouquets.map((b,i)=>{
@@ -74,10 +82,11 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
         '</div>'+act('bundle-'+i,label,atShop&&!g.wraps[i]||!atShop&&short>=0?'sub':'primary')+'</div>';
     });
     modal(atShop?'花摊 · 常驻订单':'花房 · 扎花台',
-      '<div class="bouquetList">'+cards.join('')+'</div><p class="note">温室花材 · 库存 / 所需　｜　累计交付 '+g.delivered+' 束<br>晨光小束 14 金币 · 晴湾花礼 28 金币 · 可重复交付</p>'+
-      '<div class="actions">'+act('flowersBack',atShop?'回花摊':'回花架','sub')+
+      '<div class="bouquetList">'+cards.join('')+'</div><p class="note">温室花材 · 库存 / 所需　｜　累计交付 '+g.delivered+' 束<br>晨光小束 14 金币 · 晴湾花礼 28 金币 · 另奖 '+(farm.jobs(s)?5:30)+' 钻</p>'+
+      '<div class="actions">'+act('gemBill','💎 '+farm.diamonds(s)+' · 明细','sub')+act('flowersBack',atShop?'回花摊':'回花架','sub')+
       (!atShop?act('sendFlowers','去花摊交花'):'')+'</div>');
     $('panel').classList.add('wide','greenhouse');
+    on('gemBill',()=>ledger(atShop));
     on('flowersBack',atShop?()=>market.destination('stall'):render);
     if(!atShop)on('sendFlowers',()=>{market.travel('market');orders(true)});
     farm.bouquets.forEach((b,i)=>on('bundle-'+i,()=>{
@@ -87,7 +96,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       const k=b.recipe.findIndex((n,j)=>n>g.stems[j]);
       if(!atShop&&k>=0){seed=k;render();return toast('已选'+farm.blooms[k].name+'，点空盆种植');}
       if(!success(farm.gardening(g.rev,atShop?'deliver':'wrap',i)))return;
-      orders(atShop);toast(atShop?'交花成功 · 金币 +'+b.reward:!farm.made(g)?'第一束花完成 · 可添花架':'已扎好'+b.name);
+      orders(atShop);toast(atShop?'交花成功 · 金币 +'+b.reward+' · 钻石 +'+(farm.jobs(s)?5:30):!farm.made(g)?'第一束花完成 · 可添花架':'已扎好'+b.name);
       const button=$('bundle-'+i);button.disabled=true;setTimeout(()=>button.disabled=false,450);
     }));
   }
