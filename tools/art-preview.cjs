@@ -1,6 +1,7 @@
 // node tools/art-preview.cjs <空白临时目录>，只在临时副本替换绘制逻辑。
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
-const dir=path.resolve(process.argv[2]),out=path.join(__dirname,'../docs/WORK-063');
+const second=process.argv.includes('--v2');
+const dir=path.resolve(process.argv[2]),out=path.join(__dirname,'../docs/WORK-063',second?'第二版':'');
 fs.mkdirSync(dir);
 fs.cpSync(path.join(__dirname,'../game'),dir,{recursive:true});
 function edit(file,from,to){
@@ -10,11 +11,14 @@ function edit(file,from,to){
 }
 edit('world','shade(c,0,-s.r*.65,size*.56,size*.19);sprite(c,s.art,0,0,size);',`
  if(window.proof&&(id==='home'||id==='mill')){
+  if(window.spring&&id==='home'){shade(c,0,-22,182,30);c.drawImage(window.spring,0,120,813,780,-165,-290,407,307)}else{
   const w=id==='home'?388:224;shade(c,0,-22,w*.46,27);
-  c.drawImage(window.proof,id==='home'?0:512,0,512,506,-w/2,-w*.91,w,w*.988);
+  c.drawImage(window.proof,id==='home'?0:512,0,512,506,-w/2,-w*.91,w,w*.988);}
  }else{$&}`);
 edit('world','if(quay.inside())quay.labels(ctx);','if(window.clean){}else $&');
+if(second)edit('world','function hero(){farmer.draw(c,t,{shade,oval,glint},dim);painted=true;}','function hero(){c.save();c.translate(0,82);farmer.draw(c,t,{shade,oval,glint},dim);c.restore();painted=true;}');
 edit('farmer','c.translate(x,y-bounce);',`$&
+ if(window.spring){c.drawImage(window.spring,window.boy?814:1151,176,window.boy?335:360,690,-52,-187,104,191);c.restore();return}
  if(window.proof){c.drawImage(window.proof,window.boy?1056:1280,20,210,470,-45,-195,90,200);c.restore();return}`);
 edit('quay','o.y+(o.r?27:0)','o.y+(o.id==="lodging"?-23:o.r?27:0)');
 edit('outfits','function kiosk(c,x,y){',`$&
@@ -41,7 +45,9 @@ edit('outfits','function kiosk(c,x,y){',`$&
  });
  await page.reload();
  await page.evaluate(async data=>{window.atlas=new Image();atlas.src=data;await atlas.decode()},
- 'data:image/png;base64,'+fs.readFileSync(path.join(out,'晴湾焕新样板.png')).toString('base64'));
+ 'data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../docs/WORK-063/晴湾焕新样板.png')).toString('base64'));
+ if(second)await page.evaluate(async data=>{window.spring=new Image();spring.src=data;await spring.decode()},
+ 'data:image/png;base64,'+fs.readFileSync(path.join(out,'晴湾春日.png')).toString('base64'));
  await tap('continueFarm');await page.locator('#foldYard').waitFor();await page.waitForTimeout(1200);
  async function shot(name,clean=false,boy=false,shop=0){
  await page.evaluate(({name,clean,boy,shop})=>{
@@ -52,7 +58,7 @@ edit('outfits','function kiosk(c,x,y){',`$&
  await page.waitForTimeout(450);
  await page.screenshot({path:path.join(out,width+'-'+name+'.png')});
  }
- await shot('原貌');await shot('小院');await shot('净景',true,true);
+ if(!second)await shot('原貌');await shot('小院');await shot('净景',true,true);
  await page.evaluate(()=>{window.clean=false;document.querySelector('#hud').style.visibility='';Qingwan.cancel()}); const p=await page.evaluate(()=>Qingwan.site('bridge'));await page.touchscreen.tap(p.x,p.y);await page.locator('#returnYard').waitFor();await page.waitForTimeout(1900);
  for(let i=0;i<3;i++)await shot('集市'+(i+1),false,false,i);
  await shot('街景',true,false,2);

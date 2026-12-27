@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>晴湾小镇 · 春日小院</title>
+<style>body{margin:2vh auto;width:96%;max-width:1280px;background:#fff6e3;color:#5b351c;font:16px/1.5 system-ui}nav{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}strong{margin-right:auto;font-size:20px}button{border-radius:14px;padding:6px 12px;border:1px solid #d9ba94;background:ivory;color:inherit;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#276958;color:white}img{max-width:100%;max-height:81vh;display:block;margin:auto;border-radius:16px}a{color:#296555}@media(max-height:520px){nav,button,strong{font-size:12px}button{padding:3px}}</style>
+<nav><strong>晴湾小镇 · 春日小院</strong></nav>
+<img alt="春日小院游戏内静态效果">
+<p>第二版美术试画　·　<a href="晴湾春日.png">住宅和男女春装原稿</a>　·　<a href="../index.html">上一版</a></p>
+<script>
+let width=1280,scene=1;
+const names=['小院','小院','净景','集市1','集市2','集市3','街景'],nav=document.querySelector('nav');
+function show(){document.querySelector('img').src=(scene===0?'../':'')+width+'-'+names[scene]+'.png';
+buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===scene));buttons[7].textContent=width===1280?'切到小屏':'切到大屏'}
+const buttons=['上版小院','新版女主','男主净景','Ⅰ 布棚','Ⅱ 木铺','Ⅲ 双橱窗','集市净景','尺寸'].map((title,i)=>{let b=document.createElement('button');b.textContent=title;b.onclick=()=>{if(i===7)width=1947-width;else scene=i;show()};nav.append(b);return b});show()
+</script></html>
