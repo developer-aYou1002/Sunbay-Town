@@ -40,6 +40,12 @@ const [engine,out]=process.argv.slice(2);
  const owns=()=>p.evaluate(()=>Object.keys(Farm.suits).filter(k=>Farm.closet(Farm.state,k)).length);
  assert.equal(await owns(),10);
  await tap('wardrobe','try-morning','favorite','compare');await snap('morning');
+ for(const f of [8,11,16,0]){
+   await tap('view-'+f);
+   assert.equal(await p.locator('#view-'+f).getAttribute('aria-pressed'),'true');
+   assert.ok(await p.evaluate(()=>document.querySelector('#content').scrollWidth<=document.querySelector('#content').clientWidth+2));
+   await snap('direction-'+f);
+ }
  await tap('backRack','group-liked','try-morning','wear');await resume();
  assert.equal((await state()).outfit,'morning');
  for(const k of ['sage','rain','star']){

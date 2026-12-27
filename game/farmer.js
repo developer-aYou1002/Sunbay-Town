@@ -14,6 +14,21 @@
     boy:[[193,479],[194,480],[194,480],[193,479],[197,484],[191,484],[179,484],[174,484]],
     girl:[[189,471],[182,470],[179,470],[180,470],[187,476],[191,474],[175,475],[159,474]]
   };
+  // 以鞋底为原点。按发顶到脚下支点的距离归一，保留弯腰、蹲下的高度差。
+  const heights={
+    boy:[453,453,453,453,467,476,392,477,466,466,464,463,470,471,469,436,462,462,462,462],
+    girl:[445,445,445,445,450,450,369,451,458,457,456,456,463,462,462,424,462,462,462,462]
+  };
+  function rig(hero,frame){
+    const rear=frame>=16,turn=frame>=8&&!rear;
+    const i=frame%8;
+    const [ax,ay]=(turn?turnAnchors:rear?rearAnchors:anchors)[hero][i];
+    const h=(hero==='girl'?180:178)*({6:.83,14:.98,15:.91}[frame]||1);
+    const grip=hero==='girl'?[48,72]:[51,74];
+    const tool=frame===5?[66,54]:frame===7?[52,111]:[59,73];
+    return {ax,ay,h,scale:h/heights[hero][frame],grip,tool};
+  }
+  window.FarmerRig=rig;
   const walk=[1,2,3,2];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   // 转身沿最短方向走过正面、侧面或背面。0 正对镜头，±2 斜前，±6 斜后，7 正背。
@@ -207,10 +222,9 @@
       const transition=pivot || phase==='lean'||phase==='bend';
       const i=pivot ? turnFrames[angle] : phase==='lean'?6:phase==='bend'?7:
         moving?walk[Math.floor(steps/50)%4]:({idle:0,sow:4,water:5,gather:6,basket:7})[phase];
-      const [ax,ay]=(transition?turnAnchors:away?rearAnchors:anchors)[hero][i];
+      const frame=i+(transition?8:away?16:0);
+      const {ax,ay,scale,tool}=rig(hero,frame);
       const flip=rise?rise.side:pivot?(Math.sign(heading)||1):facing;
-      const scale=transition?(hero==='girl' ? .387 : .381):away ? .387 :
-        hero==='girl'?(i>=4 ? .395 : .402):(i>=4 ? .381 : .39);
       const bounce=reduced?0:pivot?0:moving?Math.sin(steps/100*Math.PI)**2*2.4:
         phase==='basket'?Math.sin(Math.PI*(age-715)/685)*3:Math.sin(t/510)*.8;
       const {x,y}=pos;
@@ -231,7 +245,6 @@
       const face=source===image && i<4;
       // 预览田格时，先把表情与身体画在一起，再整体淡出，避免嘴和眼睛出现重影。
       if(suit!=='farmer'){
-        const frame=i+(transition?8:away?16:0);
         TownOutfits.draw(c,hero,suit,frame,age,finished,reduced);
       }else if(dim && face){
         if(!layer){
@@ -254,7 +267,7 @@
       if(reduced)return;
       if(phase==='water'||phase==='sow'){
         const water=phase==='water',dt=age-(water && task==='plant'?550:90);
-        const startX=x+facing*(water?65:59),startY=y-(water?54:73);
+        const startX=x+facing*tool[0],startY=y-tool[1];
         const endX=target.x+facing*34,endY=target.y+17,arc=Math.min(52,dist(pos,target)*.23);
         c.save();
         for(let j=0;j<(water?25:8);j++){
@@ -276,7 +289,7 @@
         c.save();c.globalAlpha*=Math.min(1,(age-300)/80,(1030-age)/180);
         sprite(c,picked,tx,ty,46+18*Math.sin(u*Math.PI));c.restore();
       }
-      if(phase==='basket')glint(c,x+facing*52,y-113,15*Math.sin((age-715)/685*Math.PI));
+      if(phase==='basket')glint(c,x+facing*tool[0],y-tool[1],15*Math.sin((age-715)/685*Math.PI));
     }
     function spriteLeaf(c,x,y){
       c.fillStyle='#fffde8';c.beginPath();c.moveTo(x-13,y-4);

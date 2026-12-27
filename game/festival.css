@@ -91,3 +91,8 @@
 .banner .festivalReceipt{position:absolute;pointer-events:none;top:9px;left:50%;transform:translateX(-50%);border-radius:32px;background:#276851;color:#fff8da;padding:9px 24px;font-size:27px;white-space:nowrap;border:3px solid #fff0b0}
 html:not(.quiet) .festivalReceipt{animation:cheer .38s ease-out}
 @keyframes cheer{from{opacity:0;transform:translate(-50%,18px)}65%{transform:translate(-50%,-4px)}}
+
+#panel .pairing + .actions{gap:13px}
+#panel .pairing + .actions button{min-width:126px;padding-inline:21px}
+#panel .pairing + .actions [aria-pressed=true]{background:#386954;color:white;text-shadow:none;border-color:#204738}
+.pairing canvas{margin:auto}

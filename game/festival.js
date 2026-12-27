@@ -34,10 +34,16 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
     if(!selected)return;
     on('favorite',()=>{if(success(farm.favorite(selected,pinned)))closet(selected,tab)});
     on('compare',()=>{
+      const views=[[8,'正面'],[11,'侧面'],[16,'背面'],[0,'斜俯视']];
       modal('穿搭对照','<div class="rack pairing">'+[current,selected].map((k,i)=>
-        '<div><canvas id="pair-'+i+'"></canvas><strong>'+(i?'试穿':'当前')+' · '+suits[k]+'</strong></div>').join('')+'</div>'+act('backRack','返回衣橱'));
+        '<div><canvas id="pair-'+i+'"></canvas><strong>'+(i?'试穿':'当前')+' · '+suits[k]+'</strong></div>').join('')+'</div>'+row(views.map(([f,label])=>act('view-'+f,label,'sub')).join('')+act('backRack','返回衣橱')));
       $('panel').classList.add('wide');
-      [current,selected].forEach((k,i)=>TownOutfits.show($('pair-'+i),hero,k));
+      function turn(frame){
+        for(const [f] of views)$('view-'+f).setAttribute('aria-pressed',String(f===frame));
+        [current,selected].forEach((k,i)=>TownOutfits.pose($('pair-'+i),hero,k,frame));
+      }
+      for(const [f] of views)on('view-'+f,()=>turn(f));
+      turn(0);
       on('backRack',()=>closet(selected,tab));
     });
     $('wear').disabled=same;

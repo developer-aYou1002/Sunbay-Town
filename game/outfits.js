@@ -259,9 +259,21 @@ window.TownOutfits=(()=>{
       c.translate(-x,-y);blink(c,patterns[suit]?hero+'-'+patterns[suit][0]:key,age,finished);
     }
   }
+  function pose(canvas,hero,suit,frame){
+    canvas.width=260;canvas.height=224;
+    const c=canvas.getContext('2d');
+    c.translate(130,205);
+    c.fillStyle='#7d562531';c.beginPath();c.ellipse(0,-2,49,10,0,0,Math.PI*2);c.fill();
+    if(suit!=='farmer')return draw(c,hero,suit,frame,0,false,true);
+    const {ax,ay,scale}=FarmerRig(hero,frame);
+    const name=frame>=16?'back':hero+(frame>=8?'-turns':'-actions');
+    const row=frame>=16?Number(hero==='girl'):Math.floor(frame%8/4);
+    c.scale(scale,scale);
+    c.drawImage(images[name],frame%4*384,row*512,384,512,-ax,-ay,384,512);
+  }
   function owner(canvas){
     canvas.width=canvas.height=200;
     canvas.getContext('2d').drawImage(tailor,32,15);
   }
-  return {assets,init,show,draw,kiosk,owner};
+  return {assets,init,show,draw,pose,kiosk,owner};
 })();
