@@ -126,14 +126,14 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   }
 
   // 屋里有十个位置。选物、试摆只改预览，确认时再次校验所有权和占位。
-  let picked=null,draft=null,periodKey='',zone=0;
+  let picked=null,draft=null,periodKey='',zone=0,rotation=null,previous=null;
   function enter(i=null){
     close();scene.enterHouse();$('hud').hidden=true;$('room').hidden=false;
     $('play').classList.add('atHome');
-    zone=0;picked=i;draft=null;room();
+    zone=0;previous=rotation=null;picked=i;draft=null;room();
   }
   function back(){
-    if(picked!==null){picked=draft=null;room();return;}
+    if(picked!==null){rotation=picked=draft=null;room();return;}
     $('room').hidden=true;$('room').replaceChildren();$('play').classList.remove('atHome');
     $('hud').hidden=false;$('toast').hidden=true;scene.exitHouse();update();
   }
@@ -141,21 +141,28 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     $('toast').hidden=true;
     const s=farm.state,{life}=s,spots=life.room.slice(),editing=picked!==null;
     const source=spots[picked],offset=10*zone;
+    const angle=i=>life.turns?.[i+(life.active===2?6:0)]||0;
+    const facing=rotation??angle(picked),canUndo=previous?.rev===life.revision;
+    const destination=draft??source;
+    const changed=editing&&destination!==undefined&&
+      (destination!==source||destination!==-1&&facing!==angle(picked));
     $('play').dataset.zone=zone;
     $('room').setAttribute('aria-label',farm.rooms[zone][0]);
     const tabs=farm.rooms.map(([name,level],i)=>act('zone-'+i,name+(s.layout.level<level?' · '+level+'级':''),i===zone?'primary':'cream')).join('');
     if(draft!==null)spots[picked]=draft;
-    const tip=!editing?'点家具移动，或从下方挑一件':draft===-1?'收回家具箱，随时可以再摆':
+    const tip=!editing?'拖动家具，或点选后摆放':draft===-1?'收回家具箱，随时可以再摆':
       draft!==null?'满意就确认摆放':'点空地试摆 · 确认后保存';
     $('room').innerHTML='<div class="roomTop">'+act('leaveRoom',editing?'取消':'‹ '+(scene.abroad()?'回站前街':scene.inside()?'回集市':'回院子'),'cream')+
       '<span>'+(editing?names[picked]:Homestead.tiers[s.layout.level])+' · '+tip+'</span>'+
       (!editing&&s.layout.level>=2?act('changePlan','方案 '+(life.active===2?'乙 ⇄ 甲':'甲 ⇄ 乙'),'cream'):'')+
       (editing?act('saveRoom',draft===-1?'确认收回':'确认摆放'):act('roomBook','街坊手册','cream'))+'</div>'+
-      '<nav class="roomZones" aria-label="房间">'+tabs+'</nav>'+
+      '<nav class="roomZones" aria-label="房间">'+tabs+
+      (editing?act('rotatePiece','转向 · '+['正','左','右'][facing],'cream')+act('resetPiece','复原','cream'):
+        canUndo?act('undoPiece','撤销','cream'):'')+'</nav>'+
       '<div class="floor"><canvas class="roomActor" aria-label="主角"></canvas>'+
       Array.from({length:10},(_,n)=>{
         const i=spots.indexOf(n+offset);
-        return '<button class="space '+(i<0?'empty':items[i])+(i===picked?' chosen':'')+'" id="space-'+n+'" aria-label="'+
+        return '<button data-angle="'+(i===picked?facing:angle(i))+'" class="space '+(i<0?'empty':items[i])+(i===picked?' chosen':'')+'" id="space-'+n+'" aria-label="'+
           (i<0?'空位 '+(n+1):names[i])+'"'+(!editing&&i<0?' disabled':'')+'>'+(i<0?(editing?'＋':''):art(items[i]))+'</button>';
       }).join('')+'</div><div class="roomTray">'+items.map((item,i)=>{
         const have=farm.owned(life,i);
@@ -170,30 +177,77 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
       on('zone-'+i,()=>{
         if(s.layout.level<level)return toast('住宅升至 '+level+' 级开放'+name,1800);
         if(i===zone)return;
-        zone=i;draft=null;room();
+        zone=i;draft=rotation=null;room();
       });
     });
     if(!editing&&s.layout.level>=2)on('changePlan',()=>{
       if(success(farm.swapRooms(life.revision))){room();toast('已保留原布置，切换至方案'+(farm.state.life.active===2?'乙':'甲'));}
     });
     if(editing){
-      $('saveRoom').disabled=draft===null;
+      $('saveRoom').disabled=!changed;
+      $('resetPiece').disabled=!changed&&rotation===null;
+      on('resetPiece',()=>{draft=rotation=null;room()});
+      on('rotatePiece',()=>{rotation=(facing+1)%3;room()});
       on('saveRoom',()=>{
-        if(draft===null||!success(farm.furnish(life.revision,picked,draft)))return;
+        if(!changed||!success(farm.furnish(life.revision,picked,destination,facing)))return;
+        previous={rev:life.revision+1,index:picked,place:source,angle:angle(picked)};
         const message=names[picked]+(draft===-1?'已收回':'已放在'+farm.rooms[zone][0]);
-        picked=draft=null;room();toast(message,1250);
+        rotation=picked=draft=null;room();toast(message,1250);
       });
       if(source!==-1)on('storePiece',()=>{draft=-1;room();});
     }else on('roomBook',()=>{back();directory();});
-    for(let n=0;n<10;n++)on('space-'+n,()=>{
-      const i=spots.indexOf(n+offset);
-      if(!editing)picked=i;
-      else if(i!==-1)return toast('这里已有'+names[i]+'，请点空位',1200);
-      draft=editing && n+offset!==source?n+offset:null;room();
+    if(!editing&&canUndo)on('undoPiece',()=>{
+      if(!success(farm.furnish(previous.rev,previous.index,previous.place,previous.angle)))return;
+      if(previous.place>=0)zone=Math.floor(previous.place/10);
+      previous=null;room();toast('已撤销上次摆放');
     });
+    function preview(n,index){
+      const i=spots.indexOf(n+offset);
+      if(i!==-1&&i!==index)return toast('这里已有'+names[i]+'，请点空位',1200);
+      picked=index;draft=n+offset===life.room[index]?null:n+offset;room();
+    }
+    const floor=$('room').querySelector('.floor');
+    for(let n=0;n<10;n++){
+      const button=$('space-'+n),i=spots.indexOf(n+offset);
+      on(button.id,()=>{
+        if(editing)return preview(n,picked);
+        if(i>=0){picked=i;draft=rotation=null;room()}
+      });
+      if(i>=0&&(!editing||i===picked))button.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0)return;
+        const id=e.pointerId;
+        button.setPointerCapture(id);
+        const bounds=floor.getBoundingClientRect();
+        let over=null;
+        const clear=()=>{over?.classList.remove('freeSpot','takenSpot');over=null};
+        button.onpointermove=ev=>{
+          if(ev.pointerId!==id)return;
+          const scale=bounds.width/floor.offsetWidth;
+          button.style.translate=(ev.clientX-e.clientX)/scale+'px '+(ev.clientY-e.clientY)/scale+'px';
+          clear();
+          const x=Math.floor((ev.clientX-bounds.x)*5/bounds.width);
+          const y=Math.floor((ev.clientY-bounds.y)*2/bounds.height);
+          if(x<0||x>=5||y<0||y>=2||5*y+x===n)return;
+          over=$('space-'+(5*y+x));
+          over.classList.add(over.classList.contains('empty')?'freeSpot':'takenSpot');
+        };
+        button.onpointercancel=()=>{clear();button.style.translate='';button.onpointermove=null};
+        button.onpointerup=ev=>{
+          if(ev.pointerId!==id)return;
+          button.onpointercancel();
+          if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<7)return;
+          const r=floor.getBoundingClientRect();
+          const x=(ev.clientX-r.x)/r.width,y=(ev.clientY-r.y)/r.height;
+          room();
+          if(x<0)return toast('请留出门口通道');
+          if(x>=1||y<0||y>=1)return toast('请放在房间地板内');
+          preview(Math.floor(x*5)+5*Math.floor(y*2),i);
+        };
+      };
+    }
     items.forEach((_,i)=>on('piece-'+i,()=>{
       if(!farm.owned(life,i))return toast('完成'+farm.residents[people[i-3]].name+'的好感故事后获得',1700);
-      picked=i;draft=null;room();
+      picked=i;draft=rotation=null;room();
     }));
     tick();
   }

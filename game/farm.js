@@ -483,7 +483,9 @@
   const openSpot=(s,n)=>count(n)&&n<rooms.length*10&&rooms[Math.floor(n/10)][1]<=s.layout.level;
   function validLife(s){
     const l=s.life;
-    if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'other')?['other','active']:[])])
+    if(l&&has(l,'turns')&&(!Array.isArray(l.turns)||l.turns.length!==12||
+      !l.turns.every((v,i)=>[0,1,2].includes(v)&&(!v||((i<6||has(l,'other'))&&owned(l,i%6))))))return false;
+    if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'turns')?['turns']:[]),...(l&&has(l,'other')?['other','active']:[])])
         || (has(l,'other')&&(s.layout.level<2||![1,2].includes(l.active)||!Array.isArray(l.other)||l.other.length!==6
           ||new Set(l.other.filter(n=>n!==-1)).size!==l.other.filter(n=>n!==-1).length
           ||!l.other.every((n,i)=>n===-1||(openSpot(s,n)&&owned(l,i))))) || !count(l.revision) || !sameKeys(l.friends,people)
@@ -524,14 +526,20 @@
       return change(bond(s,id,0,{choice:value}));
     return reject('这段故事还不能继续，请查看街坊手册。');
   }
-  function furnish(s,now,revision,index,place){
+  function furnish(s,now,revision,index,place,angle){
     const l=s.life,room=l.room.slice();
     if(revision!==l.revision || !count(index) || index>=room.length || !owned(l,index))
       return reject('请重新选择已有的家具。');
-    if(room[index]===place || (place!==-1 && (!openSpot(s,place)||room.includes(place))))
-      return reject('请另选一个空位。');
-    room[index]=place;
-    return change({...s,life:{...l,revision:revision+1,room}});
+    const turns=l.turns?.slice()||Array(12).fill(0),slot=index+(l.active===2?6:0);
+    if(angle===undefined)angle=turns[slot];
+    if(![0,1,2].includes(angle)||(room[index]===place&&turns[slot]===angle))
+      return reject('请先移动或旋转家具。');
+    if(place!==-1&&(!openSpot(s,place)||room.some((n,i)=>i!==index&&n===place)))
+      return reject('请另选开放房间内的空位。');
+    room[index]=place;turns[slot]=angle;
+    const life={...l,revision:revision+1,room};
+    if(turns.some(Boolean))life.turns=turns;else delete life.turns;
+    return change({...s,life});
   }
 
   function addWorkshops(s) {
@@ -1398,7 +1406,7 @@
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
     rooms:freeze(rooms),swapRooms:revision=>transact(swapRooms,revision),
-    furnish:(revision,index,place)=>transact(furnish,revision,index,place),
+    furnish:(revision,index,place,angle)=>transact(furnish,revision,index,place,angle),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     avenue,operate:(id,stamp)=>transact(operate,id,stamp),
     flowers:(...args)=>transact(flowers,...args),flowerTime,fairPhase,

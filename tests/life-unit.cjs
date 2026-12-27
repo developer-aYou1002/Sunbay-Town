@@ -120,3 +120,11 @@ test('二级住宅开放厨房第一个格位，拒绝未扩建的卧室和阳�
   assert.equal(f.state.life.room[0],10);
   for(const n of [10,20,30,40])no(()=>f.furnish(1,1,n));
 });
+test('方向分方案保存，越界旋转与过时编辑不提交',()=>{
+  const {f,no,deny}=fixture();
+  no(()=>f.furnish(0,0,1,3));deny(()=>f.furnish(0,0,1,1));
+  ok(f.furnish(0,0,1,1));no(()=>f.furnish(0,0,2,2));
+  ok(f.swapRooms(1));ok(f.furnish(2,0,12,2));ok(f.load());
+  assert.equal(f.state.life.turns[0],1);assert.equal(f.state.life.turns[6],2);
+  ok(f.swapRooms(3));assert.equal(f.state.life.room[0],1);
+});

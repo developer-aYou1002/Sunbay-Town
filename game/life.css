@@ -77,3 +77,12 @@ html:not(.quiet) #play.atHome:before,html:not(.quiet) #room{animation:enterParlo
 .roomZones button{border-radius:36px;font-size:28px;padding:13px 27px;min-width:140px}
 #play.atHome #toast{top:25%;bottom:auto}
 .roomZones button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #fff5b5,0 4px #953e0c}
+
+.space{touch-action:none}
+.space[data-angle="1"] canvas{transform:translateX(-50%) perspective(600px) rotateY(-38deg)}
+.space[data-angle="2"] canvas{transform:translateX(-50%) perspective(600px) rotateY(38deg)}
+.space[style*="translate:"]{z-index:4;opacity:.86}
+.roomZones button:disabled{opacity:.72}
+
+.floor .freeSpot{background:#a6ed77a6;outline:6px solid #528c1f}
+.floor .takenSpot{background:#eb755f99;outline:6px dashed #a22d1a}
