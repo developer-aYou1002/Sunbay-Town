@@ -413,11 +413,11 @@
     if(feet.y>limit){cam.y+=(feet.y-limit)/zoom();keepInBounds()}
     dirty=true;
   }
-  function delivered(items){
+  function delivered(items,amount=0){
     if(items.includes('egg'))feeding=true;
     for(const item of items){
       const station=Farm.recipes[item]?.station;
-      if(station)deliveries.set(station,{item,until:performance.now()+9000});
+      if(station)deliveries.set(station,{item,amount,until:performance.now()+9000});
     }
     dirty=true;
   }
@@ -554,7 +554,8 @@
       c.fillStyle='#80bd1f';c.fillRect(-57,19,114*clamp(1-left/(1000*Farm.recipes[job.item].seconds),0,1),6);
     }else if(deliveries.get(id)?.until>performance.now()){
       sprite(c,deliveries.get(id).item,-49,21,43,43);
-      c.fillStyle='#245831';c.fillText('已入库',20,1);
+      c.fillStyle='#245831';const amount=deliveries.get(id).amount;
+      c.fillText(amount>0?'+'+amount:'已入库',20,1,100);
     }else if(id==='glass'&&Farm.garden(Farm.state).pots.some(p=>p&&Farm.ripens(p)<=Date.now())){
       c.fillText('鲜花可采',0,1);
     }else c.fillText(name,0,1);

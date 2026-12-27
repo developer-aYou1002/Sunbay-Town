@@ -103,6 +103,18 @@ const [engine,out]=process.argv.slice(2);
    }
    await tap('neighbors','enterHome');assert.equal(await p.locator('.roomActor').getAttribute('data-suit'),hero+'-star');await tap('leaveRoom');
    await hit('bridge');await tap('street');await snap(hero+'-station');await tap('returnYard');
+   if(hero==='girl'){
+     await tap('pets','choose-cat');await p.fill('#petName','小桃');await tap('adoptPet','petDone');
+   }else await p.emulateMedia({reducedMotion:'reduce'});
+   await resume();
+   const wheat=(await state()).inventory.wheat;
+   await tap('neighbors','meet-carpenter','talk','story','give');
+   const now=await state();
+   assert.equal(now.pet.follow,true);assert.equal(now.outfit,'star');
+   assert.equal(now.life.friends.carpenter.step,hero==='girl'?1:2);
+   if(hero==='girl')assert.equal(now.inventory.wheat,wheat-2);
+   assert.match(await p.locator('.speech').innerText(),/交付.*余.*好感/);
+   await snap(hero+'-receipt');await tap('close');
    const before=await state();await resume();assert.deepEqual(await state(),before);
  }
  assert.deepEqual(errors,[]);console.log('PASS',engine);

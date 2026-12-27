@@ -107,7 +107,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
         close();select(item);scene.reset();toast('备好'+name+'，点左侧「街坊」再来');return;
       }
       if(!success(farm.visit(id,action,s.life.revision,gift?day:f.step)))return;
-      chat(id,gift?'“'+giftThanks[id]+'”　好感 +2':'“'+label+'，这就齐了！”　好感 +1');
+      chat(id,gift?'“'+giftThanks[id]+'”　好感 +2':'交付'+name+' × '+n+'，余 '+farm.state.inventory[item]+'　好感 +1');
     });
     refresh(()=>offer(id,action));
   }
