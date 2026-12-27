@@ -31,3 +31,29 @@
 #panel.saves #content .saveLine button{flex:none}
 #content .saveLine .primary,#content .saveLine .sub{min-height:82px}
 #panel.options .small{min-height:78px}
+
+/* 横屏院落。点击区按安全区扣除后的真实缩放换算，画面仍用世界坐标。 */
+#hud:not(.away) :is(#foldYard,#settings,#focus,#wardrobe,#order,#neighbors,#festival,#pets,#hint,.square,.seed){
+  min-height:var(--hit);min-width:var(--hit)
+}
+#hud:not(.away) .resources{top:18px;right:20px;gap:12px}
+#hud:not(.away) .circle{background:linear-gradient(#fffdf0,#ffefc7);border:4px solid #a9672e;box-shadow:0 6px #8b512a}
+#hud:not(.away) #money,#gems{height:67px;padding:0 22px 0 0;gap:10px;min-width:156px;color:#693b20}
+#gems{position:absolute;left:316px;top:calc(var(--hit) + 38px);min-width:115px;gap:4px;height:52px;font-size:26px;padding-right:10px;display:flex;align-items:center;border:4px solid #83482d;background:#fff5dc;box-shadow:0 4px #72432c;border-radius:48px;justify-content:space-evenly}
+#gems:before{content:'';width:48px;height:41px;background:conic-gradient(from 30deg,#46bdb5,#70e6fa,#398fd2,#28659b,#43bbc9,#d6ffff,#46bdb5);clip-path:polygon(22% 0,78% 0,100% 34%,50% 100%,0 34%)}
+#hud.away #gems{display:none}
+#hud:not(.away) #pets{top:calc(var(--hit) + 33px);right:20px}
+#hud:not(.away) #foldYard{left:314px;top:18px;padding:24px}
+#hud:not(.away) #hint{max-width:calc(100% - 900px);background:linear-gradient(#66502cec,#402c18e8);top:18px}
+#hud:not(.away) #hint:before{background:linear-gradient(#b9e38c,#77bf63);color:#264723}
+#hud:not(.away) #wardrobe{top:111px;left:161px;min-width:135px}
+#hud:not(.away) #order{top:231px}
+#hud:not(.away) #festival{top:452px;bottom:auto}
+#hud:not(.away) #neighbors{bottom:164px;padding:5px 0}
+#hud.compact:not(.away) #festival{top:278px}
+#hud:not(.away) .seed[aria-pressed=true]{background:linear-gradient(#e6f9aa,#abd961);box-shadow:inset 0 0 0 5px #fbffd2,inset 0 -9px #87ba4f,0 4px #674229}
+#hud:not(.away) .seed[aria-pressed=true]:before{background:#e6f9aa}
+#hud.compact:not(.away) #order{top:162px;min-height:var(--hit)}
+#hud.compact:not(.away) #order .neighbor{display:none}
+#hud.compact:not(.away) #order{padding:8px 4px 12px;justify-content:center}
+#hud.compact:not(.away) #order small{font-size:21px;white-space:nowrap}

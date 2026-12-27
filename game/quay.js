@@ -39,15 +39,16 @@
       if(district)return park.center(id);
       if(id==='owner')return {x:level('tailor')===2?1012:1116,y:639};
       if(id==='tailor')return {x:1270,y:646};
-      if(id==='fish')return fitTag(bank,80);
+      if(id==='fish')return fitTag(bank,95,false,true);
       if(id==='bridge')return Farm.state.layout.court?{x:1250,y:302}:{x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
       if(place)return {x:place.x,y:place.y-(place.r||0)};
     }
     function hit(p){
       if(!visitor){
-        if(Math.abs(p.x-center('fish').x)<110 && Math.abs(p.y-bank.y)<51)return 'fish';
-        if(Math.abs(p.x-bridge.x)<120 && Math.abs(p.y-154)<46 ||
+        if(Math.abs(p.x-center('fish').x)<110 && Math.abs(p.y-center('fish').y)<51)return 'fish';
+        if(Farm.state.layout.court&&Math.abs(p.x-1250)<105&&Math.abs(p.y-302)<38 ||
+            Math.abs(p.x-bridge.x)<120 && Math.abs(p.y-154)<46 ||
             YardPaths.crosses(H.bridge,p,p) ||
             Farm.state.town.bridge && p.x>1440&&p.x<1610&&p.y>78&&p.y<229)return 'bridge';
         return;
@@ -225,7 +226,8 @@
       oval(c,bank.x-75,bank.y,34,33,'#75451c');
       oval(c,bank.x-75,bank.y,31,30,'#fff6cb');
       sprite(c,'fish',bank.x-75,bank.y+18,54);
-      sign(c,bridge.x,154,town.bridge?'逛集市 ›':inventory.pancake?'送午餐！':'修旧桥 ›');
+      const mark=Farm.state.layout.court?center('bridge'):{x:bridge.x,y:154};
+      sign(c,mark.x,mark.y,town.bridge?'逛集市 ›':inventory.pancake?'送午餐！':'修旧桥 ›');
     }
     function parade(c,t){
       const elapsed=trip.elapsed+=Math.max(0,Math.min(t-trip.last,80));

@@ -119,9 +119,13 @@
   const pointers = new Map();
   // 画面仍按中景取景，地标在缺口屏避开安全边距和底栏。绘制与点击共用同一坐标。
   let margins;
-  function fitTag(p,half,workshop=false){
+  function fitTag(p,half,workshop=false,river=false){
     const {left,right,bottom,scale}=margins;
     const q=screen(p),z=zoom();
+    if(river&&q.y>=-4&&q.x<right+50){
+      const low=margins.top+(q.x>right-460*scale?237:131)*scale+31*z;
+      if(q.y<low)return {x:p.x+(clamp(q.x,left+half*z+4,right-half*z-4)-q.x)/z,y:p.y+(low-q.y)/z};
+    }
     const side=workshop&&q.y>bottom-405*scale?207*scale:0;
     const bar=q.x<(left+right)/2?198:168;
     // 只微调靠边名牌，平移时不能把画外建筑的牌子钉在屏幕上。
@@ -267,7 +271,7 @@
     const width=w-left-parseFloat(safe.paddingRight), height=h-top-parseFloat(safe.paddingBottom);
     const s=Math.min(width/1330,height/850);
     margins={top,left,right:left+width,bottom:top+height,scale:s};
-    ui.style.cssText='left:'+left+'px;top:'+top+'px;width:'+width/s+'px;height:'+height/s+'px;transform:scale('+s+')';
+    ui.style.cssText='left:'+left+'px;top:'+top+'px;width:'+width/s+'px;height:'+height/s+'px;transform:scale('+s+');--hit:'+Math.max(78,Math.ceil(44/s))+'px';
     cancel();keepInBounds();
   }
   function garden(c){

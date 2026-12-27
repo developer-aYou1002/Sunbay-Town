@@ -31,7 +31,7 @@ fs.mkdirSync(out,{recursive:true});
     assert.deepEqual(await state(),before);
   };
   async function fit(bounds,name){
-    const bad=await page.evaluate(([w,h,l,r,b,t])=>{
+    const bad=await page.evaluate(([w,h,l,r,b,t,name])=>{
       const targets=document.querySelector('#shade').hidden?
         '#hud button,#money,#tray,#room button,#titleMenu button':'#heading,#panel,#panel button';
       const bad=[],buttons=[];
@@ -43,6 +43,7 @@ fs.mkdirSync(out,{recursive:true});
         // 头像与经验条构成 L 形按钮，衣橱在经验条下方的透明角。分别检查可见区域与实际命中。
         if(!e.disabled&&document.elementFromPoint(a.x+a.width/2,a.y+a.height/2)?.closest('button')!==e)
           bad.push('中心被遮 '+e.id);
+        if(name==='小院'&&(a.width<43.99||a.height<43.99))bad.push('热区 '+e.id);
         if(e.id==='profile'){
           for(const part of e.children)buttons.push([e.id,part.getBoundingClientRect()]);
           continue;
@@ -54,7 +55,7 @@ fs.mkdirSync(out,{recursive:true});
         buttons.push([e.id,a]);
       }
       return bad;
-    },bounds);
+    },[...bounds,name]);
     assert.deepEqual(bad,[],name);
   }
   try{
