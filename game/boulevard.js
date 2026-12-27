@@ -90,9 +90,14 @@
       }
       c.restore();
     }
+    function building(c,id,x,y,w,t=0){
+      const l=TownArt.rank(id,3);
+      TownArt.paint(c,id,l,x,y,w*[.74,.87,1,1.02,1.07][l-1],t,{reduced});
+      if(l===3&&id!=='tram')frontage(c,id,x,y);
+    }
     function postcard(c){
       c.drawImage(images.meadow,484,120,860,440,0,0,860,440);
-      sprite(c,'coach',442,356,383);frontage(c,'coach',442,356);
+      building(c,'coach',442,356,383);
       sprite(c,'shuttle',670,390,213);sprite(c,'tourists',349,421,150);
       const cv=document.createElement('canvas'),s=Farm.state;
       TownOutfits.show(cv,s.hero,Farm.outfit(s));
@@ -117,6 +122,7 @@
         c.fillStyle='#ffdb90';c.fillRect(x,195,4,27);
       }
       c.fillStyle='#fff1a5';c.fillRect(833,199,528,5);
+      building(c,'tram',540,217,153,t);
       const u=reduced ? .5 : ((t-railTime)%13500)/13500;
       const ease=v=>v*v*(3-2*v);
       train=u<.32?right+148-(right+148-980)*ease(u/.32):
@@ -167,9 +173,8 @@
           const age=reduced?1:Math.min(1,(t-began)/850);
           const rise=i===a.stage-1?1+.11*Math.sin(age*Math.PI*2)*(1-age):1;
           shade(c,x,y-27,w*.54,w*.15);
-          sprite(c,id,x,y,w*rise);
-          frontage(c,id,x,y);
-          if(id==='coach'){
+          building(c,id,x,y,w*rise,t);
+          if(id==='coach'&&TownArt.rank(id,3)===3){
             shade(c,1414,484,76,18);sprite(c,'shuttle',1414,496,151);
           }
           if(id==='nursery'&&a.readyAt&&a.readyAt<=Date.now())sprite(c,'wheatRipe',x+108,y-9,85);

@@ -43,6 +43,11 @@
   function icons(el=document){
     for (const a of el.querySelectorAll('canvas[data-art]')){
       const id=a.dataset.art;
+      if(Farm.state&&Farm.projects.some(project=>project.id===id)){
+        a.width=a.height=224;
+        TownArt.paint(a.getContext('2d'),id,TownArt.rank(id,3),112,204,187,0,{reduced:true});
+        continue;
+      }
       if(Farm.state&&ProductionArt.frames[id]){
         const level=Farm.tiersOf(Farm.state,id)||1;
         window.Qingwan.portrait(a,id,level);continue;

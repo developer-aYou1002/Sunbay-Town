@@ -99,11 +99,19 @@ const [engine,out]=process.argv.slice(2);
  Object.assign(cafe.garden,{rev:6,wraps:[2,1]});
  await seed(cafe);
  const district=['bridge','tailor','flowers','lodging','fountain'];
- for(const l of [1,2,3,4,5]){
-   for(const id of district)await tryOn(id,l);
+ for(const l of [1,2,3,4,5,0]){
+   if(l===1||l===5||!l){
+     for(const [i,id] of ['home','mill','coop','stove','stall','glass','warehouse'].entries())
+       await tryOn(id,l||[3,5,1,2,4,5,2][i]);
+     for(const [area,y] of [['north',504],['farm',1020]]){
+       await p.evaluate(y=>Qingwan.focus({x:852,y},.79),y);
+       await p.waitForTimeout(180);await shot(area+'-'+(l||'mixed'));
+     }
+   }
+   for(const [i,id] of district.entries())await tryOn(id,l||[2,5,3,1,4][i]);
    await p.evaluate(()=>Qingwan.focus({x:1320,y:323},1.6));
-   await shot('bridge-'+l);await visit('bridge');await p.locator('#returnYard').waitFor();
-   await p.waitForTimeout(450);await shot('market-'+l);
+   await shot('bridge-'+(l||'mixed'));await visit('bridge');await p.locator('#returnYard').waitFor();
+   await p.waitForTimeout(450);await shot('market-'+(l||'mixed'));
    if(l===5){
      await visit('owner');await tap('seeRack','fit-breeze','wish','leaveShop');
      await visit('stall');await tap('glassPlan','pinBundle','bundle-1','close');
@@ -112,6 +120,25 @@ const [engine,out]=process.argv.slice(2);
    }
    await tap('returnYard');await p.locator('#settings').waitFor();
  }
+ cafe.town.sown=cafe.town.bought=3;
+ cafe.street={stage:6,readyAt:0,trays:2,supplied:1,trips:1,shipments:1};
+ await seed(cafe);
+ const full=await read();
+ const projects=await p.evaluate(()=>Farm.projects.map(o=>o.id));
+ assert.equal(projects.length,6);
+ for(const l of [1,2,3,4,5,0]){
+   for(const [i,id] of projects.entries())await tryOn(id,l||[4,1,5,2,3,5][i]);
+   await visit('bridge');await tap('street');await p.waitForTimeout(740);
+   await shot('avenue-'+(l||'mixed'));
+   assert.equal(await p.evaluate(()=>Farm.street(Farm.state).stage),6);
+   for(const id of projects){
+     await visit(id);await tap('streetBack');
+   }
+   await tap('returnYard');await p.locator('#settings').waitFor();
+ }
+ assert.deepEqual(JSON.parse(await read()).street,JSON.parse(full).street);
+ await p.reload();await tap('continueFarm');
+ assert.equal(await p.evaluate(()=>TownArt.plans.every(o=>TownArt.rank(o.id,0)===0)),true);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

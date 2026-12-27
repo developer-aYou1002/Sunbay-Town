@@ -3,7 +3,7 @@ window.DistrictArt=(()=>{
   const art=TownArt;
   const images={};
   const atlases=['coop','mill','home'];
-  const files=["bakery.webp","flora.webp","plaza.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
+  const files=["bakery.webp","flora.webp","plaza.webp","foundations.webp","stops.webp","transit.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
   function init(all){Object.assign(images,all);for(const name of files)images[name.slice(0,-5)]=all[name]}
   function band(c,img,lo,hi,alpha){
     const h=120*img.height/img.width;
@@ -205,5 +205,26 @@ window.DistrictArt=(()=>{
       else if(l>=4)oval(c,x,-24+(reduced?4:t/130%8),1.2,2,'#acfdff');
     });
   });
+  const route={
+    nursery:[[18,25,388,368],[9,34,387,359],[0,838,417,376],[2,60,413,332]],
+    cafe:[[438,2,379,403],[430,20,386,364],[423,30,406,366],[837,1,416,402]],
+    coach:[[836,36,409,367],[845,52,398,332],[1,451,412,351],[417,415,412,393]],
+    depot:[[10,437,407,341],[5,465,402,315],[833,443,421,363],[0,842,415,391]],
+    tram:[[425,434,407,379],[422,461,406,296],[424,852,405,375],[835,826,419,409]],
+    solar:[[898,475,300,299],[838,428,416,362],[832,822,422,391],[837,830,417,420]]
+  };
+  for(const [id,[one,two,four,five]] of Object.entries(route)){
+    art.register(id,(c,l,t,{reduced})=>{
+      if(l===1)frame(c,'foundations',one);
+      if(l===2)frame(c,'stops',two);
+      if(l===3){
+        if(id==='tram')frame(c,'stops',[0,830,414,400]);
+        else frame(c,'station',Boulevard.frames[id]);
+      }
+      if(l===4)frame(c,['nursery','solar','tram'].includes(id)?'foundations':'transit',four);
+      if(l===5)frame(c,id==='tram'?'stops':'transit',five);
+      if(l>=4)light(c,0,-23,8,reduced?.6:.6+.24*Math.sin(t/400),'#92fffb');
+    });
+  }
   return {served,files,init,home,drawHome};
 })();

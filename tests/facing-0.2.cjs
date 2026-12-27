@@ -13,6 +13,8 @@ if(out)fs.mkdirSync(out,{recursive:true});
 async function run(browser,hero){
   const page=await browser.newPage({viewport:{width:1560,height:915},offline:true});
   page.setDefaultTimeout(7800);
+  // 首载包含全镇图集，单独等待资源，不放宽动作和转身时限。
+  page.setDefaultNavigationTimeout(30000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
