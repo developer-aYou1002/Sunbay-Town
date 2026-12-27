@@ -57,6 +57,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     market.destination(s.town.vendor&&!s.town.fountain?'fountain':'lodging');
   }
   function chat(id,message=''){
+    if(!scene.abroad())SunbayDay.listen(id,scene.inside());
     const s=farm.state,{life}=s,f=life.friends[id],p=farm.residents[id];
     const {day,phase,period}=farm.sky();
     const line=message||(f.choice?'“上次送你的'+p.reward+'，找到喜欢的位置了吗？”':'“'+schedule[id][phase][1]+'”');

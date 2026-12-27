@@ -390,6 +390,10 @@
   const marker=s=>fitTag(s.id==='coop'?{x:s.x,y:s.y-37}:s.id==='stove'?{x:s.x-22,y:s.y-27}:{x:s.x,y:s.y-12},100,true);
   const nameplate=s=>fitTag({x:s.x,y:s.base+10},83,true);
   function siteCenter(id){
+    if(Farm.residents[id]&&!quay.abroad()){
+      const actor=SunbayDay.center(id,quay.inside());
+      return actor?screen(actor):null;
+    }
     const publicPlace=quay.center(id);
     if(publicPlace)return screen(publicPlace);
     const s=buildings.find(s=>s.id===id);
@@ -1048,7 +1052,7 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    feeding=false;deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
+    SunbayDay.resume();feeding=false;deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }

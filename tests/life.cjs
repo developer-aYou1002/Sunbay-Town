@@ -106,6 +106,13 @@ fs.mkdirSync(out,{recursive:true});
     assert.equal((await state()).life.room[5],-1);
     await hit('home');await tap('piece-5','space-0','saveRoom','leaveRoom');
     await hit('bridge');
+    const walk=await page.evaluate(()=>{
+      const time=Farm.sky().next-5200;
+      const walkers=SunbayDay.locals(Farm.state,true,time,false);
+      const stopped=SunbayDay.locals(Farm.state,true,time,true);
+      return [walkers.map(a=>a.id),walkers.every(a=>a.mode==='walk'),stopped.every(a=>a.mode!=='walk')];
+    });
+    assert.deepEqual(walk,[['vendor','baker'],true,true]);
     for(let i=0;i<4;i++){
       if(i)await advance(75000);
       if(i===1 || i===3){

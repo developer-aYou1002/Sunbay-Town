@@ -26,26 +26,65 @@
       ['楼下醒面','揉好的面团得睡一晚。你也早点休息呀。']
     ]
   };
+  // 同一日历推导出位置，切回场景无需创建计时器。每时段末沿广场通道前往下一个地点。
   const spots={
-    vendor:[[590,598],[681,584],[286,570],[996,514]],
-    baker:[[1452,462],[282,570],[983,505],[1452,462]]
+    vendor:[[647,562],[681,584],[285,566],[966,550]],
+    baker:[[1452,462],[284,552],[932,506],[1452,462]]
   };
-  function locals(s,market){
-    const {phase}=Farm.sky(),home=s.layout.sites.home;
-    // 紧凑旧院的入口在右下角，木匠站到门阶另一侧，留出通行触点。
-    const porch=[home.x+(s.layout.court?127:-127),home.y+108];
-    const yard=[porch,[1158,289],[1034,317],porch];
+  const between=(a,b,u)=>a+(b-a)*u;
+  let conversation=null;
+  function locals(s,market,now=Date.now(),still=SunbayComfort.reduced){
+    const {phase,next}=Farm.sky(now),home=s.layout.sites.home;
+    const porch=[home.x+(s.layout.court?139:-139),home.y+118];
+    const yard=[porch,[1119,343],[1007,370],porch];
     return (market?['vendor','baker']:['carpenter']).filter(id=>Farm.met(s,id)).map(id=>{
-      const [x,y]=market?spots[id][phase]:yard[phase];
-      return {x,y,id};
+      if(conversation?.id===id)return conversation;
+      const points=market?spots[id]:yard;
+      const [a,b]=points[phase],[X,Y]=points[(phase+1)%4];
+      const elapsed=75000-(next-now);
+      const span=id==='baker'?14000:10500;
+      const travel=elapsed>75000-span&&!still&&(a!==X||b!==Y);
+      const resting=phase===3||id==='vendor'&&phase===1;
+      const mode=travel?'walk':resting?'rest':'work';
+      const lane=id==='baker'?649:568;
+      const route=[[a,lane],[X,lane]];
+      // 店铺前的摊主独占柜台，面点师绕过喷泉底部，从店门上方通过。
+      if(id==='baker'){
+        if(a>1040)route.splice(0,1,[a,495],[950,495],[907,lane]);
+        if(X>1040)route.splice(-1,1,[907,lane],[950,495],[X,495]);
+      }
+      const via=market?route:[[914,434]];
+      const path=[[a,b],...via,[X,Y]];
+      let x=a,y=b,left=a>836;
+      if(travel){
+        const lens=path.slice(1).map(([u,v],i)=>Math.hypot(u-path[i][0],v-path[i][1]));
+        let distance=(1-(next-now)/span)*lens.reduce((u,v)=>u+v,0);
+        for(const [i,length] of lens.entries()){
+          if(distance>length||!length){distance-=length;continue}
+          const [u,v]=path[i],[U,V]=path[i+1];
+          x=between(u,U,distance/length);y=between(v,V,distance/length);
+          left=U<u;break;
+        }
+      }
+      return {x,y,id,mode,left};
     });
+  }
+  function listen(id,market){
+    if(conversation?.id===id)return;
+    const a=locals(Farm.state,market).find(p=>p.id===id);
+    conversation=a?{...a,mode:'talk'}:null;
+  }
+  function resume(){conversation=null}
+  function center(id,market){
+    const a=locals(Farm.state,market).find(p=>p.id===id);
+    if(a)return {x:a.x,y:a.y-64};
   }
   function hit(p,market){
     return locals(Farm.state,market).find(a=>Math.abs(a.x-p.x)<48 && p.y<=a.y+6 && p.y>a.y-159)?.id;
   }
   function approach(id){
     const next=locals(Farm.state,true).find(p=>p.id===id);
-    if(next?.x===681)return {x:920,y:696};
+    if(next&&next.x>610&&next.x<765)return {x:920,y:696};
     if(next?.x>1400)return {x:995,y:672};
     if(next)return {x:next.x+(next.x<836?113:-113),y:680};
   }
@@ -57,10 +96,27 @@
     const here=locals(Farm.state,market);
     const nearest=actor&&here.reduce((best,a)=>!best||
       Math.hypot(actor.x-a.x,actor.y-a.y)<Math.hypot(actor.x-best.x,actor.y-best.y)?a:best,null);
-    for(const {x,y,id} of here){
+    for(const {x,y,id,mode,left} of here){
       const ready=Farm.canVisit(Farm.state.life.friends[id]);
       shade(c,x,y,48,15);
-      sprite(c,id+'Body',x,y,96,142+(reduced?0:Math.sin(t/570+x)*1.8),x>900);
+      const walking=mode==='walk',rest=mode==='rest',clock=reduced?0:t;
+      const bob=walking?Math.abs(Math.sin(clock/115))*6:0;
+      c.save();c.translate(x,y-bob);
+      if(walking)c.rotate(Math.sin(clock/115)*.037);
+      if(rest)c.rotate(left?-.043:.043);
+      sprite(c,id+'Body',0,0,96,142+(reduced?0:Math.sin(clock/570+x)*1.8),left);
+      c.restore();
+      if(!walking&&mode!=='talk'){
+        const dx=x+(left?-39:39),lift=reduced?0:Math.sin(clock/390)*4;
+        if(rest){
+          c.save();c.fillStyle='#fff8d2';c.font='bold 23px sans-serif';
+          c.fillText('z',dx,y-134+lift);c.fillText('Z',dx+11,y-153+lift);c.restore();
+        }else if(id==='carpenter'){
+          c.save();c.translate(dx,y-62+lift);c.rotate(-.4+lift*.09);
+          c.fillStyle='#a15d30';c.fillRect(-3,-18,7,31);
+          c.fillStyle='#56757c';c.fillRect(-13,-22,26,11);c.restore();
+        }else sprite(c,id==='vendor'?'cosmos':'pancake',dx,y-47+lift,42);
+      }
       const distance=actor?Math.hypot(actor.x-x,actor.y-y):Infinity;
       if(distance>300)greetings.delete(id);
       if(nearest?.id===id&&!actor.task&&distance<210&&!greetings.has(id))greetings.set(id,t);
@@ -112,5 +168,5 @@
     }
     c.restore();
   }
-  window.SunbayDay={frames,schedule,hit,approach,draw,light};
+  window.SunbayDay={frames,schedule,listen,resume,locals,center,hit,approach,draw,light};
 })();

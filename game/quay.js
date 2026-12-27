@@ -53,10 +53,14 @@
         return;
       }
       if(district)return park.hit(p);
-      const who=SunbayDay.hit(p,true);
-      if(who)return who;
       const grand=level('tailor')===2;
       if(Math.abs(p.x-center('owner').x)<58&&p.y>550&&p.y<738)return 'owner';
+      // 名牌与核心入口优先，居民经过时也能直接打开商铺。
+      for(const o of places){
+        if(Math.abs(p.x-o.x)<84&&(Math.abs(p.y-o.y+o.r)<40||Math.abs(p.y-o.y-25)<35))return o.id;
+      }
+      const who=SunbayDay.hit(p,true);
+      if(who)return who;
       if(p.y>548&&p.y<785&&p.x>(grand?948:1052)&&p.x<(grand?1566:1404))return 'tailor';
       return places.find(o=>Math.abs(o.x-p.x)<o.width*.52 &&
         p.y>=o.y-o.width*.94 && p.y<=o.y+65)?.id;
