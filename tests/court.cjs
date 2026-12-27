@@ -51,7 +51,7 @@ const [engine,out]=process.argv.slice(2);
  assert(await p.locator('#applyEdit').isDisabled());await tap('cancelEdit');
  await p.evaluate(()=>{
    const s=structuredClone(Farm.state);
-   Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
+   Object.assign(s.inventory,{egg:2,flour:2});Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
     unlocks:{orders:true,expansion:true},order:{id:2,client:'面点师',items:{wheat:2,carrot:2},coins:24,xp:5}});
    s.plots=Array.from({length:13},(_,i)=>i%6===5?null:{crop:['wheat','carrot','tomato'][Math.floor(i/4)%3],plantedAt:Date.now()-90000});
    s.town.bridge=true;s.garden={stage:2,rev:2,coupon:false,pots:Array(3).fill(null),gifts:3,stems:[0,0,0],delivered:0,wraps:[0,0]};
@@ -74,11 +74,17 @@ const [engine,out]=process.argv.slice(2);
  assert.deepEqual((await state()).life,prior);
  await slide([720,260]);await tap('rotatePiece');await snap('05-rotation');
  await tap('saveRoom');assert.equal((await state()).life.turns[0],1);
+ await tap('sit');assert.equal(await p.locator('.roomActor').getAttribute('data-anchor'),'space-9');
+ await tap('sit');
  await tap('undoPiece');assert.deepEqual((await state()).life.room,prior.room);
  assert.equal((await state()).life.turns,undefined);
  await tap('zone-1','piece-1','space-4','saveRoom','zone-2');
  assert.equal(await p.locator('#room').getAttribute('aria-label'),'厨房');
- assert.equal((await state()).life.room[1],14);await snap('05-kitchen');await tap('zone-0');
+ assert.equal((await state()).life.room[1],14);await snap('05-kitchen');
+ const pantry=(await state()).inventory;
+ await tap('cookHere','startGame','pauseGame','leaveGame');
+ assert.deepEqual((await state()).inventory,pantry);
+ await tap('zone-0');
  await tap('changePlan','piece-0','space-8','saveRoom','changePlan');
  assert.equal((await state()).life.room[0],1);await tap('leaveRoom');await resume();
  await hit('home');await tap('changePlan');assert.equal((await state()).life.room[0],8);await tap('leaveRoom');
@@ -97,7 +103,7 @@ const [engine,out]=process.argv.slice(2);
  await tap('design','looks');await snap('11-looks');await tap('terrace1','design','looks','skin1');
  assert.equal((await state()).layout.level,3);await resume();await snap('12-red');
  await tap('design','looks','skin3');await resume();await snap('13-manor');
- await hit('home');await tap('zone-2');await snap('13-bedroom');
+ await hit('home');await tap('zone-2','rest');await snap('13-bedroom');
  await tap('zone-3','piece-2','space-9','saveRoom');await snap('13-balcony');
  await tap('leaveRoom');await resume();
  assert.equal((await state()).life.room[2],39);

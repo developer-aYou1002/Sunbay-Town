@@ -137,6 +137,80 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     $('room').hidden=true;$('room').replaceChildren();$('play').classList.remove('atHome');
     $('hud').hidden=false;$('toast').hidden=true;scene.exitHouse();update();
   }
+  // 坐标跟随家具所在的格子。睡眠和落座只改变当前姿势，离开时即结束。
+  function dailyRoom(s,zone,offset){
+    const floor=$('room').querySelector('.floor'),actor=floor.querySelector('.roomActor');
+    const seat=[0,3].map(i=>s.life.room[i]-offset).find(n=>n>=0&&n<10);
+    let mode='';
+    function pose(action,n){
+      if(mode===action)return room();
+      mode=action;
+      if(action==='cooking')TownOutfits.pose(actor,s.hero,farm.outfit(s),4);
+      else{
+        // 取本套衣服上身，坐姿画屈膝与鞋底，休息时用床上的薄被盖住肩下。
+        const base=document.createElement('canvas');
+        TownOutfits.show(base,s.hero,farm.outfit(s));
+        actor.width=240;actor.height=320;
+        const c=actor.getContext('2d'),w=360*base.width/base.height;
+        const oval=(x,y,w,h,color)=>{
+          c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fill();
+        };
+        if(action==='sit'){
+          c.drawImage(base,0,0,base.width,base.height*.75,120-w/2,0,w,270);
+          for(const dx of [-29,29]){
+            oval(120+dx,265,23,31,'#704c41');oval(120+dx,264,20,27,'#617b8a');
+            oval(120+dx,294,26,19,'#794932');oval(120+dx,293,22,15,'#dd9a61');
+            oval(120+dx,299,21,9,'#ffecc6');
+          }
+        }else{
+          oval(118,150,117,95,'#faf3dc');
+          c.drawImage(base,0,0,base.width,base.height*.57,120-w/2,20,w,205);
+          c.beginPath();c.roundRect(6,192,228,101,24);
+          const quilt=c.createLinearGradient(0,195,0,290);
+          quilt.addColorStop(0,'#a5cef6');quilt.addColorStop(.55,'#6a98d0');quilt.addColorStop(1,'#3a6095');
+          c.fillStyle=quilt;c.fill();c.strokeStyle='#344975';c.lineWidth=4;c.stroke();c.clip();
+          c.strokeStyle='#d9f6ff88';c.lineWidth=2;
+          for(let x=-100;x<360;x+=46)for(const sign of [-1,1]){
+            c.beginPath();c.moveTo(x,190);c.lineTo(x+sign*102,292);c.stroke();
+          }
+          c.fillStyle='#cce5ff';c.fillRect(0,190,240,19);
+        }
+      }
+      const anchor=n===undefined?null:$('space-'+n);
+      if(anchor)anchor.append(actor);
+      else floor.append(actor);
+      actor.className='roomActor '+action;
+      if(action==='sit'||action==='rest')$(action).textContent=action==='sit'?'起身':'醒来';
+      actor.dataset.anchor=anchor?.id||action;
+      $('room').querySelectorAll('.living button').forEach(b=>b.setAttribute('aria-pressed',String(b.id===action)));
+    }
+    const controls=document.createElement('div');
+    controls.className='living';
+    controls.innerHTML=(seat!==undefined?act('sit','坐一会','cream'):'')+
+      (zone===2?act('rest','休息','cream'):'')+(zone===1?act('cookHere','做蛋饼','cream'):'')+
+      (s.pet?act('patHere','摸摸','cream')+act('petDoor',s.pet.follow?'回窝':'叫进屋','cream'):'');
+    $('room').append(controls);
+    if(seat!==undefined)on('sit',()=>pose('sit',seat));
+    if(zone===2)on('rest',()=>pose('rest'));
+    if(zone===1)on('cookHere',()=>{
+      if(!s.workshops.stove)return toast('请先在院子里建好灶台');
+      if(!s.inventory.flour||!s.inventory.egg)return toast('需要面粉和鸡蛋各一份');
+      pose('cooking');
+      SunbayGames.open('pancake',{modal,toast,update,returnLabel:'回厨房',back:()=>{close();room()}});
+    });
+    if(!s.pet)return;
+    const pet=document.createElement('canvas');pet.width=200;pet.height=145;pet.className='insidePet';
+    pet.setAttribute('aria-label',s.pet.name);floor.append(pet);
+    const paint=()=>SunbayPets.draw(pet.getContext('2d'),s.pet,100,125,1);
+    if(s.pet.follow)paint();else $('patHere').hidden=true;
+    on('patHere',()=>{
+      if(!success(farm.petAction(s.pet.rev,'pat')))return;
+      room();toast(s.pet.name+' 蹭了蹭你，亲密 +1');
+    });
+    on('petDoor',()=>{
+      if(success(farm.petAction(s.pet.rev,'follow'))){room();toast(s.pet.name+(s.pet.follow?' 回院子休息了':' 来啦'))}
+    });
+  }
   function room(){
     $('toast').hidden=true;
     const s=farm.state,{life}=s,spots=life.room.slice(),editing=picked!==null;
@@ -171,6 +245,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
       }).join('')+(editing&&source!==-1?act('storePiece','收回','sub'):'')+'</div>';
     $('room').classList.toggle('editing',editing);scene.icons($('room'));
     TownOutfits.show($('room').querySelector('.roomActor'),s.hero,farm.outfit(s));
+    if(!editing)dailyRoom(s,zone,offset);
     on('leaveRoom',back);
     farm.rooms.forEach(([name,level],i)=>{
       $('zone-'+i).setAttribute('aria-pressed',String(i===zone));
@@ -253,6 +328,10 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   }
   function tick(now){
     const {period,weather,next,phase,day}=farm.sky(now);
+    if($('cookHere')){
+      const job=farm.state.workshops.stove?.[0];
+      $('cookHere').textContent=job?'焖香 '+Math.max(0,Math.ceil((farm.finish(job)-Date.now())/1000))+' 秒':'做蛋饼';
+    }
     const value=period+' · '+weather;
     const changed=day+value!==periodKey;
     if(changed){

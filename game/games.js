@@ -91,7 +91,7 @@
         recipe.name+' × '+qty+' 已进入'+Farm.stations[recipe.station].name+'队列，完成后自动入库。';
       panel('<div class="intro-art prize">'+icon(item)+'</div><strong class="good">'+
         (item==='egg'?'鸡蛋 × '+s.reward+' 已入库':({feed:'麦粒筛好了',flour:'小麦磨好了',pancake:s.grade===2?'完美翻饼！多做了 1 张':'火候正好！'})[item])+
-        '</strong><p>'+msg+'</p><p class="note">已使用 '+cost+'</p>'+button('finishGame','回到'+Farm.stations[recipe.station].name),'brief');
+        '</strong><p>'+msg+'</p><p class="note">已使用 '+cost+'</p>'+button('finishGame',ui.returnLabel||'回到'+Farm.stations[recipe.station].name),'brief');
       $('finishGame').onclick=back;
     }
     function begin(){

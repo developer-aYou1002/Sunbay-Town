@@ -86,3 +86,13 @@ html:not(.quiet) #play.atHome:before,html:not(.quiet) #room{animation:enterParlo
 
 .floor .freeSpot{background:#a6ed77a6;outline:6px solid #528c1f}
 .floor .takenSpot{background:#eb755f99;outline:6px dashed #a22d1a}
+
+.living{position:absolute;right:1%;top:27%;display:flex;gap:10px}
+.living button{padding:10px 16px;border-radius:40px;font-size:25px}
+.living button[aria-pressed=true]{background:var(--gold)}
+.floor .insidePet{position:absolute;left:-16%;width:11%;bottom:1%;pointer-events:none}
+.space canvas.roomActor.sit{position:absolute;left:50%;width:94%;height:128%;max-width:none;bottom:12%;object-fit:contain;pointer-events:none}
+.floor>.roomActor.rest,.floor>.roomActor.cooking{left:67%;bottom:82%;height:58%;width:23%}
+.floor>.roomActor.cooking{left:32%;bottom:50%}
+.floor>.roomActor.rest{pointer-events:none;transform:rotate(-5deg);bottom:88%}
+.living{z-index:2}
