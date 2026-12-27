@@ -3,7 +3,7 @@ window.DistrictArt=(()=>{
   const art=TownArt;
   const images={};
   const atlases=['coop','mill','home'];
-  const files=["bakery.webp","flora.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
+  const files=["bakery.webp","flora.webp","plaza.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
   function init(all){Object.assign(images,all);for(const name of files)images[name.slice(0,-5)]=all[name]}
   function band(c,img,lo,hi,alpha){
     const h=120*img.height/img.width;

@@ -84,7 +84,51 @@
       seat:[626,710,339,200],lamp:[1014,640,207,278],
       shopper:[77,924,254,326],coffee:[371,919,190,329],bouquet:[656,918,232,336],guest:[982,924,158,327]
     };
-    const level=id=>Farm.district(Farm.state,id);
+    const key=id=>id==='stall'?'flowers':id;
+    const tier=id=>TownArt.rank(key(id),Farm.district(Farm.state,id)+1);
+    const level=id=>Math.min(2,tier(id)-1);
+    const skyline={
+      tailor:[[15,18,389,378,336],[417,0,419,395,360]],
+      stall:[[851,15,395,377,328],[1,409,413,397,339]],
+      lodging:[[434,397,382,410,302],[836,400,418,407,319]],
+      fountain:[[415,812,420,384,271],[838,810,416,393,291]]
+    };
+    const cell=(id,l)=>l<=3?stages[id][l-1]:skyline[id][l-4];
+    for(const id of Object.keys(stages)){
+      TownArt.register(key(id),(c,l)=>{
+        let [a,b,w,h]=cell(id,l),sheet=l<=3?images.square:images['plaza.webp'];
+        if(id==='tailor'&&l===3){[a,b,w,h]=decor.palace;sheet=images.spring}
+        c.drawImage(sheet,a,b,w,h,-60,-120*h/w,120,120*h/w);
+      });
+    }
+    function arch(c,l){
+      c.save();c.lineCap='round';
+      for(const x of [-43,43]){
+        c.fillStyle=l>=4?'#375e77':'#974c29';c.fillRect(x-3,-43,6,42);
+        c.fillStyle='#ffd672';c.fillRect(x-5,-9,10,8);
+      }
+      if(l===3){
+        c.fillStyle='#ca592b';c.beginPath();c.moveTo(-58,-36);c.lineTo(0,-58);c.lineTo(58,-36);c.closePath();c.fill();
+        c.fillStyle='#ffc251';c.fillRect(-55,-38,110,4);
+      }else{
+        for(const [w,k] of [[8,'#87533b'],[5,'#ffcd70'],[2,'#c8ffff']]){
+          c.lineWidth=w;c.strokeStyle=k;c.beginPath();c.moveTo(-43,-30);c.quadraticCurveTo(0,l===5?-102:-65,43,-30);c.stroke();
+        }
+        if(l===5){
+          c.strokeStyle='#68fff7';c.lineWidth=3;c.beginPath();c.arc(0,-63,12,0,Math.PI*2);c.stroke();
+          glint(c,0,-63,11);
+        }
+      }
+      c.restore();
+    }
+    TownArt.register('bridge',(c,l)=>{
+      for(let i=-5;i<=5;i++){
+        c.fillStyle=i%2?'#c8814b':'#e7b26f';c.fillRect(i*10-5,-18,10,18);
+      }
+      if(l>=2)for(const x of [-45,45])sprite(c,'flowers',x,0,31);
+      if(l>=3)arch(c,l);
+    });
+
     const display=document.createElement('canvas');
     const routes=[
       ['coffee',65,591,673,678,0],
@@ -110,9 +154,8 @@
       c.drawImage(images.spring,a,b,u,v,-w/2,-h,w,h);c.restore();
     }
     function show(c,id,x,y,scale=1){
-      const [a,b,w,h,width]=stages[id][level(id)],d=width*scale;
-      shade(c,x,y-d*.072,d*.47,d*.107);
-      c.drawImage(images.square,a,b,w,h,x-d/2,y-d*h/w,d,d*h/w);
+      const l=tier(id),d=cell(id,l)[4]*scale;
+      TownArt.paint(c,key(id),l,x,y,d);
     }
     function garland(c,x,y,X,Y,drop,count){
       c.save();c.strokeStyle='#85501e';c.lineWidth=3;c.beginPath();c.moveTo(x,y);
@@ -155,6 +198,10 @@
 
 
         show(c,'stall',1585,166,.38);
+        const span=tier('bridge');
+        if(span>=3){
+          c.save();c.translate(1381,273);c.transform(.94,.52,0,1.26,0,0);arch(c,span);c.restore();
+        }
         if(level('bridge')){
           for(const [x,y] of [[1289,313],[1513,207]]){
             sprite(c,'gateLight',x,y,62);
@@ -254,7 +301,8 @@
 
       const grand=level('tailor')===2;
       if(grand){
-        prop(c,'palace',1270,730,435);
+        if(tier('tailor')===3)prop(c,'palace',1270,730,435);
+        else show(c,'tailor',1270,753);
         TownOutfits.kiosk(c,1166,730);
         prop(c,'rack',1507,730,114);
         const suit=Farm.square(Farm.state).display;
@@ -308,7 +356,7 @@
       const names={stall:'红棚花摊 ›',lodging:'蓝门小楼 ›',
         fountain:town.fountain?'金鱼喷泉 ›':'修喷泉 ›',return:'‹ 回小院'};
       sign(c,1270,752,'小满 · 服装店 ›');
-      for(const o of places)sign(c,o.x,o.id==='lodging'?418:o.y+(o.r?27:0),names[o.id]);
+      for(const o of places)sign(c,o.x,o.id==='lodging'?(tier('tailor')>=4?406:418):o.y+(o.r?27:0),names[o.id]);
     }
     function souvenir(c){
       const s=Farm.state;

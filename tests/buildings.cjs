@@ -95,6 +95,23 @@ const [engine,out]=process.argv.slice(2);
  await visit('glass');await tap('pot-0','bloom-1','pot-1','bloom-2','pot-2','close');
  assert.equal(JSON.parse(await read()).garden.pots.filter(Boolean).length,3);
  await shot('irrigation');
+ Object.assign(cafe.town,{vendor:true,baker:true,fountain:true,bought:1,sown:1});
+ Object.assign(cafe.garden,{rev:6,wraps:[2,1]});
+ await seed(cafe);
+ const district=['bridge','tailor','flowers','lodging','fountain'];
+ for(const l of [1,2,3,4,5]){
+   for(const id of district)await tryOn(id,l);
+   await p.evaluate(()=>Qingwan.focus({x:1320,y:323},1.6));
+   await shot('bridge-'+l);await visit('bridge');await p.locator('#returnYard').waitFor();
+   await p.waitForTimeout(450);await shot('market-'+l);
+   if(l===5){
+     await visit('owner');await tap('seeRack','fit-breeze','wish','leaveShop');
+     await visit('stall');await tap('glassPlan','pinBundle','bundle-1','close');
+     assert.equal(JSON.parse(await read()).coins,cafe.coins+28);
+     await visit('fountain');await tap('leavePool');
+   }
+   await tap('returnYard');await p.locator('#settings').waitFor();
+ }
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
