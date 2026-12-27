@@ -1009,13 +1009,14 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.33 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.34 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
       tick();settings();
       if(!saved)toast('偏好无法保存，仅本页生效');
     });
+    on('openLab',()=>SunbayLab.open({modal,act,on,toast,close}));
     on('buildBook',()=>TownArt.book(modal,close));on('guideBook',book.guide);on('saves',book.saves);
     on('again',()=>confirmReset(false));on('resume',close);on('goTitle',()=>title());
   }

@@ -343,3 +343,10 @@ html,body,main{overflow:clip}
 #plans #tabs{max-height:512px;overflow-y:auto;padding:4px 4px 12px}
 #plans #tabs button,#plans #ranks button{min-height:78px;white-space:normal;font-size:24px}
 #plans .actions button{font-size:24px;padding:9px 26px}
+#panel:has(.lab),#panel:has(.labLog){width:1130px}
+.lab{width:100%;display:grid;gap:20px;font-size:29px}
+.lab #labStatus{background:#fff9dc;border-radius:18px;color:#5c5223;padding:12px;margin:0}
+.labRules,.labRules div{display:flex;align-items:center;justify-content:space-between}
+.labRules div{width:32%;background:#ffedca;border-radius:38px}
+.labRules button{min-width:86px;padding:10px}
+.labLog{width:100%;max-height:310px;overflow:auto;white-space:pre-line;text-align:left;font-size:28px;line-height:1.6}

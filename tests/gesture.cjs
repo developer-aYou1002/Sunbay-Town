@@ -22,6 +22,7 @@ const [engine,out]=process.argv.slice(2);
  const set=Storage.prototype.setItem;Storage.prototype.setItem=function(...args){if(window.quota)throw Error('quota');return set.apply(this,args)}});
  await p.goto(require('node:url').pathToFileURL(require('./target.cjs').entry('main')).href);
  await tap('newFarm','girl','start');await snap('01-new');
+ await require('./lab.cjs')({p,tap,snap,state});
  await p.evaluate(()=>{
    const s=structuredClone(Farm.state);
    Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
