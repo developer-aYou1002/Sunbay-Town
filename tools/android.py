@@ -14,7 +14,7 @@ SRC = ROOT / 'tools/android'
 SIGNING = Path.home() / '.codex/sunbay-town-signing'
 CERT = '466f0fe8e74ea189a448f48bf4453570bbc9b9b13c205a93f5d77e977206d46c'
 PACKAGE = 'com.developerayou1002.sunbaytown'
-VERSION, CODE = '3.0.0-alpha.25', 10040
+VERSION, CODE = '3.0.0-alpha.26', 10041
 
 
 def build(work, base):

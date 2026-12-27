@@ -227,8 +227,10 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     if(seat!==undefined)on('sit',()=>pose('sit',seat));
     if(zone===2)on('rest',()=>pose('rest'));
     if(zone===1)on('cookHere',()=>{
-      if(!s.workshops.stove)return toast('请先在院子里建好灶台');
-      if(!s.inventory.flour||!s.inventory.egg)return toast('需要面粉和鸡蛋各一份');
+      // 进屋时磨坊可能仍在加工，按点击瞬间的库存核对原料。
+      const current=farm.state;
+      if(!current.workshops.stove)return toast('请先在院子里建好灶台');
+      if(!current.inventory.flour||!current.inventory.egg)return toast('需要面粉和鸡蛋各一份');
       pose('cooking');
       SunbayGames.open('pancake',{modal,toast,update,returnLabel:'回厨房',back:()=>{close();room()}});
     });
@@ -361,11 +363,14 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     }));
     tick();
   }
-  function tick(now){
+  function tick(now=Date.now()){
     const {period,weather,next,phase,day}=farm.sky(now);
     if($('cookHere')){
       const job=farm.state.workshops.stove?.[0];
-      $('cookHere').textContent=job?'焖香 '+Math.max(0,Math.ceil((farm.finish(job)-Date.now())/1000))+' 秒':'做蛋饼';
+      const full=farm.state.workshops.stove?.length>=farm.slots(farm.state,'stove');
+      $('cookHere').disabled=!!full;
+      const label=job?(full?'排满':'做蛋饼')+' · '+Math.max(0,Math.ceil((farm.finish(job)-now)/1000))+' 秒':'做蛋饼';
+      if($('cookHere').textContent!==label)$('cookHere').textContent=label;
     }
     const value=period+' · '+weather;
     const changed=day+value!==periodKey;

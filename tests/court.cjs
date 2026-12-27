@@ -60,6 +60,29 @@ const [engine,out]=process.argv.slice(2);
  await resume();await tap('design','design-upgrade');await snap('04-up');
  await p.evaluate(()=>window.quota=true);await tap('applyEdit');assert.equal((await state()).coins,200);
  await p.evaluate(()=>window.quota=false);await tap('applyEdit');assert.equal((await state()).coins,164);
+ await p.evaluate(()=>{
+   const s=structuredClone(Farm.state);
+   s.inventory.flour=0;s.workshops.mill=[{id:s.nextJob++,item:'flour',start:Math.floor(Date.now()/600000)*600000+80000}];
+   localStorage.setItem(Farm.key,JSON.stringify(s));
+ });
+ await resume();
+ const origin=await p.evaluate(()=>Qingwan.camera()),snapshot=(await state()).life;
+ for(let round=0;round<10;round++){
+   await hit('home');
+   if(round===0){
+     await tap('zone-1');
+     await p.evaluate(()=>{const t=Date.now();Date.now=()=>t+30000});
+     await p.waitForFunction(()=>!Farm.state.workshops.mill.length);
+     await tap('cookHere','leaveGame');await snap('ten-inside');
+   }
+   await tap('leaveRoom');
+   const out=await p.evaluate(()=>[Qingwan.camera(),Qingwan.actor(),document.querySelector('#room').hidden,document.querySelector('#shade').hidden,document.querySelector('.living')===null]);
+   assert.deepEqual(out[0],origin);
+   assert.deepEqual([out[1].x,out[1].y, ...out.slice(2)],[520,655,true,true,true]);
+ }
+ assert.deepEqual((await state()).life,snapshot);
+ assert.equal((await state()).inventory.flour,1);
+ await snap('ten-outside');
  await hit('home');await snap('05-room');
  const prior=(await state()).life;
  const slide=async dest=>{
