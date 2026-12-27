@@ -25,7 +25,7 @@ async function run(browser,{width,height,hero}){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
-    if(url.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[12345])\/(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(url.pathname)){
+    if(url.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[12345])\/(assets\/)?[\w.-]+\.(html|css|js|png|webp)$/.test(url.pathname)){
       errors.push('意外请求 '+url.href);return route.abort();
     }
     return route.fulfill({path:target.route(url.pathname,path.join(root,'可玩版本'))});
@@ -170,7 +170,11 @@ async function run(browser,{width,height,hero}){
         assert.equal(await page.locator('#room').isVisible(),true);
         await tap('leaveRoom');
         assert.equal(await page.locator('#room').isVisible(),false);
-        assert.deepEqual(await actor(),landed);
+        const door=await page.evaluate(()=>Homestead.entry(Farm.state.layout,'home'));
+        assert.ok(distance(await actor(),door)<1);
+        assert.equal((await actor()).phase,'idle');
+        await page.touchscreen.tap(far.x,far.y);await phase('idle');
+        assert.ok(distance(await actor(),landed)<3);Object.assign(landed,await actor());
       }
       if(current>='0.3' && x===327){
         assert.equal(await page.locator('#heading').textContent(),'鸡舍');

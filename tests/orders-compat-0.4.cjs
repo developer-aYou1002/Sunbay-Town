@@ -22,7 +22,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   page.on('pageerror',e=>report.errors.push(e.message));
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|js|png|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|js|png|webp|css)$/.test(u.pathname)){
       report.errors.push(u.href);return route.abort();
     }
     return route.fulfill({path:target.route(u.pathname,root)});

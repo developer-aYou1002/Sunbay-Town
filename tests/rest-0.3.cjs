@@ -14,7 +14,7 @@ async function check(browser,hero){
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('http://sunbay.test/**',r=>{
     const file=new URL(r.request().url()).pathname.slice(1);
-    if(!/^(assets\/)?[\w-]+\.(html|css|js|png)$/.test(file))return r.abort();
+    if(!/^(assets\/)?[\w-]+\.(html|css|js|png|webp)$/.test(file))return r.abort();
     return r.fulfill({path:path.join(dir,file)});
   });
   await page.addInitScript(()=>{

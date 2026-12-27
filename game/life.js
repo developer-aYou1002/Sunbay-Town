@@ -134,7 +134,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   function back(){
     if(picked!==null){picked=draft=null;room();return;}
     $('room').hidden=true;$('room').replaceChildren();$('play').classList.remove('atHome');
-    $('hud').hidden=false;$('toast').hidden=true;scene.cancel();update();
+    $('hud').hidden=false;$('toast').hidden=true;scene.cancel();scene.exitHouse();update();
   }
   function room(){
     $('toast').hidden=true;

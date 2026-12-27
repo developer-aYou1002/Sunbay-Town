@@ -46,7 +46,7 @@ async function run(browser,hero){
     const dir=target.dir(version,path.join(root,'可玩版本'));
     await page.route('http://sunbay.test/**',route=>{
       const file=new URL(route.request().url()).pathname.slice(1);
-      if(!/^(assets\/)?[\w.-]+\.(html|css|js|png)$/.test(file))return route.abort();
+      if(!/^(assets\/)?[\w.-]+\.(html|css|js|png|webp)$/.test(file))return route.abort();
       return route.fulfill({path:path.join(dir,file)});
     });
     await page.goto('http://sunbay.test/index.html');

@@ -18,7 +18,7 @@ async function testVersion(browser,version){
   page.setDefaultTimeout(14000);
   await page.route('**/*',route=>{
     const u=new URL(route.request().url());
-    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|png|js|css)$/.test(u.pathname)){
+    if(u.origin!=='http://sunbay.test'||!/^\/(?:main|0\.[345])\/(assets\/)?[\w.-]+\.(html|png|webp|js|css)$/.test(u.pathname)){
       errors.push(u.href);return route.abort();
     }
     return route.fulfill({path:target.route(u.pathname,root)});

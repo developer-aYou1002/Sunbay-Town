@@ -13,7 +13,7 @@ async function run(browser,hero){
   // 仅提供这个版本的本地文件。使用同源地址，方便采样透明图集。
   await page.route('http://sunbay.test/**',r=>{
     const file=decodeURIComponent(new URL(r.request().url()).pathname).slice(1);
-    if(!/^(assets\/[\w-]+\.png|[\w-]+\.(html|css|js))$/.test(file))return r.abort();
+    if(!/^(assets\/[\w-]+\.(?:png|webp)|[\w-]+\.(html|css|js))$/.test(file))return r.abort();
     return r.fulfill({path:path.join(root,file)});
   });
   await page.addInitScript(()=>{
