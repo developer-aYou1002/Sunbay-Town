@@ -7,6 +7,22 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
   const group={farmer:'work',daily:'day',sport:'day',knit:'day',petal:'work',breeze:'day',gala:'party',
     morning:'day',sage:'work',baking:'work',rain:'day',weekend:'day',star:'party'};
   const unlock={morning:'完成首单',baking:'完成三份街坊早餐',weekend:'首次接待旅客'};
+  function fitting(selected,back,label,tasks=false){
+      const {hero}=farm.state,current=farm.outfit(farm.state);
+      const views=tasks?[[4,'播种'],[5,'浇水'],[6,'采收'],[7,'提篮']]:
+        [[8,'正面'],[11,'侧面'],[16,'背面'],[0,'斜俯视']];
+      modal('穿搭对照','<div class="rack pairing">'+[current,selected].map((k,i)=>
+        '<div><canvas id="pair-'+i+'"></canvas><strong>'+(i?'试穿':'当前')+' · '+suits[k]+'</strong></div>').join('')+'</div>'+row(views.map(([f,label])=>act('view-'+f,label,'sub')).join('')+act('togglePose',tasks?'看转身':'试动作','sub')+act('backRack',label)));
+      $('panel').classList.add('wide');
+      function turn(frame){
+        for(const [f] of views)$('view-'+f).setAttribute('aria-pressed',String(f===frame));
+        [current,selected].forEach((k,i)=>TownOutfits.pose($('pair-'+i),hero,k,frame));
+      }
+      for(const [f] of views)on('view-'+f,()=>turn(f));
+      turn(tasks?4:0);
+      on('togglePose',()=>fitting(selected,back,label,!tasks));
+      on('backRack',back);
+  }
   function closet(selected=farm.outfit(farm.state),tab='all'){
     const s=farm.state,{hero}=s,current=farm.outfit(s),stars=s.favorites||[];
     const keys=Object.keys(suits).filter(k=>farm.closet(s,k)&&(tab==='all'||(tab==='liked'?stars.includes(k):group[k]===tab)));
@@ -33,19 +49,7 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
     on('keepSuit',close);
     if(!selected)return;
     on('favorite',()=>{if(success(farm.favorite(selected,pinned)))closet(selected,tab)});
-    on('compare',()=>{
-      const views=[[8,'正面'],[11,'侧面'],[16,'背面'],[0,'斜俯视']];
-      modal('穿搭对照','<div class="rack pairing">'+[current,selected].map((k,i)=>
-        '<div><canvas id="pair-'+i+'"></canvas><strong>'+(i?'试穿':'当前')+' · '+suits[k]+'</strong></div>').join('')+'</div>'+row(views.map(([f,label])=>act('view-'+f,label,'sub')).join('')+act('backRack','返回衣橱')));
-      $('panel').classList.add('wide');
-      function turn(frame){
-        for(const [f] of views)$('view-'+f).setAttribute('aria-pressed',String(f===frame));
-        [current,selected].forEach((k,i)=>TownOutfits.pose($('pair-'+i),hero,k,frame));
-      }
-      for(const [f] of views)on('view-'+f,()=>turn(f));
-      turn(0);
-      on('backRack',()=>closet(selected,tab));
-    });
+    on('compare',()=>fitting(selected,()=>closet(selected,tab),'回衣橱'));
     $('wear').disabled=same;
     on('wear',()=>{
       if(!success(farm.wear(selected)))return;
@@ -218,12 +222,13 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
     const advice=confirm?'花 '+price+' 钻购买'+suits[k]+'？购买后余 '+(balance-price)+' 钻。':
       have?(n>=3?'双窗店 · 可展示一套新装。':'穿过或收藏 3 套新装可开双窗店 · '+n+'/3，免费装也算。'):short>0?'还差 '+short+' 钻，再交 '+farm.bundlesNeeded(s,k)+' 束花就够了。'+(farm.jobs(s)?'每束 5 钻。':'首束 30 钻，以后每束 5 钻。'):'点衣服试穿，离店时保留原来的穿搭。';
     modal('小满的裁缝铺 · 💎 '+balance,'<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
-      row(option+act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
+      row(option+(confirm?'':act('shopFit','试动作','sub'))+act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
     $('panel').classList.add('closet','boutique');
     for(const id of Object.keys(farm.prices)){
       TownOutfits.show($('fit-'+id).querySelector('canvas'),s.hero,id);
       on('fit-'+id,()=>tailor(id));
     }
+    if(!confirm)on('shopFit',()=>fitting(k,()=>tailor(k),'回店里',true));
     if(confirm){
       const pay=$('buySuit');pay.disabled=true;setTimeout(()=>pay.disabled=false,400);
     }

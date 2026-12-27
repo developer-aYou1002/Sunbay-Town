@@ -66,6 +66,18 @@ window.TownOutfits=(()=>{
     baking:['daily','#f6edcb','#ae5b32'],rain:['sport','#ffc735','#e2771d'],
     weekend:['knit','#d0915f','#683d36'],star:['daily','#345487','#142952'],
     petal:['daily','#df536e','#8d3550'],gala:['knit','#8666c1','#523378'],breeze:['sport','#1685ad','#164877']};
+  // 旧存档以套装 ID 持有权利。原画的发型、鞋、裤脚与身体共用骨架；
+  // 装饰和外衣可复用同一骨架的版型。整套原画不切分，防止转身露出另一套的轮廓。
+  function fit(hero,suit,i=0){
+    if(!['girl','boy'].includes(hero)||!Object.hasOwn(Farm.suits,suit)||
+      !Number.isInteger(i)||i<0||i>=20)throw new RangeError('未知穿搭或动作');
+    const base=patterns[suit]?.[0]||suit,body=hero+'-'+base;
+    const sheet=hero+'-'+suit,work=i>=4&&i<=7;
+    const gear=work?['seeds','can','shears','basket'][i-4]:null;
+    return {body,hair:body,shoes:body,trousers:body,coat:sheet,
+      accessory:hero==='girl'&&base==='farmer'?'straw':sheet,
+      frame:i,gear,whole:base===suit,back:i>=16||i>=12&&i<=13};
+  }
   const cloth=new Map();
   function garment(hero,id){
     const key=hero+'-'+id;
@@ -77,11 +89,25 @@ window.TownOutfits=(()=>{
     const c=sheet.getContext('2d');
     c.drawImage(images[src],0,0);
     frames[key].forEach(([x,y,w,h,axis],i)=>{
-      const side=[10,11,13,14].includes(i),back=i>=12&&i!==15,bent=i===6||i===15;
+      const side=[10,11,13,14].includes(i),back=fit(hero,id,i).back,bent=i===6||i===15;
       const front=i===8,angle=i===13||i===14?-1:1;
       const mid=axis+(front||back?0:side?14:bent?-22:10);
       c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
       c.translate(x+mid,y+h*(bent?.54:.425));c.scale((side?.63:1)*angle,h/305);
+      // 工作帧把手臂、壶身和篮口留在前景。坐标相对衣领，按每套原画的肩线修正。
+      const gear=fit(hero,id,i).gear;
+      if(gear){
+        const inset=base==='sport'?4:base==='knit'?-3:0;
+        const edge={
+          seeds:[[25,4],[14,13],[-27,19],[-26,37],[6,50],[1,102]],
+          can:[[27,1],[20,11],[-28,14],[-27,35],[-7,42],[-14,88]],
+          shears:[[16,3],[6,16],[-2,54],[-3,87]],
+          basket:[[17,1],[12,8],[-31,13],[-27,42],[-12,62],[-7,71],[12,85],[18,120]]
+        }[gear];
+        c.beginPath();c.moveTo(-70,-10);c.lineTo(36,-10);
+        for(const [u,v] of edge)c.lineTo(u+inset,v);
+        c.lineTo(-70,125);c.closePath();c.clip();
+      }
       c.globalCompositeOperation='source-atop';
       const apron=id==='petal',len=bent?60:apron?98:hero==='boy'?65:75;
       const fabric=c.createLinearGradient(-39,0,38,0);
@@ -249,8 +275,8 @@ window.TownOutfits=(()=>{
   }
   function draw(c,hero,suit,i,age,finished,reduced){
     if(patterns[suit])garment(hero,suit);
-    const key=hero+'-'+suit,[x,y,w,h,axis]=frames[key][i];
-    const height=(hero==='girl'&&(suit==='knit'||suit==='gala')?185:178)*({6:.83,14:.98,15:.91}[i]||1);
+    const {coat:key}=fit(hero,suit,i),[x,y,w,h,axis]=frames[key][i];
+    const height=FarmerRig(hero,i).h;
     const shift=({4:18,5:17,6:44,14:13,15:34}[i]||0);
     const z=height/h;
     c.scale(z,z);c.translate(shift-axis,3-h);
@@ -260,6 +286,9 @@ window.TownOutfits=(()=>{
     }
   }
   function pose(canvas,hero,suit,frame){
+    const look=fit(hero,suit,frame);
+    canvas.dataset.suit=look.coat;
+    canvas.dataset.pose=String(look.frame);
     canvas.width=260;canvas.height=224;
     const c=canvas.getContext('2d');
     c.translate(130,205);
@@ -275,5 +304,5 @@ window.TownOutfits=(()=>{
     canvas.width=canvas.height=200;
     canvas.getContext('2d').drawImage(tailor,32,15);
   }
-  return {assets,init,show,draw,pose,kiosk,owner};
+  return {assets,init,show,draw,fit,pose,kiosk,owner};
 })();

@@ -50,7 +50,9 @@ const [engine,out]=process.argv.slice(2);
  assert.equal((await state()).outfit,'morning');
  for(const k of ['sage','rain','star']){
    const before=await state();
-   await tap('wardrobe','toTailor','fit-'+k,'buySuit','leaveShop','leaveShop');
+   await tap('wardrobe','toTailor','fit-'+k,'shopFit','view-7');
+   assert.equal(await p.locator('#pair-1').getAttribute('data-pose'),'7');
+   await tap('backRack','buySuit','leaveShop','leaveShop');
    assert.deepEqual(await state(),before);
    await tap('wardrobe','toTailor','fit-'+k,'buySuit');
    await p.evaluate(()=>window.quota=true);await tap('buySuit');assert.deepEqual(await state(),before);
@@ -66,7 +68,31 @@ const [engine,out]=process.argv.slice(2);
    assert.deepEqual(await p.evaluate(()=>Array.from(document.querySelectorAll('#heading,#panel button')).filter(el=>{
      const b=el.getBoundingClientRect();return b.width&&(b.top<0||b.bottom>innerHeight+1||b.left<0||b.right>innerWidth+1);
    }).map(el=>el.id)),[]);
-   await tap('group-party','try-star','keepSuit');
+   const owned=await state();
+   await tap('group-party','try-star','compare','togglePose');
+   for(const f of [4,5,6,7]){
+     await tap('view-'+f);await snap(hero+'-work-'+f);
+   }
+   await tap('backRack','keepSuit');assert.deepEqual(await state(),owned);
+   assert.equal(await p.evaluate(()=>{
+     const cv=document.createElement('canvas');
+     let frames=0;
+     // file: 下无法回读跨源像素。检查每个绘制源、裁片与输出变换，留活动帧截图。
+     const ctx=cv.getContext('2d'),image=ctx.drawImage.bind(ctx);
+     ctx.drawImage=(sheet,x,y,w,h,...dst)=>{
+       if(!sheet.width||!sheet.height||w<=0||h<=0||x<0||y<0||x+w>sheet.width||y+h>sheet.height)
+         throw Error('越界裁片 '+cv.dataset.suit+' '+cv.dataset.pose);
+       const m=ctx.getTransform();
+       if(!m.a||!m.d||dst.some(n=>!Number.isFinite(n)))throw Error('无效变换');
+       image(sheet,x,y,w,h,...dst);frames++;
+     };
+     for(const suit of Object.keys(Farm.suits))for(let f=0;f<20;f++){
+       const plan=TownOutfits.fit(Farm.state.hero,suit,f);
+       TownOutfits.pose(cv,Farm.state.hero,suit,f);
+       if(plan.hair!==plan.shoes||cv.dataset.suit!==plan.coat)throw Error('错配 '+suit);
+     }
+     return frames;
+   }),260);
    for(const k of ['morning','sage','baking','rain','weekend','star']){
      await tap('wardrobe','try-'+k,'wear');
      assert.equal(await p.locator('#portrait').getAttribute('data-suit'),hero+'-'+k);
