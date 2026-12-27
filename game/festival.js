@@ -186,7 +186,7 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
         again.disabled=true;setTimeout(()=>again.disabled=false,500);
       }
       cheer(last?'全席完成 · 奖励已入账':'已上桌 · '+farm.state.festival.served.length+' / '+feast.length);
-      toast(reply+'　+'+pay+' 金币　好感 +1',1900);
+      toast(reply+'　金币 +'+(pay+(last?bonus:0))+'　好感 +1',1900);
     });
     refresh(()=>request(o));
   }

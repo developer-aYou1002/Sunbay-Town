@@ -128,3 +128,10 @@ test('方向分方案保存，越界旋转与过时编辑不提交',()=>{
   assert.equal(f.state.life.turns[0],1);assert.equal(f.state.life.turns[6],2);
   ok(f.swapRooms(3));assert.equal(f.state.life.room[0],1);
 });
+
+test('每日礼拒绝重领、跨日旧请求与时钟回拨，失败可重试',()=>{
+  const {f,env,no,deny}=fixture(),day=f.today(),coins=f.state.coins;
+  deny(()=>f.collectDaily(day));ok(f.collectDaily(day));ok(f.load());no(()=>f.collectDaily(day));
+  env.now+=86400000;ok(f.settle());no(()=>f.collectDaily(day));ok(f.collectDaily(f.today()));
+  env.now-=86400000;no(()=>f.collectDaily(day));assert.equal(f.state.coins,coins+2);
+});

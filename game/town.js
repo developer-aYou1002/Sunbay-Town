@@ -47,13 +47,15 @@
   const fair=SunbayFestival({remember,scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,
     refresh:fn=>refreshPanel=fn});
   SunbayPets.ui({farm,act,on,modal,close,toast,success});
-  const book=SunbayHandbook({refresh:fn=>refreshPanel=fn,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
+  const book=SunbayHandbook({success,refresh:fn=>refreshPanel=fn,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
     play:result=>{seenBake=result.state.baked;play();}});
   function tick(){
     const s=farm.state;
     if(!s)return;
     const now=Date.now();
     life.tick(now);fair.tick(now);
+    const gift=$('dailyGift');
+    if(gift&&Number(gift.dataset.day)!==farm.today(now))refreshPanel?.();
     const growing=s.plots.filter(Boolean);
     const ripe=growing.filter(t=>!farm.remaining(t,now)).length;
     const nextCrop=()=>{
@@ -993,8 +995,8 @@
   function profile(){
     const s=farm.state,next=s.level===1?10:10+(s.level-1)*30;
     modal('河畔小院','<strong>'+s.level+' 级　·　'+s.plots.length+' 块农田</strong>'+
-      '<p>已交付 '+s.completed+' 张订单，累计 '+s.xp+' 经验。<br>再得 '+(next-s.xp)+' 经验即可升级。</p>'+act('home','回到小院'));
-    on('home',close);
+      '<p>已交付 '+s.completed+' 张订单，累计 '+s.xp+' 经验。<br>再得 '+(next-s.xp)+' 经验即可升级。</p><div class="actions">'+act('home','回到小院','sub')+act('myDiary','小镇日记')+'</div>');
+    on('home',close);on('myDiary',()=>book.journal());
   }
   function settings(){
     const {options,forced,toggle}=SunbayComfort;
@@ -1007,7 +1009,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.29 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.30 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);

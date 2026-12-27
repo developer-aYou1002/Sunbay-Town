@@ -157,6 +157,14 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal((await state()).coins,123);assert.equal((await state()).street.shipments,2);
       await tap('returnYard','order');await shot(hero+'-order');await tap('close');
     }
+    const coins=(await state()).coins;
+    await tap('profile','myDiary','dailyGift');await shot('diary');
+    assert.equal((await state()).coins,coins+1);
+    assert(await page.locator('#dailyGift').isDisabled());
+    await advance(86400000);
+    await page.waitForFunction(()=>!document.querySelector('#dailyGift').disabled);
+    await tap('dailyGift','taskBack','wander');await resume();
+    assert.equal((await state()).coins,coins+2);
     assert.deepEqual(report.errors,[]);report.pass=true;
   }finally{
     if(!report.pass)await page.screenshot({path:path.join(out,'error.png')}).catch(()=>{});

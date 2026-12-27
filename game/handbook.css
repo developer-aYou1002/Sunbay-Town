@@ -64,3 +64,7 @@
 .tierNote{font-size:24px;padding:10px 24px;background:#e7f2d3;border-radius:24px;color:#5b5239}
 .queue .slot.waiting{background:#fff1d1;border:3px solid #d59953}
 .queue .slot.working{box-shadow:inset 0 0 0 4px #649855}
+
+.milestones{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.milestones span{background:#fff9de;border:3px solid #efbc7c;padding:13px 23px;border-radius:28px;font-size:28px}
+#panel.handbook .actions button{min-width:136px;padding-inline:22px}

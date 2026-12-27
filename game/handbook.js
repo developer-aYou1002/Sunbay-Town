@@ -1,12 +1,30 @@
 // 提示按当前进度计算，手册只负责带路，交易仍在原界面确认。
 'use strict';
-window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,play,settings})=>{
+window.SunbayHandbook=({refresh,success,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,play,settings})=>{
 
   const $=id=>document.getElementById(id);
   const chapters=[['wheat','木匠首单'],['shovel','扩田'],['mill','做热饼'],['cosmos','修桥开集'],['tram','轻轨通车']];
   function stage(s){
     return !s.completed?0:!s.unlocks.orders?1:!s.town.bridge&&!s.inventory.pancake?2:
       !s.town.baker?3:farm.street(s).stage<5?4:5;
+  }
+  function journal(message=''){
+    const s=farm.state,day=farm.today(),got=(s.life.giftDay??-1)>=day;
+    const goals=[['交出首单',s.completed],['首次扩田',s.plots.length>3],['修好旧桥',s.town.bridge],
+      ['首束鲜花',farm.garden(s).delivered],['轻轨通车',farm.street(s).stage>=5]];
+    modal('小镇日记','<div class="milestones">'+goals.map(([name,done])=>
+      '<span class="'+(done?'good':'')+'">'+(done?'✓ ':'○ ')+name+'</span>').join('')+'</div>'+
+      '<p class="note" role="status">'+(message||'每日礼按本地日期更新，首单后每天可领 1 金币。')+'</p>'+
+      '<div class="actions">'+act('taskBack','回任务','sub')+(!$('festival').hidden?act('fairJump','丰收节','sub'):'')+
+      act('dailyGift',!s.completed?'首单后开启':got?'今天已领':'领取 1 金币')+'</div>');
+    $('dailyGift').disabled=got||!s.completed;
+    $('dailyGift').dataset.day=day;
+    on('dailyGift',()=>{
+      if(success(farm.collectDaily(day)))journal('每日礼 · 金币 +1　余额 '+farm.state.coins);
+    });
+    on('taskBack',guide);
+    if($('fairJump'))on('fairJump',()=>$('festival').click());
+    refresh(()=>journal());
   }
   function guide(){
     const s=farm.state,i=stage(s),stock=s.inventory;
@@ -57,7 +75,7 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
       '<div class="'+(j<i?'past':j===i?'here':'')+'">'+art(img)+(j<i?'✓ ':'')+text+'</div>').join('')+'</div>'+
       '<div class="task"><strong>'+name+'</strong><p>'+desc+'</p></div>'+
       '<p class="note">拖空地平移，双指缩放。右上角复位，点上方提示再看手册。</p>'+
-      '<div class="actions">'+act('wander','自己逛逛','sub')+(s.town.bridge?act('flowerTask',flowerTask,'sub'):'')+act('nextTask',label)+'</div>');
+      '<div class="actions">'+act('wander','自己逛逛','sub')+act('journal',s.completed&&(s.life.giftDay??-1)<farm.today()?'日记 · 可领':'日记','sub')+(s.town.bridge?act('flowerTask',flowerTask,'sub'):'')+act('nextTask',label)+'</div>');
     $('panel').classList.add('wide','handbook');
     if(s.town.bridge)on('flowerTask',()=>{
       if(!g.stage)return market.destination('restock');
@@ -68,7 +86,7 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
       scene.focus(s.layout.sites.glass,1.08);workshop('glass');
     });
     refresh(guide);
-    on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
+    on('journal',()=>journal());on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
   }
   const summary=s=>s?(s.hero==='girl'?'女':'男')+'主角 · '+s.level+' 级 · '+s.plots.length+' 格 · '+s.coins+' 金币':'格式异常，保留原文';
   const stock=s=>'仓库 '+Object.values(s.inventory).reduce((a,b)=>a+b,0)+' 件 · 田里 '+s.plots.filter(Boolean).length+' 格';
@@ -151,5 +169,5 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
       }catch{if(file.isConnected)toast('文件读取失败，请重新选择。');}
     };
   }
-  return {guide,saves};
+  return {guide,saves,journal};
 };
