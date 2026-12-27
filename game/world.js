@@ -337,6 +337,10 @@
     if(!s)return null;
     return screen(s.built?{x:s.x,y:s.base-s.size*.43}:marker(s));
   }
+  function showLabel(s){
+    return !s.built||game.edit()||!document.getElementById('hud').classList.contains('compact')
+      ||Farm.state.workshops[s.id]?.length||s.id==='glass'&&Farm.state.garden?.pots?.some(p=>p&&Farm.ripens(p)<=Date.now());
+  }
   function siteAt(p){
     const pos=world(p);
     // 先检查名牌和木牌，再按从前到后的顺序检查实体。
@@ -344,7 +348,7 @@
       if(!s.built){
         const m=marker(s);
         if(Math.abs(m.x-pos.x)<104&&Math.abs(m.y-pos.y)<54)return s.id;
-      }else if((s.id==='glass'||H.stations.includes(s.id))){
+      }else if((s.id==='glass'||H.stations.includes(s.id))&&showLabel(s)){
         const m=nameplate(s);
         if(Math.abs(m.x-pos.x)<89&&Math.abs(m.y-pos.y)<30)return s.id;
       }
@@ -398,6 +402,7 @@
     c.restore();
   }
   function drawLabel(c,s){
+    if(!showLabel(s))return;
     const {id,built,name}=s;
     const job=Farm.state.workshops[id]?.[0];
     const actor=farmer.inspect();
@@ -726,6 +731,7 @@
   }
   function pan(p){
     const g=gesture;
+    // 快速划出再划回起点时仍然算拖动，不在抬手时触发建筑。
     if(distance(p,g.start)>6)g.drag=true;
     if(g.drag){
       if(g.handle)game.place(world(p),g.handle);
@@ -783,7 +789,12 @@
     if(gesture.kind==='pinch'){
       const [a,b]=pointers.values();
       if(b)scaleAt(gesture.z*distance(a,b)/gesture.d,middle(a,b),gesture.anchor);
-    }else if(gesture.kind==='pan'||gesture.kind==='visit')pan(p);
+    }else if(gesture.kind==='pan'||gesture.kind==='visit'){
+      if(!gesture.drag)for(const sample of e.getCoalescedEvents?.()||[]){
+        if(distance(point(sample),gesture.start)>6){gesture.drag=true;break}
+      }
+      pan(p);
+    }
     else if(gesture.kind==='tend'){
       for(const sample of e.getCoalescedEvents?.()||[])collect(point(sample));
       collect(p);

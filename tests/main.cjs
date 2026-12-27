@@ -41,6 +41,7 @@ function run(name, ...params) {
 }
 run('unit','--test','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs','tests/life-unit.cjs','tests/street-unit.cjs','tests/festival-unit.cjs');
 if (mode!=='unit' && engine!=='webkit') {
+  run('mobile-yard','mobile-yard','--check');
   run('title','title-screen','chromium');
   run('first','acceptance','main');
   run('field-play','field-play','chromium');

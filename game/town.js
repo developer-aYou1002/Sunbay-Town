@@ -107,9 +107,21 @@
     say('hint',line);
     $('hint').setAttribute('aria-label',line+'，打开新手手册');
   }
+  // 首次修桥前保留完整的新手提示，手动选择优先，偏好独立于存档。
+  const foldKey='qingwan.yard.compact';
+  let foldChoice;
+  function syncYard(s){
+    if(foldChoice===undefined){try{foldChoice=localStorage.getItem(foldKey)}catch{foldChoice=null}}
+    const folded=foldChoice===null?s.town.bridge:foldChoice==='1';
+    $('hud').classList.toggle('compact',folded);
+    const control=$('foldYard');
+    control.title=folded?'展开小院侧栏':'收起小院侧栏';
+    control.setAttribute('aria-label',control.title);
+    control.setAttribute('aria-pressed',String(folded));
+  }
   function update(){
     const s=farm.state;if(!s)return;
-    market.hud();
+    market.hud();syncYard(s);
     $('pets').hidden=!s.town.bridge||scene.crossing();
     TownOutfits.show($('portrait'),s.hero,farm.outfit(s),true);
     if(!seenBake && s.baked)celebrate('pancake','首饼出锅！点亮招牌食谱，去送午餐');
@@ -123,6 +135,7 @@
       Object.entries(o.items).map(([k,n])=>'<span class="count">'+art(k)+Math.min(n,amount(k))+' / '+n+'</span>').join('')+
       '<small>'+(ready(o)?'交付订单 ›':'查看订单 ›')+'</small>':
       '<strong>新订单</strong><span class="count">'+art('shovel')+'扩田</span><small>开田后解锁</small>');
+    $('order').setAttribute('aria-label',o?o.client+'订单，'+(ready(o)?'可以交付':'查看备货'):'扩田解锁新订单');
     $('order').classList.toggle('ready',!!ready(o));scene.icons($('order'));
     const sum=stock();
     const badge=$('warehouse').querySelector('b');
@@ -761,7 +774,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.0 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -812,6 +825,12 @@
     on('titleSaves',book.saves);on('hint',book.guide);
     on('continueFarm',load);on('newFarm',newFarm);
     on('backTitle',()=>title());on('start',()=>moveIn());
+    on('foldYard',()=>{
+      scene.cancel();
+      foldChoice=$('hud').classList.contains('compact')?'0':'1';
+      syncYard(farm.state);
+      try{localStorage.setItem(foldKey,foldChoice)}catch{toast('偏好无法保存，仅本页生效')}
+    });
     on('order',order);on('expand',expand);on('warehouse',warehouse);on('profile',profile);
     on('settings',settings);on('focus',()=>{scene.cancel();scene.reset();});
     on('close',close);on('shade',e=>{if(canClose && e.target===$('shade'))close();});

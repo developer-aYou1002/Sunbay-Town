@@ -2,7 +2,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
-const out=process.argv[2], rounds=Number(process.env.ROUNDS||10);
+const out=process.argv.at(-1), rounds=Number(process.env.ROUNDS||10);
+const strict=process.argv.includes('--check')||process.env.STRICT_YARD;
 const entry=pathToFileURL(require('./target.cjs').entry('main')).href;
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
@@ -84,9 +85,16 @@ const entry=pathToFileURL(require('./target.cjs').entry('main')).href;
    rows.push(result);fs.writeFileSync(path.join(out,'report.json'),JSON.stringify(rows,null,2));
    console.log(key,planted,fps,Object.entries(sites).filter(([,p])=>p.hit!=='world').map(([k,p])=>[k,p.hit]));
    assert.deepEqual(errors,[]);
-   if(process.env.STRICT_YARD){
+   if(strict){
     assert.equal(planted,2);assert.ok(plots[0]&&plots.at(-1));
     for(const s of Object.values(sites))assert.equal(s.hit,'world');
+    if(count>3)assert.equal(covered,0);
+    const folded=await page.locator('#foldYard').getAttribute('aria-pressed');
+    assert.equal(folded,String(count>3));
+    await tap('foldYard');
+    assert.notEqual(await page.locator('#foldYard').getAttribute('aria-pressed'),folded);
+    await tap('foldYard');
+    await page.evaluate(()=>localStorage.removeItem('qingwan.yard.compact'));
     await page.touchscreen.tap(sites.home.x,sites.home.y);await tap('leaveRoom');
     if(sites.plus){await page.touchscreen.tap(sites.plus.x,sites.plus.y);await tap('close')}
     await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+12000});

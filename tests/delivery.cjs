@@ -119,6 +119,8 @@ fs.mkdirSync(out,{recursive:true});
       await tap('hint');assert.match(await page.locator('.task').innerText(),/温室通电/);
       await fit(bounds,'手册');await tap('close','returnYard','design');
       await fit(bounds,'布置');await tap('close');
+      await page.evaluate(()=>window.signs={});await tap('foldYard');
+      await page.waitForFunction(()=>signs.coop&&signs.stove&&signs.mill);await fit(bounds,'展开侧栏');
       for(const id of ['coop','stove','mill']){
         // 点实际绘制的名牌，避免与房屋中心点混淆。
         const q=await page.evaluate(id=>window.signs[id],id);
@@ -128,6 +130,7 @@ fs.mkdirSync(out,{recursive:true});
         assert.ok(await page.locator('#make-'+item+',#source-'+item).count());
         await tap('close');
       }
+      await tap('foldYard');
       await map('home');await fit(bounds,'客厅');await tap('leaveRoom');
       await tap('settings','saves');await fit(bounds,'存档簿');await tap('backSave','resume');
       await page.setViewportSize({width:height,height:width});await page.locator('#rotate').waitFor();
