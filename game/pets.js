@@ -2,7 +2,7 @@
 window.SunbayPets=(()=>{
   const names={cat:'橘猫',dog:'小狗'};
   // 以四爪下沿为锚点，窝垫、尾巴和表情分别绘制。
-  function draw(c,pet,x,y,scale,t=0,walk=false,rest=false){
+  function draw(c,pet,x,y,scale,t=0,walk=false,rest=false,wave=false){
     const cat=pet.kind==='cat',cream='#fff3d6',fur=cat?'#ffac48':'#c88b5c',dark=cat?'#d16a26':'#80422e',ink='#643621';
     c.save();c.translate(x,y);c.scale(scale,Math.abs(scale));
     const oval=(x,y,a,b,col,line=0,r=0)=>{
@@ -46,6 +46,12 @@ window.SunbayPets=(()=>{
     }
     oval(1,12,5,3.8,cat?'#c5574b':'#482b23');
     stroke('M-8 18Q-4 22 1 16Q6 22 10 18',ink,2.4);
+    if(wave){
+      c.save();c.translate(24,42);c.rotate(.57+Math.sin(t/85)*.32);
+      oval(0,-14,10,22,fur,2);oval(0,-32,13,13,cream,2);oval(0,-30,6,5,'#f39b89');
+      for(let i=-1;i<=1;i++)oval(i*6,-37+Math.abs(i)*2,2.3,2.6,'#f39b89');
+      c.restore();
+    }
     if(pet.love>=5)for(let k=-2;k<=2;k++){
       const a=k*14,b=-31+k*k*2;
       oval(a,b,8,7,k%2?'#ff8398':'#fff0c2',1);oval(a,b,3,3,'#f8bf32');
@@ -57,7 +63,7 @@ window.SunbayPets=(()=>{
     let trail=[],side=1;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     function beside(p){
-      for(const dx of [-95,95,-71,71,0])for(const dy of [15,62,-57]){
+      for(const dx of [95,-95,71,-71,0])for(const dy of [15,62,-57]){
         const q={x:p.x+dx,y:p.y+dy};
         if(paths.walkable(q)&&paths.clear(p,q))return q;
       }
@@ -97,10 +103,28 @@ window.SunbayPets=(()=>{
         on('adoptPet',()=>{if(success(farm.petAction(0,'adopt',kind,$('petName').value.trim())))room()});
       }else{
         modal(p.name+' · '+names[p.kind],'<canvas id="myPet"></canvas><p class="note">'+(p.follow?'跟随中':'窝里休息')+' · 亲密 '+p.love+' · '+
-          (p.love>=8?'已获得花环与薄荷窝垫':p.love>=5?'亲密 8 得薄荷窝垫':'亲密 5 得花环')+'</p>'+
+          (p.love>=3?'点宠物招手 · ':'亲密 3 可招手 · ')+(p.love>=8?'花环与薄荷窝垫':p.love>=5?'亲密 8 得窝垫':'亲密 5 得花环')+'</p>'+
           '<div class="actions">'+act('pat','抚摸 +1 · 15秒')+act('feed','投喂 +2 · 30秒 · 小麦 '+s.inventory.wheat+'/1')+'</div>'+
           '<div class="actions">'+act('petDone','返回','sub')+act('petFollow',p.follow?'回窝':'一起出门')+'</div>');
         picture('myPet',p,!p.follow);
+        if(p.love>=3){
+          const canvas=$('myPet');
+          const greet=()=>{
+            const start=performance.now(),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+            function frame(t){
+              if(!canvas.isConnected)return;
+              const ctx=canvas.getContext('2d');
+              ctx.clearRect(0,0,320,236);
+              draw(ctx,p,165,210,1.75,still?0:t,false,false,true);
+              if(!still&&t-start<1100)requestAnimationFrame(frame);
+              else setTimeout(()=>{if(canvas.isConnected)picture('myPet',p,!p.follow)},still?1100:120);
+            }
+            requestAnimationFrame(frame);toast(p.name+' 向你挥了挥爪子！');
+          };
+          canvas.setAttribute('role','button');canvas.tabIndex=0;canvas.setAttribute('aria-label','向宠物招手');
+          on('myPet',greet);
+          canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')greet()};
+        }
         on('petFollow',()=>{if(success(farm.petAction(p.rev,'follow')))room()});
         for(const id of ['pat','feed'])on(id,()=>{
           if(success(farm.petAction(p.rev,id))){

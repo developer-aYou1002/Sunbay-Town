@@ -38,6 +38,35 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     $('panel').classList.add('feast');
     $('content').firstElementChild.dataset.phase=phase;
   }
+  function flowerBoard(){
+    const s=farm.state,g=farm.garden(s),a=s.flowerFair,phase=farm.fairPhase(a);
+    const open=phase==='open',ready=g.stage===2,prize=phase==='prize';
+    const status={invite:'三枝鲜花，点亮广场',closed:'已散集，可重新参加',prize:'花开满摊，奖励已留好',done:'纪念花篮已摆在信箱左侧',
+      open:'第 '+a?.round+' 轮 · 已交 '+a?.given+'/3 · 剩余 <b id="flowerClock"></b>'};
+    const choices=farm.blooms.map(({name},i)=>act('give-'+i,name+' × '+(g.stems?.[i]||0),g.stems?.[i]?'primary':'sub')).join('');
+    modal('晴湾花集 · 纪念花篮 '+(a?.won||0)+' 个',
+      '<div class="banner" id="fairBanner"><canvas width="400" height="180"></canvas><span>'+status[phase]+'</span></div>'+
+      '<p class="note">'+(!ready?'先去集市找花摊，领取图纸并建好玻璃花房。':
+      open?'点一次交一枝花房鲜花，可混搭。散集时已交的花不退回。':
+      prize?'集齐三枝！领取纪念花篮和 15 金币。':'每轮 5 分钟，交任意三枝花房鲜花，得花篮和 15 金币。')+'</p>'+
+      (open?row(choices):'')+row(act('leaveFair','返回','sub')+(open||!ready?'':act('nextFair',prize?'领取奖励':a?'再开一轮':'开启花集'))));
+    $('panel').classList.add('wide');
+    $('fairBanner').dataset.phase=phase;
+    window.flowerBasket($('fairBanner').firstChild.getContext('2d'),200,162,a?.given||0,1.32);
+    function doFair(cmd,k){
+      if(success(farm.flowers(a?.rev??0,cmd,k)))flowerBoard();
+    }
+    on('leaveFair',board);
+    if(open)farm.blooms.forEach((_,i)=>on('give-'+i,()=>doFair('give',i)));
+    else if(ready)on('nextFair',()=>doFair(prize?'claim':'open'));
+    flowerTick(Date.now());
+  }
+  function flowerTick(now){
+    const b=$('fairBanner');if(!b||b.dataset.phase!=='open')return;
+    const a=farm.state.flowerFair;
+    if(farm.fairPhase(a,now)!=='open')return flowerBoard();
+    $('flowerClock').textContent=Math.ceil((a.start+farm.flowerTime-now)/1000)+' 秒';
+  }
   function board(){
     const s=farm.state,a=farm.festival(s),phase=farm.festivalPhase(s);
     const open=phase==='open',done=phase==='done',invite=phase==='invite';
@@ -55,10 +84,11 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     const subtitle=open?'每单好感 +1，交齐再得 '+bonus+' 金币':invite?'开场后限时 5 分钟，离线也计时':
       '已交 '+a.served.length+' / 3 单 · 奖励已保留';
     const note=open?'不占换单次数，交货时才扣材料。':invite?'每单好感 +1，交齐再得 '+bonus+' 金币。':'普通订单照常，可以重新备料开席。';
-    sheet('晴湾丰收节','<div class="banner"><span>'+tag+'</span></div><div class="feastList">'+cards+'</div>'+
+    sheet('晴湾丰收节','<div class="banner">'+(s.town.bridge?act('flowerFair','花集 ›','cream'):'')+'<span>'+tag+'</span></div><div class="feastList">'+cards+'</div>'+
       '<div class="hem"><span>'+subtitle+'<small>'+note+'</small></span>'+
       row(open?act('endFeast','提前散席','sub')+act('laterFeast','继续备料'):
         act('laterFeast',invite?'稍后再来':'返回日常','sub')+act('startFeast',invite?'参加丰收节':'再办一场'))+'</div>',phase);
+    if(s.town.bridge)on('flowerFair',flowerBoard);
     on('laterFeast',close);
     if(open)on('endFeast',()=>{
       sheet('提前散席？','<p>已交 '+a.served.length+' / 3 单，金币与好感会保留。<br>剩余订单将结束，下场从头开始。</p>'+
@@ -123,6 +153,7 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     if(label!==el.textContent)el.textContent=label;
   }
   function tick(now){
+    flowerTick(now);
     const s=farm.state,button=$('festival'),phase=farm.festivalPhase(s,now);
     button.hidden=!s.workshops.mill;
     if(button.hidden)return;
@@ -168,4 +199,25 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     });
   }
   return {tick,board,tailor};
+};
+
+// 摊位和信箱旁共用一只手编花篮，每次交花点亮一朵。
+window.flowerBasket=(c,x,y,count,scale)=>{
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  function oval(x,y,a,b,color,r=0){
+    c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,r,0,Math.PI*2);c.fill();
+  }
+  oval(0,0,74,13,'#7b422845');
+  oval(0,-24,58,26,'#99451c');oval(0,-26,54,23,'#efa54a');
+  for(let i=-3;i<=3;i++)oval(i*13,-23,4,15,'#c46a2b',i*.08);
+  oval(0,-39,63,15,'#8a4418');oval(0,-41,62,13,'#ffd17a');
+  for(let k=-4;k<=4;k++)oval(k*12,-53,11,23,k%2?'#549537':'#92bc47',k*.26);
+  for(let i=0;i<count;i++){
+    c.save();c.translate([-36,36,0][i],i===2?-86:-65);
+    for(let j=0;j<6;j++){
+      c.rotate(Math.PI/3);oval(0,14,10,13,'#a75535');oval(0,14,9,11,['#ff98a0','#fffce7','#ffcf3b'][i]);
+    }
+    oval(0,0,10,10,'#ec8627');oval(-2,-2,7,7,'#ffed7c');c.restore();
+  }
+  c.restore();
 };

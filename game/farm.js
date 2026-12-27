@@ -640,7 +640,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['outfit','festival','garden','style','pet'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['outfit','festival','garden','style','pet','flowerFair'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -668,6 +668,7 @@
     if(has(s,'style')&&!validStyle(s))return false;
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
     if(has(s,'pet')&&(!s.town.bridge||!validPet(s.pet)))return false;
+    if(has(s,'flowerFair')&&(s.garden?.stage!==2||!validFair(s.flowerFair)))return false;
     return validOrder(s, source);
   }
 
@@ -1019,6 +1020,33 @@
       Array.isArray(g.pots)&&[3,6].includes(g.pots.length)&&g.pots.every(p=>p===null||
         (sameKeys(p,['kind','time'])&&variety(p.kind)&&count(p.time)&&Number.isSafeInteger(ripens(p))));
   }
+  const flowerTime=300000;
+  function validFair(a){
+    return sameKeys(a,['round','start','given','won','claimed','rev'])&&count(a.round)&&a.round>0&&
+      count(a.start)&&count(a.rev)&&a.rev>=a.round&&count(a.given)&&a.given<=3&&count(a.won)&&
+      typeof a.claimed==='boolean'&&a.won<=a.round&&
+      (a.claimed?a.given===3&&a.won>0:a.won<a.round);
+  }
+  function fairPhase(a,now=Date.now()){
+    if(!a)return 'invite';
+    if(a.claimed)return 'done';
+    if(a.given===3)return 'prize';
+    return now>=a.start+flowerTime?'closed':'open';
+  }
+  function flowers(s,now,rev,action,k){
+    const g=garden(s),a=s.flowerFair,phase=fairPhase(a,now);
+    if(!s.town.bridge||g.stage!==2)return reject('先去集市建好玻璃花房。');
+    if(rev!==(a?.rev??0))return reject('请重新查看花集。');
+    if(action==='open'&&['invite','closed','done'].includes(phase))
+      return change({...s,flowerFair:{round:(a?.round??0)+1,start:now,given:0,won:a?.won??0,claimed:false,rev:rev+1}});
+    if(action==='give'&&phase==='open'&&variety(k)&&g.stems[k]){
+      const stems=g.stems.slice();stems[k]--;
+      return change({...s,garden:{...g,stems,rev:g.rev+1},flowerFair:{...a,given:a.given+1,rev:rev+1}});
+    }
+    if(action==='claim'&&phase==='prize')
+      return change({...s,coins:s.coins+15,flowerFair:{...a,won:a.won+1,claimed:true,rev:rev+1}});
+    return reject(phase==='closed'?'本轮已结束。':'请选择有库存的鲜花。');
+  }
   function gardening(s,now,rev,action,index,kind){
     if(!s.town.bridge)return reject('先修好花桥。');
     const g=garden(s);
@@ -1176,6 +1204,7 @@
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),
+    flowers:(...args)=>transact(flowers,...args),flowerTime,fairPhase,
     garden,blooms,ripens,bouquets,made,gardening:(rev,...args)=>transact(gardening,rev,...args),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),

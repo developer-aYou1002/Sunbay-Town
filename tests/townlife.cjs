@@ -39,6 +39,22 @@ const [engine='chromium',out]=process.argv.slice(2);
   assert.equal(await page.evaluate(()=>Farm.diamonds(Farm.state)),0);
   await tap('wardrobe','toTailor','fit-breeze','buySuit');await snap('no-funds');
   await tap('flowersBack','close','returnYard');
+  await page.evaluate(()=>{
+    const s=structuredClone(Farm.state);delete s.outfit;s.garden.stems=[1,1,1];
+    localStorage.setItem(Farm.key,JSON.stringify(s));
+  });
+  await resume();await tap('festival');await snap('gate');await tap('flowerFair','nextFair','give-0','give-1');await snap('fair');
+  await tap('give-2','nextFair','close');await resume();await snap('prize');
+  assert.equal((await state()).flowerFair.won,1);
+  await tap('festival','flowerFair','nextFair');assert.equal((await state()).flowerFair.round,2);
+  await tap('close','pets');await page.fill('#petName','小橘');await tap('adoptPet','petDone');
+  await tap('wardrobe','try-petal','wear');await resume();
+  const saved=await state();assert.equal(saved.pet.kind,'cat');assert.equal(saved.outfit,'petal');
+  await snap('together');
+  if(process.env.FAIR_TRANSFER){
+    await tap('settings','saves');const download=page.waitForEvent('download');await tap('export-current');
+    await (await download).saveAs(process.env.FAIR_TRANSFER);
+  }
   assert.deepEqual(errors,[]);console.log('PASS',engine);
  }catch(e){await snap('failure');console.error(errors,await page.locator('#content').innerText());throw e}
  finally{await browser.close()}

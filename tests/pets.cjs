@@ -36,9 +36,13 @@ const [engine='chromium',out]=process.argv.slice(2);
     await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+31000});
     await tap('feed','pat');
   }
-  await snap('love');await tap('petDone');await snap('follow');
+  await tap('myPet');await snap('wave');await page.waitForTimeout(1500);await snap('love');await tap('petDone');await snap('follow');
   await map('bridge');await page.locator('#returnYard').waitFor();await page.waitForTimeout(1200);
   await snap('walk');await tap('street');await page.waitForTimeout(650);await snap('station');await resume();assert.equal((await state()).pet.love,9);
+  if(process.env.PET_TRANSFER){
+    await tap('settings','saves');const download=page.waitForEvent('download');await tap('export-current');
+    await (await download).saveAs(process.env.PET_TRANSFER);
+  }
   assert.deepEqual(errors,[]);console.log('PASS',engine);
  }catch(e){await snap('failure');console.error(errors,await page.locator('#content').innerText());throw e}
  finally{await browser.close()}

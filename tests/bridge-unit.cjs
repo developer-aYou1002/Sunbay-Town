@@ -179,3 +179,17 @@ test('宠物连续点击和失败回滚，长期离线保留亲密度',()=>{
  assert.equal(f.petAction(2,'pat').ok,false);advance(8640000000);ok(f.load());
  assert.equal(f.state.pet.love,1);ok(f.petAction(2,'pat'));
 });
+test('错过花集可重开，已齐的花跨日可领奖且只领一次',()=>{
+ const {f,advance,store}=fixture();ok(f.repair());ok(f.gardening(0,'plan'));ok(f.gardening(1,'build'));
+ for(let i=0;i<3;i++)ok(f.gardening(2+i,'sow',i,0));
+ ok(f.flowers(0,'open'));advance(f.flowerTime);no(f.flowers(1,'give',0));
+ ok(f.flowers(1,'open'));
+ for(let i=0;i<3;i++){
+   ok(f.gardening(f.state.garden.rev,'pick',i));ok(f.flowers(2+i,'give',0));no(f.flowers(2+i,'give',0));
+ }
+ advance(86400000);ok(f.load());const coins=f.state.coins;
+ store.fail=true;no(f.flowers(5,'claim'));store.fail=false;
+ ok(f.flowers(5,'claim'));no(f.flowers(6,'claim'));ok(f.load());
+ assert.equal(f.state.coins,coins+15);assert.equal(f.diamonds(f.state),0);ok(f.flowers(6,'open'));
+ assert.equal(f.state.flowerFair.won,1);
+});

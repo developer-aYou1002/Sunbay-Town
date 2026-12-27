@@ -169,6 +169,7 @@
         }
         c.restore();
       }
+      if(Farm.state.flowerFair)flowerBasket(c,834,658,Farm.state.flowerFair.given,1);
       TownOutfits.kiosk(c,1270,700);
       SunbayDay.draw(c,t,true,{sprite,shade,glint,reduced});
       if(pos.y>=430)drawHero();

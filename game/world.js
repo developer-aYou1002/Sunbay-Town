@@ -487,6 +487,7 @@
   function town(c,t){
     const edit=game.edit(),l=Farm.state.layout;
     plotLand(c,edit);
+    if(!edit&&Farm.state.flowerFair?.won)flowerBasket(c,945,341,3,.86);
     quay.riverside(c,edit);
     for(const p of l.tiles)if(p.kind==='road')pathStone(c,p.x,p.y);
     sprite(c,'mailbox',1100,353,107);
