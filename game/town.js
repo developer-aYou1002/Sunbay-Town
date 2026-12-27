@@ -462,8 +462,12 @@
     if(!s.completed){label='查看首单';fn=order;}
     else if(!cost){label='回到小院';fn=close;}
     else if(s.coins<cost){label='去仓库';fn=warehouse;}
+    const budget=farm.workshopBudget(s),gap=budget.cost+cost-s.coins;
+    const keep=Math.max(budget.reserve,s.order?.items.wheat||0);
     const details=!s.completed?'完成木匠的首单后就能扩田。':!cost?'24 块农田已全部开垦。':
-      !s.unlocks.orders?'开出新田后，可建磨坊并接新单。三座工坊共需 32 金币。':!s.workshops.mill&&s.coins>=cost&&s.coins-cost<32?'扩田后还需赚 '+(32-s.coins+cost)+' 金币才能建齐三座工坊。':'新田可以立即播种。';
+      !budget.cost?'新田可以立即播种。':'剩余工坊建造费 '+budget.cost+' 金币。'+(gap>0?
+        '合计差 '+gap+' 币。<br>可卖 '+Math.ceil(gap/farm.goods.wheat.price)+' 份免费麦补足。'+(keep?'另留 '+keep+' 份备用。':''):
+        '扩田再建完余 '+(-gap)+' 币（另备材料）。');
     modal('开垦农田',art('shovel','big')+'<strong>现有 '+n+' 块田'+(cost?'　→　'+(n+1)+' 块田':'')+'</strong>'+
       '<p>'+details+'</p>'+(cost?'<div class="reward">'+art('coin')+' 需要 '+cost+' 金币　现有 '+s.coins+(s.coins>=cost?'　余 '+(s.coins-cost):'')+'</div>':'')+
       (cost&&s.coins<cost&&s.completed?'<p class="warn">还差 '+(cost-s.coins)+' 金币，可以出售收成。</p>':'')+
@@ -1010,7 +1014,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.40 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.41 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);

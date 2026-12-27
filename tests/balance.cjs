@@ -33,6 +33,12 @@ const [engine,out]=process.argv.slice(2);
  assert.equal((await state()).plots[0].crop,'wheat');
  assert.equal(await pixels(),667);
  await tap('settings','lite','resume');assert.equal(await pixels(),1334);
+ await hit(1);await hit(2);await p.evaluate(()=>window.advance=11000);
+ await hit(0);await hit(1);await hit(2);await tap('order','deliver','expand');
+ assert.match(await p.locator('#content').innerText(),/建完余 8 币/);
+ await tap('buy','expand');
+ assert.match(await p.locator('#content').innerText(),/合计差 7 币/);
+ await snap('reserve');await tap('close');
  await p.evaluate(()=>{
    const s=structuredClone(Farm.state);
    Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
