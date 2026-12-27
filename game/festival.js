@@ -31,14 +31,14 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
     const tabs=Object.entries({all:'全部',day:'日常',work:'工作',party:'节庆',liked:'★ 收藏'}).map(([k,label])=>
       act('group-'+k,label,k===tab?'gold':'sub')).join('');
     const cards=keys.map(k=>'<button id="try-'+k+'" aria-pressed="'+(selected===k)+'"><canvas></canvas><strong>'+
-      (stars.includes(k)?'★':'')+suits[k]+'</strong>'+(k===current?'<span class="worn">穿着中</span>':'')+'</button>').join('');
+      (stars.includes(k)?'★':'')+suits[k]+'</strong>'+(k===current?'<span class="worn">穿着中</span>':k===selected?'<span class="worn preview">试穿</span>':'')+'</button>').join('');
     const hint=Object.keys(unlock).filter(k=>!farm.closet(s,k)).map(k=>suits[k]+' · '+unlock[k]).join('　');
-    modal('我的衣橱 · '+Object.keys(suits).filter(k=>farm.closet(s,k)).length+'/13',
+    modal('衣橱 · 已拥有 '+Object.keys(suits).filter(k=>farm.closet(s,k)).length+'/13',
       '<div class="wardTabs">'+tabs+'</div><div class="rack outfits">'+(cards||'<p class="note">'+
         (tab==='liked'?'选中衣服后，点收藏留在这里。':'暂无节庆装，可到小满店试穿。')+'</p>')+'</div>'+
       (hint&&tab==='all'?'<small class="unlockHint">'+hint+'</small>':'')+
       row((s.town.bridge?act('toTailor','服装店','sub'):'')+(selected?act('favorite',pinned?'取消收藏':'☆ 收藏','sub')+act('compare','对照','sub'):'')+
-        act('keepSuit','取消','sub')+(selected?act('wear',same?'穿着中':'穿上') :'')));
+        act('keepSuit',same?'返回':'保留原装','sub')+(selected?act('wear',same?'穿着中':'穿上') :'')));
     $('panel').classList.add('closet','organized');
     for(const id of ['all','day','work','party','liked'])on('group-'+id,()=>closet(selected,id));
     for(const k of keys){
@@ -218,15 +218,16 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
     const option=confirm?'':!have?act('wish',wish?'取消心愿':'♡ 心愿','sub'):
       n>=3?act('display',display?'撤下展示':'展示此款','sub'):'';
     const cards=Object.keys(farm.prices).map(id=>'<button id="fit-'+id+'" aria-pressed="'+(k===id)+'"><canvas></canvas><strong>'+(a.wish===id?'♡ ':a.display===id?'★ ':'')+suits[id]+'</strong><small>'+
-      (farm.closet(s,id)?'已入衣橱':'💎 '+farm.prices[id])+'</small></button>').join('');
-    const advice=confirm?'花 '+price+' 钻购买'+suits[k]+'？购买后余 '+(balance-price)+' 钻。':
+      (farm.outfit(s)===id?'穿着中':farm.closet(s,id)?'已拥有':(id===k?'试穿 · ':'')+farm.prices[id]+' 钻')+'</small></button>').join('');
+    const advice=confirm?'购买'+suits[k]+'？余额 '+balance+' − '+price+' ＝ '+(balance-price)+' 钻。确认后收入衣橱。':
       have?(n>=3?'双窗店 · 可展示一套新装。':'穿过或收藏 3 套新装可开双窗店 · '+n+'/3，免费装也算。'):short>0?'还差 '+short+' 钻，再交 '+farm.bundlesNeeded(s,k)+' 束花就够了。'+(farm.jobs(s)?'每束 5 钻。':'首束 30 钻，以后每束 5 钻。'):'点衣服试穿，离店时保留原来的穿搭。';
-    modal('小满的裁缝铺 · 💎 '+balance,'<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
+    modal('小满的裁缝铺 · '+balance+' 钻','<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
       row(option+(confirm?'':act('shopFit','试动作','sub'))+act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
     $('panel').classList.add('closet','boutique');
     for(const id of Object.keys(farm.prices)){
       TownOutfits.show($('fit-'+id).querySelector('canvas'),s.hero,id);
-      on('fit-'+id,()=>tailor(id));
+      if(confirm)$('fit-'+id).disabled=true;
+      else on('fit-'+id,()=>tailor(id));
     }
     if(!confirm)on('shopFit',()=>fitting(k,()=>tailor(k),'回店里',true));
     if(confirm){
@@ -244,8 +245,11 @@ window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success
         market.destination('stall');return toast('领图建花房，扎花交给摊主');
       }
       if(!confirm)return tailor(k,true);
+      if(farm.diamonds(farm.state)!==balance||farm.closet(farm.state,k)){
+        tailor(k);return toast('余额或衣橱已变化，请重新核对');
+      }
       if(!success(farm.purchase(k)))return;
-      closet(k);toast(suits[k]+'已入衣橱');
+      closet(k);toast(suits[k]+'已入衣橱 · 余 '+farm.diamonds(farm.state)+' 钻');
     });
   }
   return {tick,board,tailor};

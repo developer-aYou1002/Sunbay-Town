@@ -66,8 +66,9 @@ window.SunbayPets=(()=>{
     c.restore();
   }
   // 每个地图的行走实例各自记录脚印，换地图或重建道路时就近落脚。
+  let call=0;
   function companion(paths,reduced){
-    let trail=[],side=1,since;
+    let trail=[],side=1,since,heard=call;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     function beside(p,target){
       const away=target&&target.x>p.x?-1:1;
@@ -81,6 +82,7 @@ window.SunbayPets=(()=>{
     }
     return (c,pet,p,t,moving,target,cheer,far)=>{
       if(!pet?.follow){trail=[];since=undefined;return}
+      if(heard!==call){heard=call;trail=[];since=undefined}
       const last=trail[trail.length-1];
       if(!last||dist(last,p)>130||!paths.clear(last,p))trail=[beside(p),p];
       else if(dist(last,p)>4)trail.push(p);
@@ -121,7 +123,7 @@ window.SunbayPets=(()=>{
         modal(p.name+' · '+names[p.kind],'<canvas id="myPet"></canvas><p class="note">'+(p.follow?'跟随中':'窝里休息')+' · 亲密 '+p.love+' · '+
           (p.love>=3?'点宠物招手 · ':'亲密 3 可招手 · ')+(p.love>=8?'花环与薄荷窝垫':p.love>=5?'亲密 8 得窝垫':'亲密 5 得花环')+'</p>'+
           '<div class="actions">'+act('pat','抚摸 +1 · 15秒')+act('feed','投喂 +2 · 30秒 · 小麦 '+s.inventory.wheat+'/1')+'</div>'+
-          '<div class="actions">'+act('petDone','返回','sub')+act('petFollow',p.follow?'回窝':'一起出门')+'</div>');
+          '<div class="actions">'+act('petDone','返回','sub')+(p.follow?act('recallPet','叫到身边','sub'):'')+act('petFollow',p.follow?'回窝':'召回同行')+'</div>');
         picture('myPet',p,!p.follow);
         if(p.love>=3){
           const canvas=$('myPet');
@@ -141,7 +143,11 @@ window.SunbayPets=(()=>{
           on('myPet',greet);
           canvas.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')greet()};
         }
-        on('petFollow',()=>{if(success(farm.petAction(p.rev,'follow')))room()});
+        if(p.follow)on('recallPet',()=>{call++;close();toast(p.name+' 来啦！')});
+        on('petFollow',()=>{
+          if(!success(farm.petAction(p.rev,'follow')))return;
+          call++;room();toast(p.name+(p.follow?' 回窝休息了':' 开始跟随'));
+        });
         for(const id of ['pat','feed'])on(id,()=>{
           if(success(farm.petAction(p.rev,id))){
             room();toast(p.name+(id==='pat'?' 蹭了蹭你，亲密 +1':' 吃饱啦，亲密 +2'));

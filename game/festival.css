@@ -96,3 +96,7 @@ html:not(.quiet) .festivalReceipt{animation:cheer .38s ease-out}
 #panel .pairing + .actions button{min-width:126px;padding-inline:21px}
 #panel .pairing + .actions [aria-pressed=true]{background:#386954;color:white;text-shadow:none;border-color:#204738}
 .pairing canvas{margin:auto}
+
+.rack .worn.preview{background:#176b84}
+#panel.petRoom .actions button{padding-inline:22px}
+.boutique .rack button:disabled{opacity:1;filter:none}

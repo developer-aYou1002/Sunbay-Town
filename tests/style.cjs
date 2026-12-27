@@ -55,6 +55,8 @@ const [engine,out]=process.argv.slice(2);
    await tap('backRack','buySuit','leaveShop','leaveShop');
    assert.deepEqual(await state(),before);
    await tap('wardrobe','toTailor','fit-'+k,'buySuit');
+   assert(await p.locator('#fit-'+k).isDisabled());
+   assert.match(await p.locator('#content').innerText(),/余额.*＝/);
    await p.evaluate(()=>window.quota=true);await tap('buySuit');assert.deepEqual(await state(),before);
    await p.evaluate(()=>window.quota=false);await tap('buySuit','wear');await resume();
    assert.equal((await state()).outfit,k);

@@ -47,7 +47,10 @@ const [engine='chromium',out]=process.argv.slice(2);
   await tap('pets','choose-dog');await page.fill('#petName','奶糖');await snap('choose');
   await tap('adoptPet','petFollow','petDone');await resume();await snap('bed');
   assert.equal((await state()).pet.follow,false);assert.equal((await state()).pet.name,'奶糖');
-  await tap('pets','petFollow','petDone');
+  await tap('pets');assert.equal(await page.locator('#recallPet').count(),0);
+  await tap('petFollow','petDone');
+  const following=await state();await tap('pets','recallPet');
+  assert.deepEqual(await state(),following);assert.equal(following.pet.follow,true);
   await tap('pets','pat','pat','feed','feed');
   assert.equal((await state()).pet.love,3);assert.equal((await state()).inventory.wheat,2);
   for(let i=0;i<2;i++){
