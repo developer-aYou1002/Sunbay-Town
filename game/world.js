@@ -149,8 +149,9 @@
   let homeCamera=null,farmer=null,buildings=[],faded=[];
   function buildYard(keepPosition=false){
     const {plots,hero,layout,workshops}=Farm.state,n=plots.length;
-    const area=H.field(n),paths=H.navigation(layout,workshops,n);
-    buildings=H.sites(layout,workshops).sort((a,b)=>a.y-b.y);
+    const garden=Farm.garden(Farm.state),occupied={...workshops,glass:garden.stage===2};
+    const area=H.field(n),paths=H.navigation(layout,occupied,n);
+    buildings=H.sites(layout,occupied).filter(s=>s.id!=='glass'||garden.stage).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
       const [,,w,h]=frame(s.art);
       s.height=s.size*h/w;
@@ -343,14 +344,14 @@
       if(!s.built){
         const m=marker(s);
         if(Math.abs(m.x-pos.x)<104&&Math.abs(m.y-pos.y)<54)return s.id;
-      }else if(H.stations.includes(s.id)){
+      }else if((s.id==='glass'||H.stations.includes(s.id))){
         const m=nameplate(s);
         if(Math.abs(m.x-pos.x)<89&&Math.abs(m.y-pos.y)<30)return s.id;
       }
     }
     let best,score=Infinity;
     for(const s of buildings){
-      if(!s.built||!H.stations.includes(s.id)||Math.abs(pos.x-s.x)>=s.size*.46||
+      if(!s.built||!(s.id==='glass'||H.stations.includes(s.id))||Math.abs(pos.x-s.x)>=s.size*.46||
          pos.y<s.base-s.size*.88||pos.y>s.base)continue;
       const d=Math.hypot(pos.x-s.x,pos.y-s.base+s.size*.43);
       if(d<score){score=d;best=s.id;}
@@ -507,7 +508,7 @@
     }
     if(!edit&&!quay.crossing())SunbayDay.draw(c,t,false,{sprite,shade,glint,reduced});
     if(!painted)hero();
-    if(edit)for(const s of buildings)if(H.stations.includes(s.id)&&s.id!==edit?.cmd.id)drawLabel(c,s);
+    if(edit)for(const s of buildings)if((s.id==='glass'||H.stations.includes(s.id))&&s.id!==edit?.cmd.id)drawLabel(c,s);
     if(edit&&edit.cmd.id!=='road')previewLayout(c,edit);
     effects(c,t);petals(c,t);
   }
@@ -659,7 +660,7 @@
         if(quay.inside())quay.labels(ctx);
         else{
           quay.bridgeLabel(ctx);
-          for(const s of buildings)if(H.stations.includes(s.id))drawLabel(ctx,s);
+          for(const s of buildings)if((s.id==='glass'||H.stations.includes(s.id)))drawLabel(ctx,s);
         }
       }
     }
@@ -798,7 +799,7 @@
         else if(g.plus)game.expand();
         else if(g.site){
           if(g.site==='home'||Farm.residents[g.site])return game.visit(g.site);
-          if(Farm.state.workshops[g.site])farmer.go(H.entry(Farm.state.layout,g.site));
+          if(g.site==='glass'||Farm.state.workshops[g.site])farmer.go(H.entry(Farm.state.layout,g.site));
           game.workshop(g.site);
         }
         else if(g.destination)game.destination(g.destination);

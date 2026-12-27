@@ -125,10 +125,10 @@ assert.ok(['chromium','webkit'].includes(engine));
       assert.equal(after.layout.level,2);assert.equal(after.coins,45);
     };
     const origin=(await state()).layout.sites;
-    await homes('home',480,1300);await homes('glass',1180,1300);await reload();
+    await homes('home',480,1300);await pick('glass');await tap('laterGlass');await reload();
     await pick('home');await shot('09a-south');await tap('cancelEdit');
-    for(const id of ['home','glass'])await homes(id,origin[id].x,origin[id].y);
-    await reload();check('住宅、花房搬到新地再移回，来回均不扣款。重载保留住宅等级及门前位置');
+    for(const id of ['home'])await homes(id,origin[id].x,origin[id].y);
+    await reload();check('住宅搬到新地再移回，未解锁花房只看说明，来回均不扣款。重载保留住宅等级及门前位置');
     for(const [id,x,y,action] of [['mill',480,1300,'feed'],['coop',820,1340,'egg'],['stove',1180,1300,'pancake']]){
       await pick(id);await tap('visit');await at(x,y);await apply();
       const after=await state();assert.deepEqual(after.layout.sites[id],{x,y});assert.equal(after.coins,45);

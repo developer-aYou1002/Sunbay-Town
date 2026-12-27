@@ -72,7 +72,7 @@ test('两个扩地阶段，升级一次，七座建筑与公共地标在各扩�
   }
   assert.equal(f.state.coins,40);
   for(let n=process.env.SUNBAY_VERSION==="main"?3:12;n<=24;n++){
-    const {layout,workshops}=f.state,nav=H.navigation(layout,workshops,n),start=H.field(n).spawn;
+    const {layout,workshops}=f.state,nav=H.navigation(layout,{...workshops,glass:true},n),start=H.field(n).spawn;
     for(const id of [...Object.keys(layout.sites),'bridge','mailbox']){
       const dest=H.entry(layout,id),route=nav.path(start,dest);
       assert.ok(route,n+' '+id);

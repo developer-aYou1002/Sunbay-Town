@@ -598,7 +598,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['outfit','festival'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['outfit','festival','garden'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -622,6 +622,7 @@
     if(has(s,'street') && !validStreet(s))return false;
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!has(suits,s.outfit)))return false;
     if(has(s,'festival') && !validFestival(s))return false;
+    if(has(s,'garden') && (!s.town.bridge || !validGarden(s.garden)))return false;
     return validOrder(s, source);
   }
 
@@ -946,12 +947,31 @@
   }
 
   // 修桥不是换单。午餐、谢礼和通行资格一次落盘，过场动画没有发奖权限。
+  // 已通桥的历史档没有花房记录，主动领图后保留原址并抵扣建造费。
+  const garden=s=>s.garden||{stage:0,rev:0,coupon:s.town.bridge};
+  function validGarden(g){
+    return sameKeys(g,['stage','rev','coupon']) && typeof g.coupon==='boolean'
+      && [0,1,2].includes(g.stage) && g.rev===g.stage;
+  }
+  function gardening(s,now,rev,action,index){
+    if(!s.town.bridge)return reject('先修好花桥。');
+    const g=garden(s);
+    if(g.rev!==rev)return reject('花房已更新，请重新查看。');
+    let coins=s.coins,next={...g,rev:rev+1};
+    if(action==='plan' && !g.stage)next.stage=1;
+    else if(action==='build' && g.stage===1){
+      coins-=g.coupon?0:30;
+      next.stage=2;
+    }else return reject('请先核对花房进度。');
+    if(coins<0)return reject('还差 '+(-coins)+' 金币，卖些收成再来吧。');
+    return change({...s,coins,garden:next});
+  }
   function repair(s) {
     if(s.town.bridge)return reject('旧桥已经修好了。');
     if(!s.unlocks.orders || !Object.values(s.workshops).every(Boolean))
       return reject('先扩田并建齐水磨坊、鸡舍和灶台。');
     if(!s.baked || !s.inventory.pancake)return reject('请先烙一张鸡蛋饼。');
-    return change({...s,coins:s.coins+fair.reward,town:{...s.town,bridge:true},
+    return change({...s,garden:{stage:0,rev:0,coupon:false},coins:s.coins+fair.reward,town:{...s.town,bridge:true},
       inventory:{...s.inventory,pancake:s.inventory.pancake-1}});
   }
   function market(s,now,id,receipt,qty) {
@@ -1067,6 +1087,7 @@
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),
+    garden, gardening:(rev,action,index)=>transact(gardening,rev,action,index),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),

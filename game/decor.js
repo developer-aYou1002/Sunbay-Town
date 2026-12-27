@@ -13,7 +13,7 @@
           art(picture)+'<span>'+names[id].name+'<small>'+label+'</small></span></button>');
       }
       for(const [id,item] of Object.entries(H.catalogue)){
-        const label=H.stations.includes(id)&&!s.workshops[id]?'查看建造 ›':l.sites[id]?'移动 · 免费':item.cost+' 金币';
+        const label=id==='glass'&&Farm.garden(s).stage!==2?'预留地 · 查看':H.stations.includes(id)&&!s.workshops[id]?'查看建造 ›':l.sites[id]?'移动 · 免费':item.cost+' 金币';
         card(id,id==='home'&&l.level===1?'cottage':id,label);
       }
       card('upgrade','home',l.level===2?'已升级':H.upgradeCost+' 金币',l.level===2);
@@ -26,6 +26,7 @@
         (max?'南坡已开满':'扩地 · '+H.landCost[l.land]+' 金币')+'</button></div>');
       $('panel').className='yardPanel';
       for(const id of Object.keys(names))$('design-'+id).onclick=()=>{
+        if(id==='glass'&&Farm.garden(s).stage!==2)return workshop(id);
         if(H.stations.includes(id)&&!s.workshops[id])return workshop(id);
         begin(id);
       };

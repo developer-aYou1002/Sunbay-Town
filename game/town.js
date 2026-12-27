@@ -438,7 +438,28 @@
     const seconds=Math.ceil(left/1000);
     return queued?seconds+'秒入库':seconds+' 秒';
   }
+  function glasshouse(){
+    const s=farm.state,g=farm.garden(s);
+    if(g.stage===2){
+      modal('玻璃花房',art('glass','big')+'<strong>花房建好了</strong><p>阳光透过玻璃，花架上有三个空花盆。</p>'+act('leaveGlass','回到小院'));
+      on('leaveGlass',close);return;
+    }
+    const price=g.coupon?0:30;
+    modal('玻璃花房',art('glass','big')+'<strong>'+(g.stage?'图纸已备好 · 三盆花架':'花房图纸')+'</strong><p>'+
+      (!s.town.bridge?'先给修桥队送一张鸡蛋饼，再去集市花摊领图纸。':!g.stage?'到集市花摊免费领取图纸。':
+      (g.coupon?'老街坊建设券抵扣 30 金币':'建造需要 30 金币')+' · 现有 '+s.coins+' 金币'+(s.coins>=price?'，建好余 '+(s.coins-price):''))+'</p>'+
+      (g.stage&&s.coins<price?'<p class="warn">还差 '+(price-s.coins)+' 金币，卖些收成再来。</p>':'')+
+      '<div class="actions">'+act('laterGlass','稍后','sub')+act('buildGlass',!s.town.bridge?'查看旧桥':!g.stage?'去花摊':s.coins<price?'去仓库':'确认建造 · '+price+' 金币')+'</div>');
+    on('laterGlass',close);
+    on('buildGlass',()=>{
+      if(!g.stage)return market.destination(s.town.bridge?'restock':'bridge');
+      if(s.coins<price)return warehouse();
+      if(!success(farm.gardening(g.rev,'build')))return;
+      close();scene.rebuild();SunbayComfort.play('build');toast('玻璃花房建好了，点花房进入');
+    });
+  }
   function workshop(id,target=null){
+    if(id==='glass')return glasshouse();
     const special=target && typeof target==='object';
     const s=farm.state, site=farm.stations[id], jobs=s.workshops[id];
     const needed=special?target.item:s.order?.items[target]?target:null;

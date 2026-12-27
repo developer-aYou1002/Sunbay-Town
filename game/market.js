@@ -27,6 +27,7 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     const {town,inventory}=s;
     if(scene.abroad())return street.hint(s);
     if(scene.inside()){
+      if(!farm.garden(s).stage)return '点红棚花摊，免费领花房图纸';
       if(!town.bought)return '点红棚花摊，买包波斯菊种子';
       if(!town.vendor)return inventory.cosmos?'带花去蓝门小楼，迎接摊主':farm.packets(s)?'花种在手，回小院种花吧':'蓝门小楼入住需要一束波斯菊';
       if(!town.fountain)return '点广场中央，帮摊主修好喷泉';
@@ -34,6 +35,7 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
       return farm.street(s).stage>=5?'站前街轻轨通车，跨镇每单多赚 6 金币':'点下方站前街，建设河畔轻轨';
     }
     if(!town.bridge)return inventory.pancake?'点右上旧桥，给修桥队送午餐':'';
+    if(farm.garden(s).stage===1)return '图纸到手，点小院木牌建玻璃花房';
     if(!town.bought)return '点花桥去集市，带包花种回家';
     if(!town.vendor && inventory.cosmos)return '带花过桥，邀请摊主入住';
     if(!town.vendor && farm.packets(s))return '选波斯菊，点空田种下花种';
@@ -89,7 +91,7 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
       '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>一束迎摊主，一束接游客，还能赠礼。</p>'+
       '<div class="fairBill">'+art('cosmos')+'随身 '+seeds+' 包　'+art('coin')+'余额 '+s.coins+'</div>'+
       '<p class="note">'+(!s.town.bought?'开集礼 · 首次买两包省 2 金币':s.town.fountain?'喷泉已通水，花种半价。':'广场喷泉修好后，花种半价。')+'</p>',
-      offer(1)+offer(2)+offer(3)+act('takeHome','回院种花','sub'));
+      offer(1)+offer(2)+offer(3)+act('glassPlan',farm.garden(s).stage?'回花房':'领花房图纸','sub')+act('takeHome','回院种花','sub'));
     for(const n of [1,2,3])on('pack'+n,()=>{
       if(!success(farm.buySeeds(s.town.bought,n)))return;
       shop();
@@ -97,6 +99,13 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
         const el=byId(id);el.disabled=true;setTimeout(()=>el.disabled=false,450);
       }
       toast('波斯菊花种 +'+n+' 包',1200);
+    });
+    on('glassPlan',()=>{
+      const g=farm.garden(s);
+      if(!g.stage && !success(farm.gardening(g.rev,'plan')))return;
+      travel('');scene.rebuild();scene.focus(s.layout.sites.glass,1.08);
+      if(g.stage===2)return workshop('glass');
+      toast('已定位花房地基 · 点木牌查看建造费用');
     });
     on('takeHome',()=>travel(''));
   }

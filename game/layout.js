@@ -69,7 +69,7 @@
   }
   function sites(layout,workshops){
     return Object.entries(layout.sites).filter(([,p])=>p).map(([id,p])=>{
-      const item=catalogue[id],built=!stations.includes(id)||!!workshops[id];
+      const item=catalogue[id],built=id==='glass'?!!workshops.glass:!stations.includes(id)||!!workshops[id];
       const art=id==='home'&&layout.level===1?'cottage':id;
       const size=art==='cottage'?464:item.size;
       return {...p,...item,id,art,size,built,door:entry(layout,id),base:p.y+item.r};

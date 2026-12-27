@@ -25,7 +25,7 @@
 .saveLine small{display:block;color:#945427;font-size:23px}
 #content .saveLine button{font-size:27px;min-height:71px;min-width:144px;padding:10px 24px 12px}
 
-#panel.fairPanel:has(#pack2) .actions button{min-width:184px;padding:16px 23px 19px}
+#panel.fairPanel:has(#pack2) .actions button{min-width:156px;padding:16px 13px 19px;font-size:29px}
 #panel.fairPanel:has(#pack2) .actions canvas{width:42px;height:42px}
 #panel.saves #content .saveLine{overflow-wrap:anywhere}
 #panel.saves #content .saveLine button{flex:none}

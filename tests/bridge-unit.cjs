@@ -111,3 +111,12 @@ test('开集首次两包 6 金币，一次凭单不能再扣。之后恢复原�
   assert.equal(f.state.coins,coins-14);
   assert.equal(f.packets(f.state),4);
 });
+test('花房图纸、旧档抵扣、重复提交与写失败',()=>{
+  const {f,store}=fixture();no(f.gardening(0,'plan'));ok(f.repair());
+  const s=plain(f.state);s.coins=30;store.set(main,JSON.stringify(s));ok(f.load());
+  no(f.gardening(0,'build'));ok(f.gardening(0,'plan'));no(f.gardening(0,'plan'));
+  store.fail=true;no(f.gardening(1,'build'));store.fail=false;
+  ok(f.gardening(1,'build'));assert.equal(f.state.coins,0);no(f.gardening(1,'build'));
+  delete s.garden;store.set(main,JSON.stringify(s));ok(f.load());
+  ok(f.gardening(0,'plan'));ok(f.gardening(1,'build'));assert.equal(f.state.coins,30);
+});

@@ -60,8 +60,8 @@ fs.mkdirSync(out,{recursive:true});
     await map('fish');await tap('startGame');await pull();await resume();
     assert.equal(await raw(),empty);
     step('地图进河钓，抢收失败、重试退出和第一拉后刷新，空仓未变');
-    for(let i=0;i<4;i++)await map(i);
-    await advance(10000);for(let i=0;i<4;i++)await map(i);
+    for(let i=0;i<3;i++)await map(i);
+    await advance(10000);for(let i=0;i<3;i++)await map(i);
     await tap('order','deliver','expand','buy');
     const yard=await state();
     await tap('order','replace','offer-fish');await shot('offers');
@@ -84,13 +84,13 @@ fs.mkdirSync(out,{recursive:true});
     await block(true);await tap('deliver');assert.equal(await raw(),ready);await block(false);
     await tap('deliver');await shot('receipt');await resume();
     const s=await state();
-    assert.deepEqual([s.inventory.fish,s.coins,s.xp,s.life.friends.vendor.points,s.life.friends.vendor.step],[0,21,13,1,0]);
+    assert.deepEqual([s.inventory.fish,s.coins,s.xp,s.life.friends.vendor.points,s.life.friends.vendor.step],[0,51,13,1,0]);
     assert.equal(await page.evaluate(()=>Farm.deliver(3).ok),false);
-    step('从河边再钓 1 条回单，存储失败后交付一次。鱼清零，余额 21，经验 13，摊主好感 1');
+    step('从河边再钓 1 条回单，存储失败后交付一次。鱼清零，余额 51，经验 13，摊主好感 1');
 
     // 隔离的上一版在制品，保留真实地图和手上订单。只在控火专项固定输入时刻。
     await page.evaluate(old=>{
-      old.version=6;delete old.inventory.fish;
+      old.version=6;old.plots=Array(13).fill(null);delete old.inventory.fish;
       old.workshops={mill:[],coop:[],stove:[{item:'pancake',start:Date.now(),id:1,grade:2}]};
       old.nextJob=2;Object.assign(old.inventory,{flour:1,egg:1});
       localStorage.setItem(Farm.key,JSON.stringify(old));
