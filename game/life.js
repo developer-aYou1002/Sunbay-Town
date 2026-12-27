@@ -158,7 +158,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
           '<div class="lampPanel">'+options.map(([bit,label,level])=>{
             const on=rank>=level&&((life.lighting||0)&bit);
             return act('device-'+bit,label+' · '+(rank<level?level+'级':on?'开':'关'),on?'primary':'sub');
-          }).join('')+'</div>'+row(act('indoorDone','返回房间')));
+          }).join('')+'</div>'+row(act('houseLab','设备试验台','sub')+act('indoorDone','返回房间')));
         for(const [bit,,level] of options){
           const b=$('device-'+bit);b.disabled=rank<level;
           b.setAttribute('aria-pressed',String(!!((life.lighting||0)&bit)&&rank>=level));
@@ -167,6 +167,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
             room();panel();
           });
         }
+        on('houseLab',()=>SunbayLab.open({modal,act,on,toast,close,home:true}));
         on('indoorDone',close);
       };
       panel();

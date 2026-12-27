@@ -46,5 +46,18 @@ module.exports=async({p,tap,snap,state})=>{
    return [first,l.stock.wheat,l.stock.egg,l.stock.feed,l.log.length];
  });
  assert.deepEqual(shared,[[1,1,0],1,1,0,4]);
+ const chain=await p.evaluate(()=>{
+   const {create,change}=SunbayLab;
+   const s={...Farm.state,workshops:{mill:[],coop:[],stove:[]},order:null};
+   const l=create(s,0);l.stock.egg=1;
+   for(const k of ['field','mill','stove'])change(l,0,k,'run');
+   change(l,27000,'field','stopAll');
+   const cooking=l.devices.stove.job;
+   change(l,90000,'field','syncLab');
+   return [!!cooking,l.stock.wheat,l.stock.flour,l.stock.egg,l.stock.pancake,Object.values(l.devices).some(d=>d.run)];
+ });
+ assert.deepEqual(chain,[true,1,0,0,1,false]);
+ await tap('settings','openLab','boardLab','control-bench','run','boardLab','stopAll');await snap('lab-house');
+ assert.ok(await p.locator('#stopAll').isDisabled());await tap('labExit');
  assert.deepEqual(await state(),before);
 };

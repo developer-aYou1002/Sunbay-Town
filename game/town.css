@@ -353,3 +353,7 @@ html,body,main{overflow:clip}
 .labTabs{display:flex;justify-content:center;gap:8px}
 .labTabs button{font-size:24px;padding:8px 14px;min-height:72px;min-width:100px}
 .lab .labTabs button:is(.primary,.cream,.sub){min-width:110px;min-height:78px;font-size:25px;padding:6px 12px}
+.labBoard{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.lab .labBoard button{padding:12px;font-size:28px;min-height:100px}
+.labBoard small{font-size:22px}
+.lab .labBoard button:is(.primary,.cream){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.12}

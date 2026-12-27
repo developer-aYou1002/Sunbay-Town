@@ -7,6 +7,7 @@ window.SunbayLab=(()=>{
     garden:{name:'花房',choices:Farm.blooms.map((b,i)=>'stem'+i)},
     mill:{name:'磨坊',choices:['flour','feed']},
     coop:{name:'鸡舍',choices:['egg']},
+    stove:{name:'灶台',choices:['pancake']},
     bench:{name:'练习机',choices:['sample']}
   };
   const products={
@@ -26,9 +27,9 @@ window.SunbayLab=(()=>{
       field:s.plots.map(t=>t&&{item:t.crop,due:now+Farm.remaining(t,now)}),
       garden:g.stage===2?g.pots.map(t=>t&&{item:'stem'+t.kind,due:Farm.ripens(t)}):[]
     };
-    const locked={mill:!s.workshops.mill,coop:!s.workshops.coop};
+    const locked={stove:!s.workshops.stove,mill:!s.workshops.mill,coop:!s.workshops.coop};
     const order={...s.order?.items};
-    const lab={beds,locked,order,v:3,rev:0,seq:0,wall:now,time:now,stock,devices:{},log:[],capacity:20};
+    const lab={beds,locked,order,v:4,rev:0,seq:0,wall:now,time:now,stock,devices:{},log:[],capacity:20};
     for(const [id,{choices}] of Object.entries(machines)){
       const item=choices[0];
       lab.devices[id]={id,slot:0,item,target:stock[item]+3,reserve:id==='bench'?1:0,limit:3,count:0,run:false,job:null};
@@ -104,6 +105,10 @@ window.SunbayLab=(()=>{
     const d=l.devices[id];
     advance(l,l.time+Math.max(0,now-l.wall));
     l.wall=Math.max(l.wall,now);
+    if(cmd==='stopAll'){
+      for(const device of Object.values(l.devices))device.run=false;
+      record(l,id,0,'全部停机，在途批次保留');
+    }
     if(cmd==='step')advance(l,l.time+10000);
     if(!d.run&&!d.job){
       const choices=machines[id].choices;
@@ -124,8 +129,8 @@ window.SunbayLab=(()=>{
     }
     advance(l,l.time);return '';
   }
-  function open({modal,act,on,toast,close}){
-    let raw,l,id='bench';
+  function open({modal,act,on,toast,close,home=false}){
+    let raw,l,id='bench',overview=home;
     const load=()=>{
       raw=localStorage.getItem(key);l=raw?JSON.parse(raw):null;
     };
@@ -143,7 +148,7 @@ window.SunbayLab=(()=>{
     function start(){
       modal('自动化试验台','<p>建立独立测试档，复制当前库存做练习。<br>每种成品最多存 20 份，结算不会写回小院。<br>退出后继续计时，回来按记录补算。</p><div class="actions">'+
         act('labExit','返回','sub')+act('labNew',l?'覆盖旧试验档':'建立试验档')+'</div>');
-      on('labExit',l?render:close);on('labNew',()=>dispatch('new'));
+      on('labExit',l?.v===4?render:close);on('labNew',()=>dispatch('new'));
     }
     // 倒数不重绘按钮，避免按住时焦点丢失。离开面板后由下一次读档补算。
     function clock(){
@@ -160,7 +165,27 @@ window.SunbayLab=(()=>{
       }
       setTimeout(refresh,250);
     }
+    function dashboard(){
+      const goods=['wheat','feed','flour','egg','pancake'];
+      const inventory=goods.map(k=>label(k)+' '+l.stock[k]).join('　');
+      const devices=Object.values(l.devices);
+      const running=devices.filter(d=>d.run).length,finishing=devices.filter(d=>!d.run&&d.job).length;
+      const status=running?running+' 台已开启，停机后在途批次仍会入库。':
+        finishing?finishing+' 台正在收尾，不再自动投料。':'自动化已停，点设备可手动操作。';
+      const cards=Object.entries(l.devices).map(([k,d])=>{
+        const state=d.job?(d.run?'生产中':'收尾中'):blocked(l,d,false)||(d.run?'待命':'已暂停');
+        return act('control-'+k,machines[k].name+' · '+label(d.item)+'<br><small>'+state+'</small>',d.job?'primary':'cream');
+      });
+      modal('住宅设备 · 测试档','<div class="lab"><strong>仓库　'+inventory+'</strong>'+
+        '<div class="labBoard">'+cards.join('')+'</div><p id="labStatus">'+status+'</p>'+
+        '<div class="actions">'+act('resetLab','重建','small')+act('stopAll','全部停机','sub')+act('step','快进 10 秒','sub')+act('labExit',home?'回房间':'回小院')+'</div></div>');
+      for(const k of Object.keys(machines))on('control-'+k,()=>{id=k;overview=false;dispatch('syncLab')});
+      for(const k of ['step','stopAll'])on(k,()=>dispatch(k));
+      document.getElementById('stopAll').disabled=!running;
+      on('resetLab',start);on('labExit',close);clock();
+    }
     function render(){
+      if(overview)return dashboard();
       const d=l.devices[id],p=products[d.item];
       const reason=d.job?label(d.item)+' · 还需 '+Math.ceil((d.job.due-l.time)/1000)+' 秒':blocked(l,d,false)||'待命';
       const recipe=inputs(l,d),beds=l.beds[id];
@@ -169,7 +194,7 @@ window.SunbayLab=(()=>{
       else if(beds?.[d.slot])entries.splice(0,entries.length,'接续'+label(beds[d.slot].item));
       else if(!entries.length)entries.push('免费');
       const shortage=Object.entries(recipe).find(([k,n])=>l.stock[k]<n+keep(l,d,k));
-      const source=!d.job&&shortage&&({wheat:'field',feed:'mill'})[shortage[0]];
+      const source=!d.job&&shortage&&({wheat:'field',feed:'mill',flour:'mill',egg:'coop'})[shortage[0]];
       const help=source?act('labSource','去'+machines[source].name,'sub'):'';
       const tabs=Object.keys(machines).map(k=>act('lab-'+k,machines[k].name,k===id?'primary':'cream')).join('');
       const choose=machines[id].choices.length>1?act('variety','换品种','sub'):'';
@@ -179,7 +204,7 @@ window.SunbayLab=(()=>{
         '<div class="labRules">'+[['target','目标'],['reserve','留料'],['limit','限次']].map(([k,title])=>
           '<div>'+act(k+'Down','−','cream')+title+' '+d[k]+act(k+'Up','+','cream')+'</div>').join('')+'</div>'+
         '<div class="actions">'+act('run',d.run?'暂停':'自动运行')+act('manual',d.job?'接管本批':'手动一次','sub')+act('step','快进 10 秒','sub')+act('history','流水','sub')+'</div>'+
-        '<div class="actions">'+act('resetLab','重建','small')+(help||act('syncLab','刷新','sub'))+act('labExit','回小院')+'</div></div>');
+        '<div class="actions">'+act('boardLab','设备总览','sub')+(help||act('syncLab','刷新','sub'))+act('labExit',home?'回房间':'回小院')+'</div></div>');
       for(const k of ['target','reserve','limit'])for(const dir of ['Up','Down'])on(k+dir,()=>dispatch(k+dir));
       if(source)on('labSource',()=>{id=source;dispatch('syncLab')});
       for(const k of ['run','manual','step','syncLab'])if(document.getElementById(k))on(k,()=>dispatch(k));
@@ -190,7 +215,7 @@ window.SunbayLab=(()=>{
       }
       if(l.locked[id]||beds?.length===0)for(const k of ['run','manual','variety'])document.getElementById(k).disabled=true;
       clock();
-      on('resetLab',start);on('labExit',close);
+      on('boardLab',()=>{overview=true;dispatch('syncLab')});on('labExit',close);
       on('history',()=>{
         const lines=l.log.map(e=>'#'+e.serial+' · '+machines[e.id].name+'　'+e.text);
         modal('最近流水 · 测试档','<div class="labLog"></div>'+act('labReturn','返回'));
@@ -198,7 +223,7 @@ window.SunbayLab=(()=>{
         on('labReturn',()=>dispatch('syncLab'));
       });
     }
-    try{load();if(l?.v===3)dispatch('syncLab');else start()}catch{toast('无法读取试验档')}
+    try{load();if(l?.v===4)dispatch('syncLab');else start()}catch{toast('无法读取试验档')}
   }
   return {key,create,change,open};
 })();
