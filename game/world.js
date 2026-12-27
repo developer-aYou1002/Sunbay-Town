@@ -159,7 +159,7 @@
       if(homeCamera){Object.assign(cam,homeCamera);keepInBounds();}
     }
   }
-  let homeCamera=null,farmer=null,buildings=[],faded=[];
+  let doorway=null,homeCamera=null,farmer=null,buildings=[],faded=[];
   function buildYard(keepPosition=false,door=null){
     const {plots,hero,layout,workshops}=Farm.state,n=plots.length;
     const garden=Farm.garden(Farm.state),occupied={...workshops,glass:garden.stage===2};
@@ -447,6 +447,9 @@
   }
   function siteAt(p){
     const pos=world(p);
+    const door=H.entry(Farm.state.layout,'home');
+    // 门前地面仍可走，抵达后再点才进入，避免截断改道。
+    if(door&&distance(p,screen(door))<22&&!farmer.active()&&distance(door,farmer.inspect())<10)return 'home';
     const store=storePreview();
     if(store&&Math.abs(pos.x-store.x)<store.size*.42&&pos.y<store.base&&pos.y>store.base-store.height)return store.id;
     const stove=buildings.find(s=>s.id==='stove');
@@ -824,6 +827,8 @@
     if(!ready || document.hidden) return;
     const now=Math.floor(Date.now()/250);
     if(playing && now!==lastTick){game.tick();lastTick=now;if(reduced)dirty=true;}
+    // 屋内继续结算生产，无需绘制被遮住的院落。
+    if(doorway)return;
     // 保持真实时间结算，触摸和过桥优先刷新。
     if(lite&&!dirty&&playing&&!quay.crossing()&&t-lastFrame<33)return;
     // 存档簿和小游戏覆盖画面时，降低背后地图的刷新频率。计时与入库不受影响。
@@ -1053,7 +1058,7 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    SunbayDay.resume();feeding=false;deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
+    SunbayDay.resume();feeding=false;doorway=null;deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
@@ -1067,7 +1072,25 @@
     camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
     faceCamera:()=>{farmer.pose();dirty=true;},
-    exitHouse:()=>{if(!quay.inside()){buildYard(false,H.entry(Farm.state.layout,"home"));dirty=true}},
+    enterHouse:()=>{
+      cancel();
+      doorway={camera:{...cam},gate:quay.inside()?null:H.entry(Farm.state.layout,'home')};
+    },
+    exitHouse:()=>{
+      const saved=doorway;
+      doorway=null;cancel();
+      if(!saved)return;
+      if(saved.gate&&!quay.inside())buildYard(false,saved.gate);
+      Object.assign(cam,saved.camera);keepInBounds();
+      // 从手册远程进屋时门口可能已在屏外。仅在看不见主角时纠正中心。
+      if(saved.gate&&!quay.inside()){
+        const point=screen(farmer.inspect());
+        if(point.x<75||point.x>w-75||point.y<90||point.y>h-65){
+          cam.x=saved.gate.x;cam.y=saved.gate.y-36/zoom();keepInBounds();
+        }
+      }
+      dirty=true;
+    },
     poseAt:id=>farmer.go(H.entry(Farm.state.layout,id)),
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
     stationPhoto:c=>quay.postcard(c),souvenir:c=>quay.souvenir(c),travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});

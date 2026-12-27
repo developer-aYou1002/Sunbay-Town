@@ -128,14 +128,14 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   // 屋里有十个位置。选物、试摆只改预览，确认时再次校验所有权和占位。
   let picked=null,draft=null,periodKey='';
   function enter(i=null){
-    close();scene.cancel();$('hud').hidden=true;$('room').hidden=false;
+    close();scene.enterHouse();$('hud').hidden=true;$('room').hidden=false;
     $('play').classList.add('atHome');
     picked=i;draft=null;room();
   }
   function back(){
     if(picked!==null){picked=draft=null;room();return;}
     $('room').hidden=true;$('room').replaceChildren();$('play').classList.remove('atHome');
-    $('hud').hidden=false;$('toast').hidden=true;scene.cancel();scene.exitHouse();update();
+    $('hud').hidden=false;$('toast').hidden=true;scene.exitHouse();update();
   }
   function room(){
     $('toast').hidden=true;

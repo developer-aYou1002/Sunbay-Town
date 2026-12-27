@@ -23,6 +23,26 @@ const [engine,out]=process.argv.slice(2);
  await p.goto(require('node:url').pathToFileURL(require('./target.cjs').entry('main')).href);
  await tap('newFarm','girl','start');await snap('01-new');
  assert((await state()).layout.court);
+ for(const z of [.81,1,1.65]){
+   const [gate,q,cam]=await p.evaluate(z=>{
+     const gate=Homestead.entry(Farm.state.layout,'home');
+     Qingwan.focus(gate,z);return [gate,Qingwan.screen(gate),Qingwan.camera()];
+   },z);
+   if(z===.81){
+     await p.touchscreen.tap(q.x,q.y);
+     await p.waitForFunction(()=>Qingwan.actor().phase==='idle');
+   }
+   await p.touchscreen.tap(q.x,q.y);
+   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+   await tap('leaveRoom');
+   const [a,b]=await p.evaluate(()=>[Qingwan.actor(),Qingwan.camera()]);
+   assert.deepEqual({x:a.x,y:a.y},gate);assert.deepEqual(b,cam);
+ }
+ await p.evaluate(()=>Qingwan.focus({x:1230,y:1050},1.7));
+ await tap('neighbors','enterHome','leaveRoom');
+ const [feet,z]=await p.evaluate(()=>[Qingwan.screen(Qingwan.actor()),Qingwan.camera().z]);
+ assert(feet.x>75&&feet.x<769&&feet.y>90&&feet.y<325);assert.equal(z,1.7);
+ await resume();
  await tap('design');await snap('02-menu');await tap('design-upgrade');await snap('03-short');
  assert(await p.locator('#applyEdit').isDisabled());await tap('cancelEdit');
  await p.evaluate(()=>{

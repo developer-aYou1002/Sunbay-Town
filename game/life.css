@@ -65,3 +65,7 @@
   .piece small:before{content:" · "}
   .piece{padding-inline:4px}
 }
+
+/* 只改变亮度，进门和返回随时可点，切后台无需等待动画事件。 */
+@keyframes enterParlor{from{opacity:.25;filter:brightness(1.23)}to{opacity:1;filter:brightness(1)}}
+html:not(.quiet) #play.atHome:before,html:not(.quiet) #room{animation:enterParlor .24s ease-out}
