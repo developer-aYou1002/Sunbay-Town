@@ -534,20 +534,29 @@
   }
 
   // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
-  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织'});
+  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织',petal:'花房围裙',breeze:'海风便装'});
   // 钻石从交花回执推导，原有的交付量作为起点，导入旧档不会重复补发。
   const wallet=s=>s.style??{base:s.garden?.delivered??0,purchases:[]};
   const jobs=s=>(s.garden?.delivered??0)-wallet(s).base;
   const earned=n=>n?30+(n-1)*5:0;
-  const diamonds=s=>earned(jobs(s));
+  const prices=freeze({petal:30,breeze:30});
+  const closet=(s,k)=>has(suits,k)&&(!has(prices,k)||wallet(s).purchases.includes(k));
+  const diamonds=s=>earned(jobs(s))-wallet(s).purchases.reduce((n,k)=>n+prices[k],0);
+  function purchase(s,now,k){
+    if(!s.town.bridge||typeof k!=='string'||!has(prices,k)||closet(s,k))return reject('请选一套尚未拥有的新衣。');
+    if(diamonds(s)<prices[k])return reject('钻石不足，去花摊交花吧。');
+    const w=wallet(s);
+    return change({...s,style:{...w,purchases:[...w.purchases,k]}});
+  }
   function validStyle(s){
     const w=s.style;
     return s.garden?.stage===2&&sameKeys(w,['base','purchases'])&&count(w.base)&&
-      count(jobs(s))&&count(diamonds(s))&&Array.isArray(w.purchases)&&!w.purchases.length;
+      count(jobs(s))&&Array.isArray(w.purchases)&&w.purchases.every(k=>typeof k==='string'&&has(prices,k))&&
+      new Set(w.purchases).size===w.purchases.length&&count(diamonds(s));
   }
   const outfit=s=>s.outfit??'farmer';
   function wear(s,now,id){
-    if(typeof id!=='string'||!has(suits,id))return reject('请选择衣橱里的套装。');
+    if(typeof id!=='string'||!closet(s,id))return reject('请选择衣橱里的套装。');
     if(outfit(s)===id)return reject('已经穿着这套衣服。');
     return change({...s,outfit:id});
   }
@@ -630,10 +639,11 @@
     if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
     if(source>=6 && !validLife(s))return false;
     if(has(s,'street') && !validStreet(s))return false;
-    if(has(s,'outfit') && (typeof s.outfit!=='string'||!has(suits,s.outfit)))return false;
+
     if(has(s,'festival') && !validFestival(s))return false;
     if(has(s,'garden') && (!s.town.bridge || !validGarden(s.garden)))return false;
     if(has(s,'style')&&!validStyle(s))return false;
+    if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
     return validOrder(s, source);
   }
 
@@ -1134,7 +1144,7 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
-    diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
+    prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),

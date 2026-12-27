@@ -41,6 +41,7 @@
     }
     function center(id){
       if(district)return park.center(id);
+      if(id==='tailor')return {x:1270,y:646};
       if(id==='fish')return fitTag(bank,80);
       if(id==='bridge')return {x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
@@ -55,6 +56,7 @@
         return;
       }
       if(district)return park.hit(p);
+      if(Math.abs(p.x-1270)<125 && Math.abs(p.y-647)<107)return 'tailor';
       const who=SunbayDay.hit(p,true);
       if(who)return who;
       return places.find(o=>Math.abs(o.x-p.x)<o.width*.52 &&
@@ -62,6 +64,7 @@
     }
     function visit(p,id){
       if(district)return park.visit(visitor,p,id);
+      if(id==='tailor')return;
       const o=places.find(v=>v.id===id);
       // 点人时停在身侧，不能把对方脚下或脸上的点当作行走终点。
       if(Farm.residents[id])return visitor.go(SunbayDay.approach(id));
@@ -166,6 +169,7 @@
         }
         c.restore();
       }
+      TownOutfits.kiosk(c,1270,700);
       SunbayDay.draw(c,t,true,{sprite,shade,glint,reduced});
       if(pos.y>=430)drawHero();
     }
@@ -174,6 +178,7 @@
       const town=Farm.state.town;
       const names={stall:'花种摊 ›',lodging:'蓝门小楼 · '+(Number(town.vendor)+Number(town.baker))+'/2',
         fountain:town.fountain?'金鱼喷泉 ›':'修喷泉 ›',return:'‹ 回小院'};
+      sign(c,1270,724,'小满 · 服装店 ›');
       for(const o of places)sign(c,o.x,o.y+(o.r?27:0),names[o.id]);
     }
     return {abroad,riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};

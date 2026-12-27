@@ -64,6 +64,7 @@ if (mode==='full') {
 }
 if(mode!=='unit'){
   for(const browser of engine==='both'?(mode==='full'?['chromium','webkit']:['chromium']):[engine]){
+    run('townlife-'+browser,'townlife',browser);
     run('glass-'+browser,'glass',browser);
     run('market-'+browser,'market',browser,mode);
     run('life-'+browser,'life',browser);

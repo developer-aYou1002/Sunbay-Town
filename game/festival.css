@@ -44,3 +44,8 @@
 #hud:not(.away):has(#festival:not([hidden]))~#toast.delivery:after{display:none}
 /* 站前街左下有电站，入口改放在余额下方。 */
 #hud.away:has(#streetBook:not([hidden])) #festival{left:auto;right:27px;top:126px;bottom:auto}
+#panel.closet .hem button{font-size:29px;min-width:0;padding-inline:24px}
+#panel.closet .rack:has(button:nth-child(5)) canvas{height:240px}
+#panel.closet .rack:has(button:nth-child(5)) strong{font-size:25px}
+.boutique .rack button{padding:12px 0}
+#panel.boutique .rack canvas{height:275px}

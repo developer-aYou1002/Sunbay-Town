@@ -47,7 +47,7 @@ window.TownOutfits=(()=>{
     ],
   };
   const assets=Object.keys(frames);
-  let images;
+  let images,tailor;
   function init(source){
     images=source;
     // 毛线图里的半透明纸纹在浅色天空上会形成方块。绘制时收紧透明边缘，缓存复用。
@@ -57,8 +57,76 @@ window.TownOutfits=(()=>{
     c.drawImage(wool,0,0);c.globalCompositeOperation='destination-in';
     c.drawImage(wool,0,0);c.drawImage(wool,0,0);
     layer.dataset.sheet='girl-knit';images['girl-knit']=layer;
+    tailor=document.createElement('canvas');tailor.width=136;tailor.height=179;
+    tailor.getContext('2d').drawImage(layer,59,647,136,179,0,0,136,179);
+  }
+  // 复用原角色的骨架和遮挡。新衣按朝向绘制布料、领子和缝线。
+  const patterns={petal:['daily','#df536e','#8d3550'],breeze:['sport','#1685ad','#164877']};
+  const cloth=new Map();
+  function garment(hero,id){
+    const key=hero+'-'+id;
+    if(cloth.has(key))return;
+    const [base,color,dark]=patterns[id],src=hero+'-'+base;
+    frames[key]=frames[src];eyes[key]=eyes[src];
+    const sheet=document.createElement('canvas');
+    sheet.width=images[src].width;sheet.height=images[src].height;sheet.dataset.sheet=key;
+    const c=sheet.getContext('2d');
+    c.drawImage(images[src],0,0);
+    frames[key].forEach(([x,y,w,h,axis],i)=>{
+      const side=[10,11,13,14].includes(i),back=i>=12&&i!==15,bent=i===6||i===15;
+      const front=i===8,angle=i===13||i===14?-1:1;
+      const mid=axis+(front||back?0:side?14:bent?-22:10);
+      c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+      c.translate(x+mid,y+h*(bent?.54:.425));c.scale((side?.63:1)*angle,h/305);
+      c.globalCompositeOperation='source-atop';
+      const apron=id==='petal',len=bent?60:apron?98:75;
+      const fabric=c.createLinearGradient(-39,0,38,0);
+      fabric.addColorStop(0,dark);fabric.addColorStop(.55,color);fabric.addColorStop(1,dark);
+      c.fillStyle=fabric;c.strokeStyle=dark;c.lineWidth=2;
+      c.beginPath();c.moveTo(-26,4);c.quadraticCurveTo(0,14,26,4);
+      c.lineTo(31,40);c.lineTo(42,len);c.quadraticCurveTo(0,len+13,-42,len);c.lineTo(-31,40);c.closePath();c.fill();c.stroke();
+      c.strokeStyle='#ffe7b7';c.lineWidth=5;c.beginPath();c.moveTo(-29,4);c.lineTo(0,24);c.lineTo(28,4);c.stroke();
+      if(apron){
+        c.fillStyle='#ffcf8a';c.fillRect(-32,42,64,6);
+        if(!back&&!bent){
+          c.fillStyle='#a43251';c.beginPath();c.roundRect(-19,57,38,27,8);c.fill();
+          c.fillStyle='#fff4d7';
+          for(let j=0;j<6;j++){c.beginPath();c.arc(8*Math.sin(j*1.047),70+8*Math.cos(j*1.047),5,0,7);c.fill()}
+          c.fillStyle='#f6b632';c.beginPath();c.arc(0,70,5,0,7);c.fill();
+        }
+      }else{
+        c.fillStyle='#fffae9';for(let j=35;j<len;j+=13)c.fillRect(-31,j,62,5);
+        if(!back){c.fillStyle='#ff7652';c.beginPath();c.moveTo(-9,17);c.lineTo(12,17);c.lineTo(3,41);c.fill()}
+      }
+      c.restore();
+    });
+    images[key]=sheet;cloth.set(key,true);
+  }
+  function kiosk(c,x,y){
+    c.save();c.translate(x,y);
+    const box=(x,y,w,h,r,color)=>{c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()};
+    const dot=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()};
+    box(-110,-23,220,32,16,'#85421e55');
+    box(-100,-136,200,130,12,'#98522c');box(-88,-129,176,98,8,'#ffdda1');
+    box(-82,-120,162,80,6,'#934532');
+    for(let i=0;i<3;i++)box(-78+i*25,-97,21,49,6,['#75cfc4','#ffc05b','#f38191'][i]);
+    c.drawImage(tailor,0,-148,85,112);
+    dot(11,-105,9,'#ff748e');dot(16,-109,7,'#ffbe68');dot(12,-107,4,'#fff4cb');
+    for(let i=0;i<3;i++)box(-75+i*25,-91,14,3,1,'#fbe8ca');
+    box(-106,-53,212,50,10,'#b8603b');box(-110,-56,220,12,5,'#ffbd72');
+    box(-98,-39,196,28,6,'#df8063');
+    for(let j=0;j<7;j++)box(-112+j*32,-167,33,48,10,j%2?'#ffedc2':'#cf536c');
+    box(-105,-171,210,10,5,'#853e31');
+    for(let i=0;i<6;i++)box(-110+i*32,-166,29,4,2,'#fff7');
+    for(let i=0;i<3;i++)box(-76-i*5,-69-i*12,67,13,6,['#9cbf80','#fff0ad','#eea5b7'][i]);
+    for(const x of [-96,95]){dot(x,-111,10,'#f7bd52');dot(x,-111,6,'#fff5b3')}
+    box(-96,-38,192,4,2,'#ffc685');
+    for(const x of [-84,84])dot(x,-24,4,'#ffd98b');
+    c.fillStyle='#fff2c9';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText('✂  裁 缝 铺',0,-16);
+    c.restore();
   }
   function show(canvas,hero,suit,portrait=false){
+    if(patterns[suit])garment(hero,suit);
     const key=hero+'-'+suit;
     if(canvas.dataset.suit===key)return;
     canvas.dataset.suit=key;
@@ -90,6 +158,7 @@ window.TownOutfits=(()=>{
     }
   }
   function draw(c,hero,suit,i,age,finished,reduced){
+    if(patterns[suit])garment(hero,suit);
     const key=hero+'-'+suit,[x,y,w,h,axis]=frames[key][i];
     const height=(key==='girl-knit'?185:178)*({6:.83,14:.98,15:.91}[i]||1);
     const shift=({4:18,5:17,6:44,14:13,15:34}[i]||0);
@@ -100,5 +169,5 @@ window.TownOutfits=(()=>{
       c.translate(-x,-y);blink(c,key,age,finished);
     }
   }
-  return {assets,init,show,draw};
+  return {assets,init,show,draw,kiosk};
 })();

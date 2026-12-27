@@ -10,17 +10,18 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
   const row=actions=>'<div class="actions">'+actions+'</div>';
   function closet(selected=farm.outfit(farm.state)){
     const {hero}=farm.state,current=farm.outfit(farm.state);
-    const keys=Object.keys(suits),picked=keys.indexOf(selected),same=selected===current;
+    const keys=Object.keys(suits).filter(k=>farm.closet(farm.state,k)),picked=keys.indexOf(selected),same=selected===current;
     modal('我的衣橱','<div class="rack">'+keys.map(k=>
       '<button id="try-'+k+'" aria-pressed="'+(selected===k)+'"><canvas></canvas><strong>'+suits[k]+
       '</strong>'+(k===current?'<span class="worn">穿着中</span>':'')+'</button>').join('')+'</div>'+
-      '<div class="hem"><span>'+clothes[hero][picked]+'<small>免费换装，随时能换回小农夫</small></span>'+
-      row(act('keepSuit','取消','sub')+act('wear',same?'穿着中':'穿上'+suits[selected]))+'</div>');
+      '<div class="hem"><span>'+(farm.prices[selected]?'小满裁缝铺 · '+suits[selected]:clothes[hero][picked])+'<small>已拥有的衣服可以随时更换</small></span>'+
+      row((farm.state.town.bridge?act('toTailor','服装店','sub'):'')+act('keepSuit','取消','sub')+act('wear',same?'穿着中':'穿上'+suits[selected]))+'</div>');
     $('panel').classList.add('closet');
     for(const k of keys){
       TownOutfits.show($('try-'+k).querySelector('canvas'),hero,k);
       on('try-'+k,()=>closet(k));
     }
+    if($('toTailor'))on('toTailor',()=>tailor());
     $('wear').disabled=same;
     on('keepSuit',close);
     on('wear',()=>{
@@ -137,5 +138,34 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
   }
   on('wardrobe',()=>closet());
   on('festival',board);
-  return {tick,board};
+  function tailor(k='petal',confirm=false){
+    const s=farm.state,have=farm.closet(s,k),balance=farm.diamonds(s),price=farm.prices[k],short=price-balance;
+    const cards=Object.keys(farm.prices).map(id=>'<button id="fit-'+id+'" aria-pressed="'+(k===id)+'"><canvas></canvas><strong>'+suits[id]+'</strong><small>'+
+      (farm.closet(s,id)?'已入衣橱':'💎 '+farm.prices[id])+'</small></button>').join('');
+    const advice=confirm?'花 '+price+' 钻购买'+suits[k]+'？购买后余 '+(balance-price)+' 钻。':
+      have?'已经收进衣橱啦。':short>0?'还差 '+short+' 钻。去花摊交花，首单 30 钻，以后每单 5 钻。':'点衣服试穿，离店时保留原来的穿搭。';
+    modal('小满的裁缝铺 · 💎 '+balance,'<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
+      row(act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
+    $('panel').classList.add('closet','boutique');
+    for(const id of Object.keys(farm.prices)){
+      TownOutfits.show($('fit-'+id).querySelector('canvas'),s.hero,id);
+      on('fit-'+id,()=>tailor(id));
+    }
+    if(confirm){
+      const pay=$('buySuit');pay.disabled=true;setTimeout(()=>pay.disabled=false,400);
+    }
+    on('leaveShop',confirm?()=>tailor(k):close);
+    on('buySuit',()=>{
+      if(have)return closet(k);
+      if(short>0){
+        market.travel('market');
+        if(farm.garden(s).stage===2)return market.flowerOrders();
+        market.destination('stall');return toast('领图建花房，扎花交给摊主');
+      }
+      if(!confirm)return tailor(k,true);
+      if(!success(farm.purchase(k)))return;
+      closet(k);toast(suits[k]+'已入衣橱');
+    });
+  }
+  return {tick,board,tailor};
 };

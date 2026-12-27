@@ -798,7 +798,7 @@
       (k==='cosmos'?'<b id="packets"></b>':c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
     const editor=YardEditor({modal,close,art,toast,success,workshop});
     await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,visit:life.visit,
-      destination:id=>id==='fish'?fishing():farm.residents[id]?life.visit(id):market.destination(id),
+      destination:id=>id==='tailor'?fair.tailor():id==='fish'?fishing():farm.residents[id]?life.visit(id):market.destination(id),
       blocked:()=>dialogOpen||scene.crossing()||!$('room').hidden});
     scene.icons();
     for(const [key] of seeds)on('seed-'+key,()=>{

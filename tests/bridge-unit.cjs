@@ -153,3 +153,14 @@ test('扎花与交付分开，重复订单不重发，旧存档可重建',()=>{
     no(f.ledger().preview(raw));
   }
 });
+test('旧花单不重复领奖，试穿未购、重复购买、存储失败不扣款',()=>{
+  const {f,store}=fixture();ok(f.repair());ok(f.gardening(0,'plan'));ok(f.gardening(1,'build'));
+  const old=plain(f.state);Object.assign(old.garden,{delivered:4,rev:42,wraps:[7,0]});
+  store.set(main,JSON.stringify(old));ok(f.load());assert.equal(f.diamonds(f.state),0);
+  no(f.wear('petal'));no(f.purchase('daily'));no(f.purchase('petal'));
+  ok(f.gardening(42,'deliver',0));store.fail=true;no(f.purchase('petal'));store.fail=false;
+  assert.equal(f.diamonds(f.state),30);ok(f.purchase('petal'));ok(f.wear('petal'));
+  for(let i=43;i<=48;i++)ok(f.gardening(i,'deliver',0));
+  no(f.purchase('petal'));assert.equal(f.diamonds(f.state),30);ok(f.purchase('breeze'));
+  ok(f.load());assert.equal(f.diamonds(f.state),0);assert.equal(f.state.outfit,'petal');
+});

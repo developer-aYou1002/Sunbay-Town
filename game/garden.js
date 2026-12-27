@@ -68,7 +68,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
     const s=farm.state,n=farm.jobs(s);
     modal('小满的花饰委托','<strong>钻石余额　💎 '+farm.diamonds(s)+'</strong>'+
       '<p>在花摊交任意花束，金币和钻石一起入账。<br>首次送花 +30 钻，之后每束 +5 钻。</p>'+
-      '<div class="gemBill">'+(n?'首次花饰　+30':'等待第一束花')+(n>1?'<br>日常委托 × '+(n-1)+'　+'+(n-1)*5:'')+'</div>'+
+      '<div class="gemBill">'+(n?'首次花饰　+30':'等待第一束花')+(n>1?'<br>日常委托 × '+(n-1)+'　+'+(n-1)*5:'')+farm.wallet(s).purchases.map(k=>'<br>'+farm.suits[k]+'　−'+farm.prices[k]).join('')+'</div>'+
       act('billBack','回到订单'));
     on('billBack',()=>orders(atShop));
   }
