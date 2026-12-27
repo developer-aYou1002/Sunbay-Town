@@ -59,10 +59,10 @@
     return {rim,flowers,spawn:rows===3?pos(377,518):pos(346,527)};
   }
   // 一次性预留所有扩田阶段，避免布置后开田时压住既有建筑或隔断回家路线。
-  const fields=Array.from({length:13},(_,i)=>field(i+12));
+  const fields=Array.from({length:22},(_,i)=>field(i+3));
   const reserve=hull(fields.flatMap(f=>f.rim));
   // 屋檐可以盖住田边花带，但要让每一阶段的田心与作物都清晰可见。
-  const crops=fields.flatMap((_,i)=>coords.slice(0,12+i).map((_,j)=>tile(j,grid(12+i))));
+  const crops=fields.flatMap((_,i)=>coords.slice(0,3+i).map((_,j)=>tile(j,grid(3+i))));
   const roofRise={home:244,glass:157,mill:141,coop:160,stove:152,pavilion:157,well:107};
   function entry(layout,id){
     if(own(publicSites,id))return {...publicSites[id].gate};
@@ -83,7 +83,7 @@
     const blocks=fixed.slice();
     for(const s of sites(layout,workshops))if(!n||s.built)blocks.push(diamond(s,s.r+16));
     for(const p of layout.tiles)if(p.kind!=='road')blocks.push(diamond(p,41));
-    const area=fields[n-12];
+    const area=fields[n-3];
     return yard(area?area.rim:reserve,blocks,land[layout.land]-9,area?.spawn||fields[0].spawn);
   }
   const overlaps=(a,b)=>a.some(p=>crosses(b,p,p))||b.some(p=>crosses(a,p,p))
@@ -173,6 +173,6 @@
     if(cost>state.coins)return fail('还差 '+(cost-state.coins)+' 金币');
     return {layout:next,cost};
   }
-  window.Homestead=Object.freeze({initial,check,plan,entry,sites,field:n=>fields[n-12],coords,grid,tile,land,
+  window.Homestead=Object.freeze({initial,check,plan,entry,sites,field:n=>fields[n-3],coords,grid,tile,land,
     landCost,upgradeCost,catalogue,decor,publicSites,stations,snap,navigation,reserve,bridge,fixed,distance});
 })();

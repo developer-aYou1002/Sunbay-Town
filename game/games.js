@@ -69,7 +69,7 @@
         const {order,inventory,unlocks,replaced}=Farm.state;
         const showOrder=unlocks.orders && (!replaced||order.items.fish);
         const detail=order?.items.fish?'摊主订单 · '+Math.min(inventory.fish,2)+' / 2 条':
-          !unlocks.orders?'开出第 13 格田后可换鱼单':replaced?'交完手上的单就能换鱼单':'摊主收两条，付 11 金币';
+          !unlocks.orders?'首次扩田后可换鱼单':replaced?'交完手上的单就能换鱼单':'摊主收两条，付 11 金币';
         panel('<div class="intro-art prize">'+icon(item)+'</div><strong class="good">鲫鱼 +1　已入库</strong>'+
           '<p>仓库共 '+inventory.fish+' 条，直售每条 4 金币。<br>'+detail+'</p><div class="actions">'+
           button('finishGame','回小院','sub')+(showOrder?button('fishOrder',replaced?'看订单':'看鱼单','sub'):'')+

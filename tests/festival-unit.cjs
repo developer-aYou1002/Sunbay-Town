@@ -17,7 +17,7 @@ function fixture(){
     vm.runInNewContext(source,{window,performance,Date:class extends Date{static now(){return env.now;}}});
     return window.Farm;
   }
-  const f=open();f.load();ok(f.start('girl'));
+  const f=open();f.load();ok(f.start('girl'));require('./legacy-yard.cjs').legacy(f);
   assert.equal(f.gather('start',0).ok,false);
   const ids=Array.from({length:12},(_,i)=>i);
   ok(f.plant(ids,'wheat'));env.now+=10000;ok(f.harvest(ids));ok(f.deliver(1));ok(f.expand(12));ok(f.build('mill'));

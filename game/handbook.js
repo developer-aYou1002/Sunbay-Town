@@ -15,14 +15,14 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
     const build=()=>{market.travel('street');market.book();};
     const target=()=>{
       if(!i){
-        const n=Math.max(0,4-stock.wheat);
+        const n=Math.max(0,s.order.items.wheat-stock.wheat);
         const growing=s.plots.filter(t=>t?.crop==='wheat');
         if(n&&growing.length>=n)return ['收麦交给木匠','麦子种够了。等穗子变成金黄色再滑收，轻点幼苗只能浇水。','去收麦',()=>field()];
-        return ['给木匠送 4 份麦，赚 30 金币',n?'还差 '+n+' 份。沿菱形田滑种免费麦，10 秒后再滑一次收获。多种的麦能建磨坊。':'麦子齐了！点左边的订单，核对货物再交给木匠。',
+        return ['给木匠送 '+s.order.items.wheat+' 份麦，赚 30 金币',n?'还差 '+n+' 份。沿菱形田滑种免费麦，10 秒后再滑一次收获。多种的麦能建磨坊。':'麦子齐了！点左边的订单，核对货物再交给木匠。',
           n?'去麦田':'看首单',n?()=>field():order];
       }
-      if(i===1)return ['开出第 13 格，解锁工坊',s.coins>=40?'右下角点「扩田」。花 40 金币开田，剩 '+(s.coins-40)+' 金币。':
-        '还差 '+(40-s.coins)+' 金币。种免费麦，收进仓库卖，每份 2 金币。','看扩田',expand];
+      if(i===1)return ['开出第 '+(s.plots.length+1)+' 格，解锁工坊',s.coins>=farm.expandCost(s)?'右下角点「扩田」。花 '+farm.expandCost(s)+' 金币开田，剩 '+(s.coins-farm.expandCost(s))+' 金币。':
+        '还差 '+(farm.expandCost(s)-s.coins)+' 金币。种免费麦，收进仓库卖，每份 2 金币。','看扩田',expand];
       if(i===2){
         const {mill,coop,stove}=s.workshops;
         const feed=stock.feed||mill?.some(job=>job.item==='feed');

@@ -53,7 +53,7 @@ const finishFirst = (env, farm) => {
 };
 const game03=scripts('0.3');
 const newFarm=(env,script=game)=>{
-  const f=env.open(script);f.load();success(f.start('girl'));return f;
+  const f=env.open(script);f.load();success(f.start('girl'));require('./legacy-yard.cjs').legacy(f);return f;
 };
 const wheat=(env,f,n)=>{
   success(f.plant(ids(n),'wheat'));env.tick(10000);success(f.harvest(ids(n)));

@@ -51,7 +51,7 @@ async function run(browser,hero){
     });
     await page.goto('http://sunbay.test/index.html');
     if(version>='0.3')await page.click('#newFarm');
-    await page.click('#'+hero);await page.click('#start');
+    await page.click('#'+hero);await page.click('#start');await require('./legacy-yard.cjs').resume(page);
     await page.locator('#tray').waitFor();
     const center=i=>page.evaluate(i=>Qingwan.center(i),i);
     const wait=phase=>page.waitForFunction(n=>Qingwan.actor().phase===n,phase);

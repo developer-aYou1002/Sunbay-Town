@@ -68,17 +68,17 @@
       else if(crop.cost*n>s.coins)line='金币只够种 '+Math.floor(s.coins/crop.cost)+' 格'+crop.name;
       else line='松手种下 '+n+' 格'+crop.name+(crop.cost?' · '+crop.cost*n+' 金币':'');
     }else if(!s.completed){
-      const n=4-amount('wheat'),w=s.plots.filter(t=>t?.crop==='wheat');
+      const n=s.order.items.wheat-amount('wheat'),w=s.plots.filter(t=>t?.crop==='wheat');
       const waiting=w.filter(t=>farm.remaining(t,now)>0);
       if(n<=0)line='小麦已备齐，点左侧订单交货';
       else if(ripe)line=ripe+' 格已成熟，划过作物收进仓库';
       else if(!s.plots.includes(null))line='田已种满 · '+nextCrop();
       else if(w.length>=n)line='小麦生长中 · '+Math.ceil(Math.min(...waiting.map(t=>farm.remaining(t,now)))/1000)+' 秒后收获';
       else if(selected!=='wheat')line='木匠还需要 '+n+' 份小麦';
-      else line=w.length||n<4?'再种 '+(n-w.length)+' 格小麦，备齐首单':'在空田上划过 4 格，种下小麦';
-    } else if(s.plots.length===12){
-      const gap=40-s.coins;
-      if(gap<=0)line='点右下角「扩田」，开出第 13 块田';
+      else line=w.length||n<s.order.items.wheat?'再种 '+(n-w.length)+' 格小麦，备齐首单':'在空田上划过 '+n+' 格，种下小麦';
+    } else if(!s.unlocks.orders){
+      const gap=farm.expandCost(s)-s.coins;
+      if(gap<=0)line='点右下角「扩田」，开出第 '+(s.plots.length+1)+' 块田';
       else if(stock())line='扩田还差 '+gap+' 金币，去仓库卖些收成';
       else if(ripe)line='收获后去仓库出售，扩田还差 '+gap+' 金币';
       else if(growing.length)line='扩田还差 '+gap+' 金币 · '+nextCrop();
@@ -127,7 +127,7 @@
     badge.textContent=sum>99?'99+':sum;badge.hidden=!sum;
     const canBuy=s.unlocks.expansion && s.plots.length<24 && s.coins>=farm.expandCost(s);
     $('expand').querySelector('b').hidden=!canBuy;
-    $('expand').classList.toggle('shine',canBuy&&s.plots.length===12);
+    $('expand').classList.toggle('shine',canBuy&&!s.unlocks.orders);
     tick();
   }
   function select(key,orderId=null){
@@ -157,7 +157,7 @@
   }
   function moveIn(confirmed=false){
     if(overwrite&&!confirmed){
-      modal('重新开始？','<p>新小院有 12 块空田和 20 金币。<br>鸡舍、水磨坊和灶台都要亲手建造。</p>'+
+      modal('重新开始？','<p>新小院有 3 块空田和 20 金币。<br>鸡舍、水磨坊和灶台都要亲手建造。</p>'+
         '<p class="warn">替换前会保留原档，可在存档簿查看。<br>历史试玩存档会保留。</p>'+
         '<div class="actions">'+act('cancelStart','取消','sub')+act('confirmStart','确认重新开始')+'</div>');
       on('cancelStart',close);on('confirmStart',()=>moveIn(true));
@@ -317,16 +317,16 @@
     else if(!cost){label='回到小院';fn=close;}
     else if(s.coins<cost){label='去仓库';fn=warehouse;}
     const details=!s.completed?'完成木匠的首单后就能扩田。':!cost?'24 块农田已全部开垦。':
-      n===12?'开出新田后，面点师会送来下一张订单。':'新田可以立即播种。';
+      !s.unlocks.orders?'开出新田后，可建磨坊并接新单。三座工坊共需 32 金币。':!s.workshops.mill&&s.coins>=cost&&s.coins-cost<32?'扩田后还需赚 '+(32-s.coins+cost)+' 金币才能建齐三座工坊。':'新田可以立即播种。';
     modal('开垦农田',art('shovel','big')+'<strong>现有 '+n+' 块田'+(cost?'　→　'+(n+1)+' 块田':'')+'</strong>'+
-      '<p>'+details+'</p>'+(cost?'<div class="reward">'+art('coin')+' 需要 '+cost+' 金币　现有 '+s.coins+'</div>':'')+
+      '<p>'+details+'</p>'+(cost?'<div class="reward">'+art('coin')+' 需要 '+cost+' 金币　现有 '+s.coins+(s.coins>=cost?'　余 '+(s.coins-cost):'')+'</div>':'')+
       (cost&&s.coins<cost&&s.completed?'<p class="warn">还差 '+(cost-s.coins)+' 金币，可以出售收成。</p>':'')+
       (fn?act('go',label):act('buy',art('coin')+cost+'　确认开垦')));
     if(fn)on('go',fn);
     else on('buy',()=>{
       if(!success(farm.expand(n)))return;
       SunbayComfort.play('build');close();scene.reset();scene.celebrate([n],'buy');
-      toast('第 '+(n+1)+' 块田已开垦'+(n===12?'，新订单来了！':'！'));
+      toast('第 '+(n+1)+' 块田已开垦'+(!s.unlocks.orders?'，新订单来了！':'！'));
     });
   }
   const goods=Object.entries(farm.goods);
@@ -416,8 +416,8 @@
   }
   function project(id){
     const s=farm.state,site=farm.stations[id],req=farm.requirement(s,id);
-    const prev=site.requires,unlocked=prev?!!s.workshops[prev]:s.plots.length>=13;
-    const title=prev?'建成'+farm.stations[prev].name:'开出第 13 格田';
+    const prev=site.requires,unlocked=prev?!!s.workshops[prev]:s.unlocks.orders;
+    const title=prev?'建成'+farm.stations[prev].name:'完成首次扩田';
     const row=(ok,text)=>'<p class="'+(ok?'good':'warn')+'">'+(ok?'✓':'○')+' '+text+'</p>';
     const parts=Object.entries(site.stock||site.parts).map(([k,n])=>
       row(amount(k)>=n,art(k)+farm.goods[k].name+'　'+amount(k)+' / '+n+(site.stock?'<small>仅查验</small>':''))).join('');

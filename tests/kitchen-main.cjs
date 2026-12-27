@@ -54,7 +54,7 @@ fs.mkdirSync(out,{recursive:true});
     assert.deepEqual(await state(),s);assert.match(await page.locator('#toast').innerText(),/保存失败/);
   };
   try{
-    await page.goto(entry);await tap('newFarm');await tap('girl');await tap('start');
+    await page.goto(entry);await tap('newFarm');await tap('girl');await tap('start');await require('./legacy-yard.cjs').resume(page);
     await grow(4);await tap('order');await tap('deliver');await tap('expand');await tap('buy');
     await grow(2);await map('mill');await tap('build');await page.waitForTimeout(370);await check('01-build');await tap('close');
     await grow(1);await map('mill');await tap('make-feed');await tap('startGame');await pick();

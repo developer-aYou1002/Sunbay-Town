@@ -156,7 +156,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await open();assert.deepEqual(await state(),end);
     check('木匠两种材料分别直达鸡舍和磨坊，缺蛋时保留面粉。两项到齐只发 20 金币，'+previous+' 原文未改，'+current+' 独立续存');
     // 只在本脚本的隔离浏览器中清除新版，复测种子钱花光、仓库全空的开局。
-    await tap('settings');await tap('again');await tap('erase');await tap('start');
+    await tap('settings');await tap('again');await tap('erase');await tap('start');await require('./legacy-yard.cjs').resume(page);
     await tap('seed-tomato');for(let i=0;i<5;i++)await map(i);
     const empty=await state();assert.equal(empty.coins,0);
     assert.deepEqual(Object.values(empty.inventory),Array(current==='main'?9:7).fill(0));

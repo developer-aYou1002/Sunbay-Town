@@ -57,7 +57,7 @@ assert.ok(['chromium','webkit'].includes(engine));
     assert.deepEqual((await state()).layout.sites[id],{x,y});
   };
   try{
-    await page.goto(url);await tap('newFarm');await tap(engine==='chromium'?'girl':'boy');await tap('start');
+    await page.goto(url);await tap('newFarm');await tap(engine==='chromium'?'girl':'boy');await tap('start');await require('./legacy-yard.cjs').resume(page);
     const initial=await raw();await shot('01-start');
     await tap('design');await shot('02-catalog');await tap('design-mill');
     assert.ok(await page.locator('#fund').isVisible());assert.equal(await page.locator('#build').count(),0);await tap('close');

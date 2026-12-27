@@ -23,7 +23,7 @@ fs.mkdirSync(output,{recursive:true});
   await page.addStyleTag({content:'#play{padding:0 '+side+'px '+bottom+'px}'});
   await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
   const tap=id=>page.locator('#'+id).tap();
-  await tap('girl');await tap('start');await page.locator('#tray').waitFor();
+  await tap('girl');await tap('start');await require('./legacy-yard.cjs').resume(page);await page.locator('#tray').waitFor();
   const check=await page.evaluate(({width,height,side,bottom})=>{
    const ok=['expand','design','warehouse','settings','order','tray','profile','focus'].every(id=>{
     const a=document.getElementById(id).getBoundingClientRect();

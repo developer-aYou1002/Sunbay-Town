@@ -145,3 +145,28 @@ test('坏档、清档、跨标签、过大文件和未来版本不能静默替�
   assert.equal(store.get(main),good);assert.equal(store.get(main+'.damaged'),'{');
   assert.equal(store.get(main+'.auto'),good);
 });
+
+test('新档三格首单、扩田 3 至 24 格，重载与不足额保护',()=>{
+  const disk=new Map(),f=open(disk);
+  f.load();assert.ok(f.start('girl').ok);
+  const s=plain(f.state);
+  assert.deepEqual(s.plots,[null,null,null]);assert.equal(s.order.items.wheat,3);
+  assert.equal(f.expand(3).ok,false);
+  s.inventory.wheat=3;disk.set(main,JSON.stringify(s));f.load();
+  assert.ok(f.deliver(1).ok);assert.equal(f.state.coins,50);
+  assert.ok(f.expand(3).ok);assert.equal(f.state.coins,40);
+  assert.equal(f.expand(3).ok,false);
+  const current=plain(f.state);
+  disk.set(main,JSON.stringify({...current,coins:0}));f.load();
+  assert.equal(f.expand(4).ok,false);
+  disk.set(main,JSON.stringify({...current,coins:2000}));f.load();
+  let prev=10;
+  for(let n=4;n<24;n++){
+    const price=f.expandCost(f.state),balance=f.state.coins;
+    assert.ok(price>prev);prev=price;
+    assert.ok(f.expand(n).ok);assert.ok(f.load().ok);
+    assert.equal(f.state.coins,balance-price);
+    assert.ok(f.state.unlocks.orders && f.state.order);
+  }
+  assert.equal(f.expandCost(f.state),null);assert.equal(f.expand(24).ok,false);
+});

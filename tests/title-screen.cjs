@@ -70,7 +70,7 @@ async function testVersion(browser,version){
     await tap('backTitle');assert.equal(await save(),null);
     await tap('newFarm');await tap('girl');await tap('start');
     const fresh=await state();
-    assert.deepEqual([fresh.coins,fresh.plots.length,fresh.hero],[20,12,'girl']);
+    assert.deepEqual([fresh.coins,fresh.plots.length,fresh.hero],[20,3,'girl']);
     assert.deepEqual(fresh.workshops,{mill:null,coop:null,stove:null});
     check('首页零读写，无档继续有提示，选角可退回，新档没有工坊');
     // 用本版合法队列重现已建工坊且正在离线加工，测量等待选择期间是否发生入库。
@@ -105,7 +105,7 @@ async function testVersion(browser,version){
     const restarted=await state();
     assert.deepEqual(restarted,{...fresh,hero:'boy'});
     await shot('06-restart');
-    check('保存失败和其他页面更新均不覆盖，重新确认后从 12 格空田开始');
+    check('保存失败和其他页面更新均不覆盖，重新确认后从 3 格空田开始');
     await home();await page.evaluate(()=>localStorage.setItem(Farm.key,'{'));
     await open();await tap('continueFarm');await page.locator('#retry').waitFor();
     await tap('goTitle');assert.equal(await save(),'{');

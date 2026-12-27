@@ -63,7 +63,7 @@ async function run(browser,route){
     assert.deepEqual(await state(),JSON.parse(before));
   };
   try{
-    await open();await tap('newFarm');await tap(hero);await tap('start');await tap('order');await fits();
+    await open();await tap('newFarm');await tap(hero);await tap('start');await require('./legacy-yard.cjs').resume(page);await tap('order');await fits();
     assert.equal(await page.locator('#replace').count(),0);
     await snap('01-first');await tap('need-wheat');
     const crop=async(n,kind='wheat')=>{

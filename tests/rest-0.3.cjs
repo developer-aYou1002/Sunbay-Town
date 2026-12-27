@@ -56,7 +56,7 @@ async function check(browser,hero){
     await page.evaluate(h=>{
       document.getElementById('newFarm')?.click();
       document.getElementById(h).click();document.getElementById('start').click();
-      const s=JSON.parse(localStorage.getItem(Farm.key));
+      const s=JSON.parse(localStorage.getItem(Farm.key));if(s.plots.length===3){s.plots=Array(12).fill(null);s.order.items.wheat=4;}
       s.inventory.wheat=5;localStorage.setItem(Farm.key,JSON.stringify(s));
     },hero);
     await page.reload();await ready();

@@ -56,7 +56,7 @@ for (const hero of ['boy', 'girl']) {
     let farm = env.open();
     assert.equal(farm.load().status, 'new');
     rejected(farm.start('other'));
-    const s = success(farm.start(hero));
+    success(farm.start(hero));const s=success(require('./legacy-yard.cjs').legacy(farm));
     assert.equal(s.hero, hero);
     assert.equal(s.coins, 20);
     assert.equal(s.xp, 0);
@@ -68,10 +68,10 @@ for (const hero of ['boy', 'girl']) {
     assert.equal(farm.order(s).client, '木匠');
     rejected(farm.expand(12));
     rejected(farm.deliver(1));
-    const swipe = [0, 1, 2, 3, 3, 2, 1, 0, 12, -1];
+    const priorWrites=env.writes;const swipe = [0, 1, 2, 3, 3, 2, 1, 0, 12, -1];
     const result = farm.plant(swipe, 'wheat');
     assert.deepEqual(Array.from(result.ids), ids(4));
-    assert.equal(env.writes, 2);
+    assert.equal(env.writes, priorWrites+1);
     assert.equal(farm.remaining(farm.state.plots[2]), 10000);
     env.tick(9999);
     assert.equal(farm.remaining(farm.state.plots[3]), 1);
@@ -101,7 +101,7 @@ for (const hero of ['boy', 'girl']) {
     rejected(farm.expand(12));
     rejected(farm.expand(13));
     rejected(farm.deliver(1));
-    assert.equal(env.writes, 5);
+    assert.equal(env.writes, priorWrites+4);
     assert.equal(success(farm.plant([12], 'carrot')).coins, 8);
     env.tick(30000);
     farm = env.open();
@@ -117,7 +117,7 @@ test('三作物、余额不足、零金币自救、收售、非法输入', () =>
   const env = setup();
   const f = env.open();
   f.load();
-  success(f.start('boy'));
+  success(f.start('boy'));success(require('./legacy-yard.cjs').legacy(f));
   for (const crop of [null, 'apple', 'toString', '__proto__', ['carrot']]) rejected(f.plant([0], crop));
   rejected(f.plant(['0', -1, 1.5, 12, 999, NaN], 'wheat'));
   const planting = f.plant(ids(8), 'tomato');
@@ -147,7 +147,7 @@ test('循环订单收益、累计经验升级、旧单拒付', () => {
   const env = setup();
   const f = env.open();
   f.load();
-  success(f.start('girl'));
+  success(f.start('girl'));success(require('./legacy-yard.cjs').legacy(f));
   finishFirst(env, f);
   let total = 10;
   for (let i = 0; i < 12; i++) {
@@ -176,7 +176,7 @@ test('全程免费种麦扩至 24 格，单价递增且拒绝重复购买', () =
   const env = setup();
   const f = env.open();
   f.load();
-  success(f.start('boy'));
+  success(f.start('boy'));success(require('./legacy-yard.cjs').legacy(f));
   finishFirst(env, f);
   for (let n = 13; n < 24; n++) {
     const cost = 40 + (n - 12) * 10;
@@ -244,7 +244,7 @@ test('损坏、缺字段、错版本、订单不符均保留原档，确认后�
     assert.equal(env.store.get(key), raw);
   }
   success(f.reset());
-  success(f.start('boy'));
+  success(f.start('boy'));success(require('./legacy-yard.cjs').legacy(f));
 });
 test('另一标签页修改或损坏存档后拒绝旧快照写入', () => {
   const env = setup();
@@ -306,7 +306,7 @@ if (version >= '0.3') {
     const {env,f}=fresh();
     for(const id of ['mill','coop','stove','__proto__'])rejected(f.build(id));
     assert.equal(f.state.coins,20);rejected(f.beginGame('feed'));
-    finishFirst(env,f);rejected(f.build('mill'));
+    success(require('./legacy-yard.cjs').legacy(f));finishFirst(env,f);rejected(f.build('mill'));
     success(f.plant(ids(5),'wheat'));env.tick(10000);success(f.harvest(ids(5)));
     env.denyWrite=true;rejected(f.build('mill'));env.denyWrite=false;
     assert.equal(f.state.inventory.wheat,5);

@@ -86,7 +86,7 @@ fs.mkdirSync(out,{recursive:true});
       finally{menu.inert=true;}
     });
     assert.ok(onTop,'首页插画不能盖住存档簿');
-    await tap('backSave','newFarm','girl','start');
+    await tap('backSave','newFarm','girl','start');await require('./legacy-yard.cjs').resume(page);
     for(const n of [12,13]){
       for(let i=0;i<n;i++)await map(i);
       assert.match(await page.locator('#hint').innerText(),/10 秒/);

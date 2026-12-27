@@ -16,7 +16,7 @@ function setup(){
   vm.runInNewContext(['paths','layout','craft','farm'].map(file=>fs.readFileSync(path.join(dir('main'),file+'.js'),'utf8')).join('\n'),
     {window,Date:class extends Date{static now(){return time;}},Math:math,performance:{now:()=>time}});
   const f=window.Farm, tick=n=>time+=n;
-  f.load();ok(f.start('boy'));ok(f.plant([0,1,2,3],'wheat'));tick(10001);
+  f.load();ok(f.start('boy'));require('./legacy-yard.cjs').legacy(f);ok(f.plant([0,1,2,3],'wheat'));tick(10001);
   ok(f.harvest([0,1,2,3]));ok(f.deliver(1));ok(f.expand(12));
   const load=s=>{raw=JSON.stringify(s);return f.load();};
   const s=clone(f.state);s.coins=100;s.workshops={mill:[],coop:[],stove:[]};

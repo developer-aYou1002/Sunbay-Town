@@ -61,8 +61,8 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     const ready=s.unlocks.orders&&!missing&&s.baked&&qty;
     const job=!qty&&s.workshops.stove?.[0];
     const help=!s.completed?'看木匠首单':!s.unlocks.orders?'去扩田':missing?'去建'+farm.stations[missing].name:'去烙饼';
-    const guide=!s.completed?'先交 4 份小麦，再扩田建工坊。':
-      !s.unlocks.orders?'开出第 13 格田，就能造水磨坊。':
+    const guide=!s.completed?'先交 '+s.order.items.wheat+' 份小麦，再扩田建工坊。':
+      !s.unlocks.orders?'首次扩田，就能造水磨坊。':
       missing?'依次建好水磨坊、鸡舍、灶台，亲手烙饼。':
       job?'灶台正在焖香，做好就能交付。':ready?'只收一张饼，保留当前街坊订单。':'备好鸡蛋、面粉各 1 份，在灶台控火烙饼。';
     const action=ready?act('repair','交午餐，修桥'):job?

@@ -79,7 +79,7 @@
   const isHero = hero => hero === 'girl' || hero === 'boy';
   const count = n => Number.isSafeInteger(n) && n >= 0;
   const levelFor = xp => xp < 10 ? 1 : 2 + Math.floor((xp - 10) / 30);
-  const expandCost = s => s.plots.length === 24 ? null : 40 + (s.plots.length - 12) * 10;
+  const expandCost = s => s.plots.length === 24 ? null : s.plots.length < 12 ? [10,15,18,20,23,26,29,32,35][s.plots.length-3] : 40 + (s.plots.length - 12) * 10;
   const remaining = (tile, now = Date.now()) => {
     if (!tile) return 0;
     const elapsed = Math.max(0, now - tile.plantedAt);
@@ -99,6 +99,7 @@
       xp: code === 'first' ? 10 : reward };
   }
   function identify(order) {
+    if(order.client===requests.first[0] && sameKeys(order.items,['wheat']) && order.items.wheat===3)return 'first';
     return Object.keys(requests).find(code => {
       const [client, items] = requests[code];
       return order.client === client && sameKeys(order.items, Object.keys(items))
@@ -109,7 +110,7 @@
   const group = completed => rotation[(completed - 1) % rotation.length];
   const best = (s, codes) => codes.findLast(code => eligible(s, code));
   function nextOrder(s) {
-    if (s.plots.length === 12) return null;
+    if (!s.unlocks.orders) return null;
     const choices = group(s.completed);
     const preferred = best(s, choices.filter(k => !s.book.recent.includes(k))) || best(s, choices);
     // 刚换到的恰好是下一轮的招牌菜时，优先换用这位街坊的另一种需求。
@@ -166,7 +167,7 @@
     if (!code || (['market','rolls','muffin','fish'].includes(code) && (!s.book || s.book.honored))) return false;
     if (s.book?.honored && (s.book.recent.length || tier(code) === 'combo')) return false;
     if (!completed) {
-      if (code !== 'first') return false;
+      if (code !== 'first' || order.items.wheat!==(s.plots.length===3?3:4)) return false;
     } else if (old) {
       if (code !== group(completed)[0]) return false;
     } else if (code === 'first' || !eligible(s, code) || (!s.replaced && !group(completed).includes(code)
@@ -608,11 +609,13 @@
     if (!legacy && !validProduction(s)) return false;
     if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : source<7 ? {...crops,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
     if (has(s,'kitchen') && !validKitchen(s))return false;
-    if (!Array.isArray(s.plots) || s.plots.length < 12 || s.plots.length > 24
+    if (!Array.isArray(s.plots) || s.plots.length < (source<9?12:3) || s.plots.length > 24
         || !s.plots.every(validPlot)) return false;
-    if ((!s.completed && s.plots.length > 12) || (s.completed > 1 && s.plots.length === 12)
+    // 旧档可能在十二格尚未扩田，新档的第十二格已经开放订单。
+    const initial = s.plots.length===12 && !s.unlocks?.orders ? 12 : 3;
+    if ((!s.completed && s.plots.length > initial) || (s.completed > 1 && s.plots.length === initial)
         || !sameKeys(s.unlocks, ['expansion', 'orders'])
-        || s.unlocks.expansion !== (s.completed > 0) || s.unlocks.orders !== (s.plots.length > 12)) return false;
+        || s.unlocks.expansion !== (s.completed > 0) || s.unlocks.orders !== (s.plots.length > initial)) return false;
     if(source<5 ? s.plots.some(t=>t?.crop==='cosmos') : !validTown(s))return false;
     if(source>=4 && (!s.layout || (s.layout!==state?.layout && yard.check(s.layout))))return false;
     if(source>=6 && !validLife(s))return false;
@@ -787,7 +790,7 @@
     return save(upgrade({
       version: 1, hero, coins: 20, xp: 0, level: 1,
       inventory: { wheat: 0, carrot: 0, tomato: 0 },
-      plots: Array(12).fill(null), completed: 0, order: ticket('first', 1),
+      plots: Array(3).fill(null), completed: 0, order: {...ticket('first', 1),items:{wheat:3}},
       unlocks: { expansion: false, orders: false }
     },false));
   }
@@ -844,7 +847,7 @@
     if(typeof id!=='string'||!has(stations,id))return {error:'请选择建筑。'};
     if(s.workshops[id])return {error:'已经建好了。'};
     const site=stations[id];
-    if(id==='mill' && s.plots.length<13)return {error:'完成首单，开出第 13 格田',go:'expand'};
+    if(id==='mill' && !s.unlocks.orders)return {error:'完成首单，首次扩田',go:'expand'};
     if(site.requires && !s.workshops[site.requires])
       return {error:'先建造'+stations[site.requires].name,go:site.requires};
     for(const [k,n] of Object.entries(site.stock||site.parts)){
@@ -1017,7 +1020,7 @@
   }
   function replace(s, now, orderId, choice) {
     if (!s.order || s.order.id !== orderId) return reject('这张订单已失效。');
-    if (!s.unlocks.orders) return reject('完成首单并开出第 13 块田后才能换单。');
+    if (!s.unlocks.orders) return reject('完成首单并首次扩田后才能换单。');
     if (s.replaced) return reject('这次已换过单，交货后可再换。');
     const offer = alternatives(s).find(o => o.code === choice);
     if (!offer) return reject('这份委托暂不可选。');

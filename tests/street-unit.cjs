@@ -18,7 +18,7 @@ function fixture(){
     return window.Farm;
   }
   const f=open();
-  f.load();ok(f.start('boy'));ok(f.plant([0,1,2,3],'wheat'));env.now+=10000;
+  f.load();ok(f.start('boy'));require('./legacy-yard.cjs').legacy(f);ok(f.plant([0,1,2,3],'wheat'));env.now+=10000;
   ok(f.harvest([0,1,2,3]));ok(f.deliver(1));ok(f.expand(12));
   const old=plain(f.state);
   old.version=7;old.coins=110;old.baked=true;old.nextJob=2;

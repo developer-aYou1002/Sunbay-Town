@@ -41,7 +41,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   const shot=async name=>{if(out)await page.screenshot({path:path.join(out,name+'.png')});};
   try{
     await page.goto(pathToFileURL(target.entry('main')).href);
-    await tap('newFarm','girl','start');
+    await tap('newFarm','girl','start');await require('./legacy-yard.cjs').resume(page);
     await drag([0,3,7,4,8,11]);
     assert.equal(JSON.parse(await save()).plots.filter(Boolean).length,12);
     await page.waitForFunction(()=>document.querySelector('#hint').textContent.includes('10 秒'));
