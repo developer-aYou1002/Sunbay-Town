@@ -948,12 +948,25 @@
 
   // 修桥不是换单。午餐、谢礼和通行资格一次落盘，过场动画没有发奖权限。
   // 已通桥的历史档没有花房记录，主动领图后保留原址并抵扣建造费。
-  const garden=s=>s.garden||{stage:0,rev:0,coupon:s.town.bridge};
+  const blooms=freeze([
+    {name:'波斯菊',seconds:15,price:1},
+    {name:'郁金香',seconds:90,price:2},
+    {name:'绣球',seconds:35,price:3}
+  ]);
+  const starter=freeze({pots:[null,null,null],stems:[0,0,0],gifts:3});
+  const garden=s=>s.garden?.stage===2?{...starter,...s.garden}:s.garden||{stage:0,rev:0,coupon:s.town.bridge};
+  const ripens=p=>p.time+1000*blooms[p.kind].seconds;
+  const variety=n=>count(n)&&n<blooms.length;
   function validGarden(g){
-    return sameKeys(g,['stage','rev','coupon']) && typeof g.coupon==='boolean'
-      && [0,1,2].includes(g.stage) && g.rev===g.stage;
+    const keys=['stage','rev','coupon'];
+    if(!g||typeof g.coupon!=='boolean'||!count(g.rev))return false;
+    if(sameKeys(g,keys))return [0,1,2].includes(g.stage)&&g.rev===g.stage;
+    return g.stage===2&&g.rev>=2&&sameKeys(g,[...keys,...Object.keys(starter)])&&
+      Array.isArray(g.stems)&&g.stems.length===3&&g.stems.every(count)&&count(g.gifts)&&g.gifts<=3&&
+      Array.isArray(g.pots)&&[3,6].includes(g.pots.length)&&g.pots.every(p=>p===null||
+        (sameKeys(p,['kind','time'])&&variety(p.kind)&&count(p.time)&&Number.isSafeInteger(ripens(p))));
   }
-  function gardening(s,now,rev,action,index){
+  function gardening(s,now,rev,action,index,kind){
     if(!s.town.bridge)return reject('先修好花桥。');
     const g=garden(s);
     if(g.rev!==rev)return reject('花房已更新，请重新查看。');
@@ -961,7 +974,18 @@
     if(action==='plan' && !g.stage)next.stage=1;
     else if(action==='build' && g.stage===1){
       coins-=g.coupon?0:30;
-      next.stage=2;
+      Object.assign(next,starter,{stage:2});
+    }else if(g.stage===2 && action==='rack' && g.pots.length===3){
+      coins-=20;next.pots=g.pots.concat([null,null,null]);
+    }else if(g.stage===2 && count(index) && index<g.pots.length){
+      const pot=g.pots[index];
+      next.pots=g.pots.slice();
+      if(action==='sow'&&!pot&&variety(kind)){
+        if(g.gifts)next.gifts--;else coins-=blooms[kind].price;
+        next.pots[index]={kind,time:now};
+      }else if(action==='pick'&&pot&&ripens(pot)<=now){
+        next.stems=g.stems.slice();next.stems[pot.kind]++;next.pots[index]=null;
+      }else return reject('这盆花还不能操作。');
     }else return reject('请先核对花房进度。');
     if(coins<0)return reject('还差 '+(-coins)+' 金币，卖些收成再来吧。');
     return change({...s,coins,garden:next});
@@ -1087,7 +1111,7 @@
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),
-    garden, gardening:(rev,action,index)=>transact(gardening,rev,action,index),
+    garden,blooms,ripens,gardening:(rev,...args)=>transact(gardening,rev,...args),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),

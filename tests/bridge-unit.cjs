@@ -120,3 +120,14 @@ test('花房图纸、旧档抵扣、重复提交与写失败',()=>{
   delete s.garden;store.set(main,JSON.stringify(s));ok(f.load());
   ok(f.gardening(0,'plan'));ok(f.gardening(1,'build'));assert.equal(f.state.coins,30);
 });
+test('花房种子、离线收花、升级与存档失败回滚',()=>{
+  const {f,store,advance}=fixture();ok(f.repair());ok(f.gardening(0,'plan'));
+  const s=plain(f.state);s.coins=50;store.set(main,JSON.stringify(s));ok(f.load());
+  ok(f.gardening(1,'build'));ok(f.gardening(2,'sow',0,2));
+  no(f.gardening(2,'sow',1,2));no(f.gardening(3,'sow',0,1));no(f.gardening(3,'pick',0));
+  advance(35000);ok(f.load());store.fail=true;no(f.gardening(3,'pick',0));store.fail=false;
+  ok(f.gardening(3,'pick',0));no(f.gardening(4,'pick',0));
+  assert.deepEqual(plain(f.state.garden.stems),[0,0,1]);
+  ok(f.gardening(4,'sow',0,1));ok(f.gardening(5,'sow',1,0));assert.equal(f.state.garden.gifts,0);
+  no(f.gardening(6,'sow',2,5));
+});

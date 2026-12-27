@@ -367,6 +367,10 @@
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);sprite(c,s.art,0,0,size);
+    if(id==='glass'&&Farm.garden(Farm.state).pots.length===6){
+      c.fillStyle='#9e5a35';c.fillRect(-119,-29,92,12);
+      for(let i=0;i<3;i++)sprite(c,'cosmos',-104+32*i,-24,45);
+    }
     if(!H.stations.includes(id)){c.restore();return;}
     c.globalAlpha=1;
     const progress=Farm.kitchen(Farm.state);
@@ -434,6 +438,8 @@
       const left=Math.max(0,Farm.finish(job)-Date.now());
       c.fillText(Math.ceil(left/1000)+' 秒',23,0);
       c.fillStyle='#80bd1f';c.fillRect(-57,19,114*clamp(1-left/(1000*Farm.recipes[job.item].seconds),0,1),6);
+    }else if(id==='glass'&&Farm.garden(Farm.state).pots.some(p=>p&&Farm.ripens(p)<=Date.now())){
+      c.fillText('鲜花可采',0,1);
     }else c.fillText(name,0,1);
     c.restore();
   }

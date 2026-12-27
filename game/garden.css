@@ -1,0 +1,17 @@
+#panel.greenhouse{width:1100px;padding:66px 28px 23px}
+.greenhouse #content{gap:18px}
+.glassView{width:100%;border-radius:34px;overflow:hidden;border:5px solid #b87a40;background:linear-gradient(#98dded,#e7f9db 57%,#9ec261)}
+.glassSeeds,.glassTools{display:flex;width:100%;align-items:center;justify-content:center;gap:16px}
+.glassSeeds{background:#fff3ce;padding:12px}
+.glassSeeds button,.glassTools button{display:flex;align-items:center;justify-content:center;min-width:0;padding:9px 20px;font-size:30px;line-height:1.25;gap:10px}
+.glassSeeds button{background:#fffbec;border-radius:24px;border:4px solid #e7c386;width:31%}
+.glassSeeds button[aria-pressed=true]{background:#ffdf7a;border-color:#c7762f}
+.glassSeeds svg{width:70px;height:70px;filter:drop-shadow(0 3px 1px #8a422955)}
+.glassSeeds small{display:block;font-size:24px}
+.glassRack{display:grid;grid-template-columns:repeat(3,1fr);background:repeating-linear-gradient(90deg,#fff7 0 11px,transparent 11px 169px),linear-gradient(119deg,transparent 26%,#fff4 26% 30%,transparent 30% 35%,#fff4 35% 37%,transparent 37%)}
+.glassRack button{height:201px;display:flex;flex-direction:column;align-items:center;justify-content:end;background:linear-gradient(transparent 76%,#f0ae62 76% 82%,#aa6037 82%);border-radius:0;padding:0 0 7px}
+.glassRack svg{width:132px;height:144px;filter:drop-shadow(0 4px 2px #66331150)}
+.glassRack span,.glassRack b{background:#fff9dc;border:3px solid #b47642;border-radius:40px;padding:2px 20px;font-size:27px}
+.glassRack b{font-size:52px;color:#658829;margin-bottom:20px}
+.glassRack .ripe span{background:#e2fc92;color:#416418}
+.glassTools{font-size:27px;font-weight:bold}

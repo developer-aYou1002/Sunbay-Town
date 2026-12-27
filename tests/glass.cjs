@@ -30,7 +30,23 @@ const [engine='chromium',out]=process.argv.slice(2);
   await map('glass');await tap('buildGlass');await snap('built');
   assert.equal((await state()).coins,8);
   await resume();await map('glass');await snap('inside');
-  await tap('leaveGlass');assert.deepEqual(errors,[]);
+  await tap('pot-0','bloom-1','pot-1','bloom-2','pot-2');await snap('growing');
+  const first=(await state()).garden;assert.equal(first.gifts,0);
+  await tap('leaveGlass');await resume();await map('glass');
+  assert.deepEqual((await state()).garden,first);
+  if(process.env.REAL_FLOWERS)await page.waitForTimeout(15500);
+  else await page.evaluate(()=>{const start=Date.now();Date.now=()=>start+16000});
+  await tap('pot-0');assert.deepEqual((await state()).garden.stems,[1,0,0]);
+  await page.evaluate(()=>{const start=Date.now();Date.now=()=>start+92000});
+  await page.waitForSelector('#pot-1.ripe');await snap('ripe');await tap('pot-1','pot-2');
+  assert.deepEqual((await state()).garden.stems,[1,1,1]);
+  await tap('leaveGlass');
+  // 补足升级费用，验证在种花卉不受加架影响。
+  await page.evaluate(()=>localStorage.setItem(Farm.key,JSON.stringify({...Farm.state,coins:30})));
+  await resume();await map('glass');await tap('bloom-1','pot-0','addRack','backRack','addRack','buyRack');
+  const rack=await state();assert.equal(rack.coins,8);assert.equal(rack.garden.pots.length,6);
+  await snap('six');await tap('leaveGlass');await resume();assert.deepEqual((await state()).garden,rack.garden);
+  assert.deepEqual(errors,[]);
   console.log('PASS',engine);
  }catch(e){await snap('failure');console.error(errors,await page.locator('#content').innerText());throw e}
  finally{await browser.close()}

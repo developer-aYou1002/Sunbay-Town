@@ -396,6 +396,7 @@
         update();refreshPanel?.();arrival(result.produced);
       }
     }
+    if($('pot-0'))nursery.tick();
     const forecasts=$('content').querySelectorAll('[data-eta]');
     if(forecasts.length){
       const offers=farm.alternatives();
@@ -438,12 +439,10 @@
     const seconds=Math.ceil(left/1000);
     return queued?seconds+'秒入库':seconds+' 秒';
   }
+  const nursery=GlassGarden({farm,art,act,on,modal,close,toast,success});
   function glasshouse(){
     const s=farm.state,g=farm.garden(s);
-    if(g.stage===2){
-      modal('玻璃花房',art('glass','big')+'<strong>花房建好了</strong><p>阳光透过玻璃，花架上有三个空花盆。</p>'+act('leaveGlass','回到小院'));
-      on('leaveGlass',close);return;
-    }
+    if(g.stage===2)return nursery.open();
     const price=g.coupon?0:30;
     modal('玻璃花房',art('glass','big')+'<strong>'+(g.stage?'图纸已备好 · 三盆花架':'花房图纸')+'</strong><p>'+
       (!s.town.bridge?'先给修桥队送一张鸡蛋饼，再去集市花摊领图纸。':!g.stage?'到集市花摊免费领取图纸。':
