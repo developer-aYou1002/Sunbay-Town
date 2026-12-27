@@ -96,3 +96,22 @@ html:not(.quiet) #play.atHome:before,html:not(.quiet) #room{animation:enterParlo
 .floor>.roomActor.cooking{left:32%;bottom:50%}
 .floor>.roomActor.rest{pointer-events:none;transform:rotate(-5deg);bottom:88%}
 .living{z-index:2}
+
+.lampPanel{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;margin:24px}
+.atmosphere{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.atmosphere i{display:block;position:absolute}
+.atmosphere .curtain{top:4%;height:34%;border-top-left-radius:35%;background:repeating-linear-gradient(90deg,#3e6e64,#66968a 18px,#88b4a3 32px,#547d77 54px);border:9px solid #704832;border-bottom:13px double #ffe9b6;border-radius:32% 32% 10% 10%;box-shadow:0 10px 22px #54341d77}
+.atmosphere .lamp{inset:0;background:radial-gradient(ellipse at 35% 5%,#ffeb86a6,transparent 56%),radial-gradient(ellipse at 80% 6%,#ffd26480,transparent 42%);box-shadow:inset 0 19px 28px #ffcf6d}
+.atmosphere .skylight{left:12%;top:-7%;width:28%;height:19%;transform:skewX(-28deg);border:12px ridge #ae7847;background:repeating-linear-gradient(90deg,#b9f2ff 0,#7ccded 22%,#d9faff 22%,#d9faff 25%);box-shadow:0 120px 135px #fff2b8a8}
+.atmosphere .fan{top:13%;right:7%;width:96px;height:96px;background:repeating-conic-gradient(#338489 0 48deg,#e0f4e8 48deg 90deg);border-radius:50%;border:10px ridge #a3ccc4;box-shadow:0 4px 10px #42231580}
+.atmosphere .fan:after{content:'';position:absolute;inset:36%;background:#ebca6c;border-radius:50%}
+@keyframes ventTurn{to{transform:rotate(360deg)}}
+html:not(.quiet) .atmosphere .fan{animation:ventTurn 4s linear infinite}
+
+.atmosphere{width:100%;height:100%}
+.atmosphere .curtain{width:22%;left:23%;box-sizing:border-box}
+.atmosphere .curtain+.curtain{left:56%}
+[data-zone="1"] .atmosphere .curtain{left:33%;width:18%}
+[data-zone="2"] .atmosphere .curtain{left:27%;width:19%}
+[data-zone="3"] .atmosphere .curtain{left:13%;width:82%;border-radius:16px}
+.atmosphere .curtain:after{content:'';position:absolute;inset:68% 0 15%;background:repeating-linear-gradient(45deg,#ffefa5 0 6px,#e4a35e 6px 12px);opacity:.72}

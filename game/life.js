@@ -138,6 +138,40 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
     $('hud').hidden=false;$('toast').hidden=true;scene.exitHouse();update();
   }
   // 坐标跟随家具所在的格子。睡眠和落座只改变当前姿势，离开时即结束。
+  function atmosphere(s,editing){
+    const rank=TownArt.rank('home',s.layout.level),mask=s.life.lighting||0;
+    const options=[[1,'隐私帘',1,'curtain'],[2,'暖灯',4,'lamp'],[4,'天窗',5,'skylight'],[8,'换气',4,'fan']];
+    const layer=document.createElement('div');
+    layer.className='atmosphere';layer.setAttribute('aria-hidden','true');
+    for(const [bit,,level,css] of options)if((mask&bit)&&rank>=level){
+      const effect=document.createElement('i');effect.className=css;layer.append(effect);
+      if(css==='curtain'&&zone===0)layer.append(effect.cloneNode());
+    }
+    $('room').prepend(layer);
+    if(editing)return;
+    const controls=$('room').querySelector('.roomZones');
+    controls.insertAdjacentHTML('beforeend',act('lightSettings','室内设置','cream'));
+    on('lightSettings',()=>{
+      const panel=()=>{
+        const {life}=farm.state;
+        modal('室内设置','<p class="note">'+(rank>3?'图鉴试映 · 仅改变画面，偏好随本档保存':'隐私帘随本档保存。可在建筑图鉴试映四、五级住宅。')+'</p>'+
+          '<div class="lampPanel">'+options.map(([bit,label,level])=>{
+            const on=rank>=level&&((life.lighting||0)&bit);
+            return act('device-'+bit,label+' · '+(rank<level?level+'级':on?'开':'关'),on?'primary':'sub');
+          }).join('')+'</div>'+row(act('indoorDone','返回房间')));
+        for(const [bit,,level] of options){
+          const b=$('device-'+bit);b.disabled=rank<level;
+          b.setAttribute('aria-pressed',String(!!((life.lighting||0)&bit)&&rank>=level));
+          on(b.id,()=>{
+            if(rank<level||!success(farm.lights(life.revision,bit)))return;
+            room();panel();
+          });
+        }
+        on('indoorDone',close);
+      };
+      panel();
+    });
+  }
   function dailyRoom(s,zone,offset){
     const floor=$('room').querySelector('.floor'),actor=floor.querySelector('.roomActor');
     const seat=[0,3].map(i=>s.life.room[i]-offset).find(n=>n>=0&&n<10);
@@ -245,6 +279,7 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
       }).join('')+(editing&&source!==-1?act('storePiece','收回','sub'):'')+'</div>';
     $('room').classList.toggle('editing',editing);scene.icons($('room'));
     TownOutfits.show($('room').querySelector('.roomActor'),s.hero,farm.outfit(s));
+    atmosphere(s,editing);
     if(!editing)dailyRoom(s,zone,offset);
     on('leaveRoom',back);
     farm.rooms.forEach(([name,level],i)=>{

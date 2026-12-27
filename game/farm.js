@@ -485,7 +485,8 @@
     const l=s.life;
     if(l&&has(l,'turns')&&(!Array.isArray(l.turns)||l.turns.length!==12||
       !l.turns.every((v,i)=>[0,1,2].includes(v)&&(!v||((i<6||has(l,'other'))&&owned(l,i%6))))))return false;
-    if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'turns')?['turns']:[]),...(l&&has(l,'other')?['other','active']:[])])
+    if(l&&has(l,'lighting')&&(!count(l.lighting)||l.lighting>15))return false;
+    if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'lighting')?['lighting']:[]),...(l&&has(l,'turns')?['turns']:[]),...(l&&has(l,'other')?['other','active']:[])])
         || (has(l,'other')&&(s.layout.level<2||![1,2].includes(l.active)||!Array.isArray(l.other)||l.other.length!==6
           ||new Set(l.other.filter(n=>n!==-1)).size!==l.other.filter(n=>n!==-1).length
           ||!l.other.every((n,i)=>n===-1||(openSpot(s,n)&&owned(l,i))))) || !count(l.revision) || !sameKeys(l.friends,people)
@@ -1385,6 +1386,12 @@
     const next = { ...s, coins: s.coins - cost, plots, unlocks: { ...s.unlocks, orders: true } };
     return change({ ...next, order: s.order || nextOrder(next) });
   }
+  // 仅按档记录室内表现偏好，图鉴试映不参与能力或收益。
+  function lights(s,now,revision,bit){
+    const life=s.life;
+    if(life.revision!==revision||![1,2,4,8].includes(bit))return reject('请重新打开室内设置');
+    return change({...s,life:{...life,revision:revision+1,lighting:(life.lighting||0)^bit}});
+  }
   function swapRooms(s,now,revision){
     const life=s.life;
     if(s.layout.level<2||life.revision!==revision)return reject('请重新打开客厅');
@@ -1405,7 +1412,7 @@
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
-    rooms:freeze(rooms),swapRooms:revision=>transact(swapRooms,revision),
+    lights:(rev,bit)=>transact(lights,rev,bit),rooms:freeze(rooms),swapRooms:revision=>transact(swapRooms,revision),
     furnish:(revision,index,place,angle)=>transact(furnish,revision,index,place,angle),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     avenue,operate:(id,stamp)=>transact(operate,id,stamp),
