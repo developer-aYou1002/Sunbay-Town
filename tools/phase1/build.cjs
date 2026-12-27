@@ -22,3 +22,6 @@ for(const f of ['motion.html','motion.js'])fs.copyFileSync(path.join(__dirname,f
 const atlas=fs.readFileSync(path.join(game,'assets/boy-daily.png')).toString('base64');
 const tailor=fs.readFileSync(path.join(game,'outfits.js'),'utf8');
 fs.writeFileSync(path.join(out,'outfits.js'),tailor+"\nconst boySheet='data:image/png;base64,"+atlas+"';");
+for(const f of ['regions.html','regions.js'])fs.copyFileSync(path.join(__dirname,f),path.join(out,f));
+fs.copyFileSync(path.join(game,'assets/fair.png'),path.join(out,'fair.png'));
+fs.copyFileSync(path.join(game,'assets/square.png'),path.join(out,'square.png'));
