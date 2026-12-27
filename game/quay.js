@@ -331,7 +331,7 @@
       c.drawImage(hero,520-w/2,251,w,200);
       flowerBasket(c,520,494,3,.78);
     }
-    return {souvenir,abroad,riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
+    return {postcard:park.postcard,souvenir,abroad,riverside,bridgeLabel,labels,parade,market,depart,enter,leave,inside,crossing,hit,visit,center,actor:()=>visitor?.inspect()};
   }
   window.Quay={frames,quay};
 })();

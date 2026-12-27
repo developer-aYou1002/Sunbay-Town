@@ -921,5 +921,5 @@
     faceCamera:()=>{farmer.pose();dirty=true;},
     poseAt:id=>farmer.go(H.entry(Farm.state.layout,id)),
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
-    souvenir:c=>quay.souvenir(c),travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
+    stationPhoto:c=>quay.postcard(c),souvenir:c=>quay.souvenir(c),travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
 })();

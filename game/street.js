@@ -25,6 +25,7 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
   }
   function hint(s){
     const a=street(s);
+    if(a.readyAt&&a.readyAt<=Date.now())return '春芽温室 · 小麦成熟了，点温室收麦';
     return '繁荣 '+prosperity(s)+' / 13　'+(a.stage===6?'轻轨送货 · 温室供电':goal(s)[0]);
   }
   function show(title,body,buttons){
@@ -35,6 +36,10 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
     show(title,'<div class="quayStory">'+art(image)+'<div>'+html+'</div></div>',
       act('streetBack',cancel,'sub')+act('streetGo',label));
     on('streetBack',back);on('streetGo',go);
+  }
+  function extra(id,label,fn){
+    byId('panel').querySelector('.actions').insertAdjacentHTML('afterbegin',act(id,label,'sub'));
+    on(id,fn);
   }
   function book(){
     const s=farm.state,{stage}=street(s);
@@ -74,6 +79,18 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
       note((a.stage===6?'向阳电站供电':'日光育苗')+' · 新一盘 '+seconds+' 秒'),
       left?'还需 '+left+' 秒':a.readyAt?'收麦 × 4':'免费育苗',
       ()=>submit(s,a.readyAt?'reap':'sow',a.readyAt?'小麦 +4 · 已入库':seconds+' 秒后回温室收麦'),close,'回街上');
+    const next=farm.avenue(s).next;
+    if(a.readyAt&&!next)extra('trayNext',left?'加一盘候补':'收麦并再育',()=>submit(s,left?'queueTray':'again',left?'候补已排好，到点自动接续':'小麦 +4 · 新盘已播'));
+    if(next){
+      const caption=byId('panel').querySelector('.note');
+      const countdown=()=>{
+        if(!caption.isConnected)return;
+        const seconds=Math.ceil((next-Date.now())/1000);
+        caption.textContent=seconds>0?'第二盘还需 '+seconds+' 秒 · 首盘可以单独收取':'两盘已成熟 · 分两次收麦';
+        if(seconds>0)setTimeout(countdown,500);
+      };
+      countdown();
+    }
     if(left){
       const button=byId('streetGo');
       button.disabled=true;
@@ -89,13 +106,14 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
   }
   function depot(){
     const s=farm.state,a=street(s);
-    const routes=['grain','fresh','snack'].map(id=>{
+    const pin=farm.avenue(s).route;
+    const routes=['grain','fresh','snack'].sort((x,y)=>Number(y===pin)-Number(x===pin)).map(id=>{
       const {item,qty,name}=services[id];
       const n=s.inventory[item],held=s.order?.items[item]||0;
       const status=n<qty?'<span class="warn">还缺 '+(qty-n)+' 份</span>':
         n-qty<held?'<span class="warn">含订单备货</span>':'直售 '+farm.quote(s,item,qty)+' 金币';
-      return '<div class="line">'+art(item)+'<div class="summary">'+name+' · '+farm.goods[item].name+' × '+qty+
-        '<small>库存 '+n+'　'+status+'</small></div>'+
+      return '<div class="line">'+art(item)+'<div class="summary">'+(id===pin?'★ ':'')+name+' · '+farm.goods[item].name+' × '+qty+
+        '<small>'+(n>=qty?'发后余 '+(n-qty):'库存 '+n)+'　'+status+'</small></div>'+
         '<span class="good">+'+freight(s,id)+' 金币</span>'+act('route-'+id,'看运单')+'</div>';
     }).join('');
     show('跨镇货栈 · 已发 '+a.shipments+' 单',routes,
@@ -111,15 +129,15 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
     const reserve=held&&n-qty<held;
     const image=cargo?(a.stage>=5?'tram':'depot'):coach?'tourists':'cafe';
     const title=cargo?'晴湾镇 → '+name:coach?'晴湾客运站':'面包商街';
-    const desc=cargo?(a.stage>=5?'轻轨快运 · 已含加价 6 金币':'公路货运 · 通车后每单多 6 金币'):
-      coach?'迎接第 '+(a.trips+1)+' 班赏花客，送他们一束花。':'给街角面包房送麦，已送 '+a.supplied+' 趟。';
+    const desc=id==='pastry'?'橱窗烘焙 · 面粉来自水磨坊。':cargo?(a.stage>=5?'轻轨快运 · 已含加价 6 金币':'公路货运 · 通车后每单多 6 金币'):
+      coach?(a.trips?'老朋友回访 · ':'')+'迎接第 '+(a.trips+1)+' 班赏花客，送他们一束花。':'给街角面包房送麦，已送 '+a.supplied+' 趟。';
     const planted=s.plots.some(p=>p?.crop==='cosmos');
     const [help,go]=item==='cosmos'&&!farm.packets(s)&&!planted?
-      ['去花摊',fair(shop)]:item==='wheat'?['去温室',()=>open('nursery')]:
+      ['去花摊',fair(shop)]:item==='flour'?['回院磨粉',()=>{travel('');workshop('mill')}]:item==='wheat'?['去温室',()=>open('nursery')]:
       [item==='fish'?'回院河钓':item==='pancake'?'回院烙饼':planted?'回院收花':'回院种花',()=>{
         travel('');if(item==='pancake')workshop('stove');
       }];
-    const action=cargo?(reserve?'发货':'确认发货'):coach?'接待旅客':'送麦';
+    const action=cargo?(reserve?'发货':'确认发货'):coach?'接待旅客':id==='pastry'?'送面粉':'送麦';
     const gain=cargo?'第 '+(a.shipments+1)+' 单已送达'+name:coach?'旅客到站了！':'面包房收到了小麦';
     card(title,image,'<strong>'+farm.goods[item].name+' × '+qty+'　+'+pay+' 金币</strong>'+
       '<p>'+desc+'</p>'+bill(art(item)+'库存 '+n+'　'+art('coin')+'余额 '+s.coins)+
@@ -128,6 +146,23 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
         note('交付后库存 '+(n-qty)+'，余额 '+(s.coins+pay)+' 金币。')),
       lack?help:reserve?'仍要'+action:action,lack?go:()=>submit(s,id,gain+'　+'+pay+' 金币'),
       cargo?depot:close,reserve&&!lack?'留给订单':cargo?'返回货栈':'再想想');
+    if(cargo)extra('pinRoute',farm.avenue(s).route===id?'取消常用':'设为常用',()=>{
+      if(success(farm.operate('pin-'+id,receipt(s))))depot();
+    });
+    if(id==='supply'){
+      const batches=Math.min(5,Math.floor((n-held)/2));
+      if(batches>=2)extra('supplyAll','送 '+batches*2+' 麦 +'+batches*9,()=>{
+        card('面包商街 · 合并送麦','cafe','<strong>'+batches+' 趟 · +'+batches*9+' 金币</strong>'+
+          bill('小麦 '+n+' → '+(n-batches*2))+note('已为街坊留出 '+held+' 份。'),
+          '确认送麦',()=>submit(s,'batchSupply','送麦 +'+batches*9+' 金币'),()=>service(s,id),'返回');
+      });
+      if(a.supplied)extra('pastry','面粉单',()=>service(s,'pastry'));
+    }
+    if(coach&&a.trips)extra('postcard','纪念照',()=>{
+      modal('晴湾站 · 第 '+a.trips+' 班','<canvas id="stationPic" width="860" height="440" style="width:100%"></canvas>'+act('toCoach','返回车站'));
+      byId('panel').classList.add('wide');
+      scene.stationPhoto(byId('stationPic').getContext('2d'));on('toCoach',()=>service(s,id));
+    });
     refresh(()=>service(farm.state,id));
   }
   function open(id){
@@ -138,9 +173,18 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
     if(id==='depot')return depot();
     if(id==='coach'||id==='cafe')return service(s,id==='coach'?'welcome':'supply');
     const rail=id==='tram';
+    const supply=['grain','fresh','snack'].map(key=>{
+      const {item,qty}=services[key],lack=qty-s.inventory[item];
+      return farm.goods[item].name+(lack>0?'缺 '+lack:'充足');
+    }).join(' · ');
     card(projects[i].name,id,'<strong>'+(rail?'晴湾线 · 已通车':'向阳电站 · 供电中')+'</strong><p>'+
-      projects[i].benefit+'</p>'+note(rail?'公路客车仍在钟楼旁接待赏花客。':'已经播下的麦苗按原时间成熟。'),
+      projects[i].benefit+'</p>'+note(rail?supply:'下盘 6 秒。选一座工坊，新任务缩短 1 秒，再点取消。'),
       rail?'去货栈':'去温室',()=>open(rail?'depot':'nursery'),close,'回街上');
+    if(!rail)for(const [k,label] of [['stove','灶台'],['mill','磨坊']]){
+      extra('grid-'+k,(farm.avenue(s).power===k?'✓ ':'')+label,()=>{
+        if(success(farm.operate('grid-'+k,receipt(s))))open('solar');
+      });
+    }
   }
   return {book,hint,open};
 };

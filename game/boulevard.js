@@ -11,10 +11,10 @@
   const sites=[
     {id:'nursery',x:349,y:490,w:271},
     {id:'cafe',x:759,y:493,w:269},
-    {id:'coach',x:1220,y:479,w:314},
-    {id:'depot',x:1133,y:784,w:226},
+    {id:'coach',x:1220,y:479,w:354},
+    {id:'depot',x:1133,y:784,w:269},
     {id:'tram',x:563,y:243,w:248},
-    {id:'solar',x:492,y:787,w:223}
+    {id:'solar',x:492,y:787,w:251}
   ];
   const spawn={x:217,y:579};
   function park({sprite,shade,glint,sign,images,oval,reduced,pathStone}){
@@ -30,7 +30,7 @@
       const paths=YardPaths.yard(platform,blocks,822,spawn);
       const hero=Farm.state.hero;
       const farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,spawn,reduced,images.back);
-      farmer.go({x:551,y:604});
+      farmer.go({x:662,y:622});
       return farmer;
     }
     function center(id){
@@ -39,7 +39,7 @@
     }
     function hit(p){
       const {stage,trips}=Farm.street(Farm.state);
-      if(stage>=5&&Math.abs(train-p.x)<124&&p.y>66&&p.y<192)return 'tram';
+      if(stage>=5&&(Math.abs(train-p.x)<124||Farm.street(Farm.state).shipments>1&&Math.abs(train+226-p.x)<112)&&p.y>66&&p.y<192)return 'tram';
       if(stage>=3&&Math.abs(p.x-1412)<82&&p.y>360&&p.y<512)return 'coach';
       if(trips&&Math.abs(p.x-guestX)<52&&p.y>418&&p.y<552)return 'coach';
       return sites.find(({x,y,w,id},i)=>Math.abs(p.x-x)<Math.max(w*.51,145)
@@ -52,6 +52,52 @@
         else if(site.y>600)farmer.go({x:site.x+177,y:769});
         else farmer.go({x:site.x+(id==='coach'?-164:-182),y:603});
       }else if(p.x>160&&p.x<1510&&p.y>250&&p.y<835)farmer.go({...p,y:Math.max(560,Math.min(p.y,818))});
+    }
+    function trim(c,x,y,w,h,fill){
+      c.save();c.translate(x,y);c.lineWidth=2.7;c.strokeStyle='#8b4a25';
+      c.fillStyle=fill;c.beginPath();c.roundRect(-w/2,-h,w,h,Math.min(6,h/2));c.fill();c.stroke();
+      c.fillStyle='#fff6bd88';c.fillRect(3-w/2,2-h,w-6,3);c.restore();
+    }
+    function frontage(c,id,x,y){
+      c.save();c.translate(x,y);
+      const beds=(xs,key)=>xs.forEach(u=>sprite(c,key,u,0,69));
+      if(id==='coach'){
+        for(const u of [-87,87]){
+          trim(c,u,-8,10,64,'#ffca6e');sprite(c,'gateLight',u,-37,59);
+        }
+        trim(c,0,-63,198,15,'#238f8d');
+        for(let j=-4;j<=4;j++)trim(c,j*21,-58,21,11,j%2?'#fff0c5':'#53c8ab');
+        beds([-131,131],'pink');
+      }else if(id==='nursery'){
+        for(const side of [-1,1]){
+          trim(c,side*94,-2,79,24,'#ce7545');
+          for(let j=-1;j<=1;j++)sprite(c,'wheatRipe',side*94+j*20,-15,38);
+        }
+      }else if(id==='solar'){
+        trim(c,110,-11,12,115,'#f2b457');trim(c,110,-110,30,35,'#ffdd76');
+        trim(c,110,-143,38,9,'#548c91');glint(c,110,-128,12);
+        beds([-109,106],'daisy');
+      }else if(id==='depot'){
+        trim(c,0,3,254,17,'#bf774a');
+        for(const [u,v] of [[-90,-12],[-52,-12],[-70,-45],[94,-12]]){
+          trim(c,u,v,37,33,'#e89752');trim(c,u,v,8,33,'#ffda87');
+        }
+      }else{
+        for(const u of [-103,104]){
+          sprite(c,'flowers',u,-3,81);trim(c,u,1,62,15,'#e18652');
+        }
+        if(Farm.street(Farm.state).supplied) sprite(c,'flour',76,-15,55);
+      }
+      c.restore();
+    }
+    function postcard(c){
+      c.drawImage(images.meadow,484,120,860,440,0,0,860,440);
+      sprite(c,'coach',442,356,383);frontage(c,'coach',442,356);
+      sprite(c,'shuttle',670,390,213);sprite(c,'tourists',349,421,150);
+      const cv=document.createElement('canvas'),s=Farm.state;
+      TownOutfits.show(cv,s.hero,Farm.outfit(s));
+      const w=178*cv.width/cv.height;c.drawImage(cv,464-w/2,243,w,178);
+      for(const u of [150,730])sprite(c,'gateLight',u,375,117);
     }
     function rails(c,t,left,right){
       c.fillStyle='#94724a';c.fillRect(left,165,right-left,30);
@@ -75,6 +121,11 @@
       const ease=v=>v*v*(3-2*v);
       train=u<.32?right+148-(right+148-980)*ease(u/.32):
         u<.68?980:980-(1128-left)*ease((u-.68)/.32);
+      for(let u=72;u<1650;u+=82)oval(c,u,193,5,5,'#fff1a8');
+      if(Farm.street(Farm.state).shipments>1){
+        sprite(c,'tram',train+226,194,221);
+        sprite(c,'pink',train+221,178,45);
+      }
       shade(c,train,188,116,12);sprite(c,'tram',train,194,244);
       glint(c,train-111,164,10);
     }
@@ -111,12 +162,13 @@
         // 横向电板和低围栏比图宽矮，脚底尚未进入屋顶轮廓时保留完整画面。
         const [, ,sw,sh]=frames[id];
         const roof=i<a.stage?w*sh/sw:122;
-        if(pos.y<y-25&&pos.y>y-roof+8&&Math.abs(pos.x-x)<w*.54)c.globalAlpha=.42;
+        if(pos.y<y-25&&pos.y>y-roof+37&&Math.abs(pos.x-x)<w*.54)c.globalAlpha=.42;
         if(i<a.stage){
           const age=reduced?1:Math.min(1,(t-began)/850);
           const rise=i===a.stage-1?1+.11*Math.sin(age*Math.PI*2)*(1-age):1;
           shade(c,x,y-27,w*.54,w*.15);
           sprite(c,id,x,y,w*rise);
+          frontage(c,id,x,y);
           if(id==='coach'){
             shade(c,1414,484,76,18);sprite(c,'shuttle',1414,496,151);
           }
@@ -156,7 +208,7 @@
         sign(c,x,y+(id==='tram'?0:25),label);
       });
     }
-    return {enter,draw,labels,center,hit,visit};
+    return {postcard,enter,draw,labels,center,hit,visit};
   }
   window.Boulevard={frames,park};
 })();

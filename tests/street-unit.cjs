@@ -113,3 +113,21 @@ test('首盘八秒，未供电的后续麦苗十二秒。收麦失败不能跳�
   env.now++;run('reap');run('sow');
   assert.equal(f.state.street.readyAt-env.now,12000);
 });
+test('WORK-067 候补保留旧时刻，切换供电不重排，常用线路和合并供货不重放',()=>{
+  const {f,env,run,doIt,open}=fixture();
+  unlock(f,run);run('fresh');run('tram');run('sow');
+  const first=f.state.street.readyAt;
+  run('queueTray');run('solar');
+  assert.equal(f.state.street.readyAt,first);
+  assert.equal(f.state.avenue.next,first+12000);
+  assert.equal(doIt('queueTray').ok,false);
+  run('grid-stove');const end=f.finish(f.state.workshops.stove[0]);
+  run('grid-mill');assert.equal(f.finish(f.state.workshops.stove[0]),end);
+  env.now=first;run('reap');assert.equal(f.state.street.readyAt,first+12000);
+  env.now+=12000;run('again');assert.equal(f.state.street.readyAt,env.now+6000);
+  run('pin-snack');assert.equal(ok(open().load()).avenue.route,'snack');
+  const before=f.state,stamp=f.receipt(before);
+  run('batchSupply');assert.equal(f.state.coins,before.coins+45);
+  assert.equal(doIt('batchSupply',stamp).ok,false);
+  assert.equal(f.prosperity(f.state),13);
+});

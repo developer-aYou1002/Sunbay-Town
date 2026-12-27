@@ -196,7 +196,7 @@
   }
   // 未建造用 null，已建造用按开始时间排列的队列。只存配方名，退料和产出由配方表决定。
   const duration = item => recipes[item].seconds * 1000;
-  const finish = job => job.start + duration(job.item);
+  const finish = job => job.start + duration(job.item) - (job.green?1000:0);
   // 厨房成长按需写入。早期主线没有此字段，原库存按普通品质计算。
   const initialKitchen = freeze({milled:0, good:0, perfect:0, love:0, breed:'', growth:0,
     coopLevel:1, breakfast:0, stall:false, sold:0});
@@ -268,7 +268,7 @@
       const queue=s.workshops.mill.slice();
       if(queue.length+3>slots(s,id)||inventory.wheat<3+w.mix)return reject('需要三个空位和 '+(3+w.mix)+' 份小麦');
       inventory.wheat-=3+w.mix;
-      for(let i=0;i<3;i++)queue.push({id:next.nextJob++,item:i<w.mix?'flour':'feed',start:queue.length?finish(queue.at(-1)):now});
+      for(let i=0;i<3;i++)queue.push({...gridPower(s,'mill'),id:next.nextJob++,item:i<w.mix?'flour':'feed',start:queue.length?finish(queue.at(-1)):now});
       next.workshops={...s.workshops,mill:queue};
     }else if(id==='coop'&&level===3&&action==='collect'){
       if(!inventory.feed)return reject('需要一份饲料');
@@ -383,6 +383,7 @@
       (Array.isArray(jobs) && jobs.length <= slots(s,id) && jobs.every((job, i) => {
         const graded=job?.item==='pancake' && has(job,'grade');
         const keys=['id','item','start'];
+        if(job?.green===true&&street(s).stage===6&&id!=='coop')keys.push('green');
         if(graded){
           if(![0,1,2].includes(job.grade))return false;
           keys.push('grade');
@@ -560,6 +561,7 @@
     {id:'solar',name:'向阳电站',need:12,cost:10,benefit:'太阳能为温室供电。新一盘麦苗只需 6 秒，夜雨天也能用。'}
   ]);
   const services=freeze({
+    pastry:{name:'面粉橱窗',item:'flour',qty:1,pay:12,at:2},
     supply:{name:'面包房',item:'wheat',qty:2,pay:9,at:2},
     welcome:{name:'赏花客运',item:'cosmos',qty:1,pay:14,at:3},
     grain:{name:'松林镇',item:'wheat',qty:4,pay:16,at:4},
@@ -573,9 +575,18 @@
     return 2*bridge+vendor+fountain+baker+stage+Number(trips>0)+Number(shipments>0);
   };
   const nurseryTime=s=>street(s).stage>=6?6:street(s).trays?12:8;
+  const avenue=s=>s.avenue||{rev:0,next:0,route:'',power:''};
+  const gridPower=(s,id)=>avenue(s).power===id?{green:true}:{};
+  function validAvenue(s){
+    const v=s.avenue,a=street(s);
+    return sameKeys(v,['rev','next','route','power'])&&count(v.rev)&&v.rev>0&&a.stage>0&&
+      count(v.next)&&(!v.next||a.readyAt>0&&[6000,12000].includes(v.next-a.readyAt))&&
+      (v.route===''||a.stage>=4&&['grain','fresh','snack'].includes(v.route))&&
+      (v.power===''||a.stage===6&&['mill','stove'].includes(v.power));
+  }
   const receipt=s=>{
     const {stage,readyAt,trays,supplied,trips,shipments}=street(s);
-    return stage+Number(!!readyAt)+2*trays+supplied+trips+shipments;
+    return avenue(s).rev+stage+Number(!!readyAt)+2*trays+supplied+trips+shipments;
   };
   const freight=(s,id)=>services[id].pay+(services[id].at===4&&street(s).stage>=5?6:0);
   function validStreet(s){
@@ -593,26 +604,41 @@
     if(!s.town.bridge)return reject('请先修桥开集。');
     if(stamp!==receipt(s))return reject('这张凭单已失效，请重新查看。');
     const a={...street(s)},plan=projects[a.stage],inventory={...s.inventory};
+    const v={...avenue(s)};
     let coins=s.coins;
-    if(plan && id===plan.id){
+    if(id==='queueTray'&&a.readyAt&&!v.next){
+      v.next=a.readyAt+(a.stage===6?6000:12000);
+      v.rev++;
+    }else if(a.stage>=4&&['pin-grain','pin-fresh','pin-snack'].includes(id)){
+      v.route=v.route===id.slice(4)?'':id.slice(4);v.rev++;
+    }else if(a.stage===6&&['grid-mill','grid-stove'].includes(id)){
+      v.power=v.power===id.slice(5)?'':id.slice(5);v.rev++;
+    }else if(id==='batchSupply'&&a.stage>=2){
+      const n=Math.min(5,Math.floor((inventory.wheat-(s.order?.items.wheat||0))/2));
+      if(n<2)return reject('留足街坊备货后，不够两趟。');
+      a.supplied+=n;inventory.wheat-=n*2;coins+=n*9;
+    }else if(plan && id===plan.id){
       if(prosperity(s)<plan.need)return reject('繁荣度不足，先完成站前街的目标。');
       if(coins<plan.cost)return reject('还差 '+(plan.cost-coins)+' 金币。');
       coins-=plan.cost;
       a.stage++;
     }else if(id==='sow'&&a.stage&&!a.readyAt){
       a.readyAt=now+nurseryTime(s)*1000;
-    }else if(id==='reap'&&a.readyAt&&a.readyAt<=now){
-      a.readyAt=0;a.trays++;inventory.wheat+=4;
+    }else if((id==='reap'||id==='again')&&a.readyAt&&a.readyAt<=now){
+      if(id==='again'&&v.next)return reject('已有候补盘。');
+      a.trays++;inventory.wheat+=4;
+      a.readyAt=v.next||(id==='again'?now+(a.stage===6?6000:12000):0);
+      if(v.next){v.next=0;v.rev++}
     }else if(typeof id==='string'&&has(services,id)){
       const {item,qty,at}=services[id];
-      if(a.stage<at)return reject('请先建好对应的设施。');
+      if(a.stage<at||id==='pastry'&&!a.supplied)return reject('请先建好对应的设施。');
       if(inventory[item]<qty)return reject('还缺 '+(qty-inventory[item])+' 份'+goods[item].name+'。');
       inventory[item]-=qty;coins+=freight(s,id);
-      if(id==='supply')a.supplied++;
+      if(id==='supply'||id==='pastry')a.supplied++;
       else if(id==='welcome')a.trips++;
       else a.shipments++;
     }else return reject('请检查设施进度或温室的收获时间。');
-    return change({...s,street:a,coins,inventory});
+    return change({...s,street:a,coins,inventory,...(v.rev?{avenue:v}:{})});
   }
 
   // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
@@ -760,7 +786,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair','square'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair','square','avenue'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -789,6 +815,7 @@
     if(has(s,'style')&&!validStyle(s))return false;
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
     if(has(s,'pet')&&(!s.town.bridge||!validPet(s.pet)))return false;
+    if(has(s,'avenue')&&!validAvenue(s))return false;
     if(has(s,'square')&&!validSquare(s))return false;
     if(has(s,'flowerFair')&&(s.garden?.stage!==2||!validFair(s.flowerFair)))return false;
     return validOrder(s, source);
@@ -1072,7 +1099,7 @@
     const queue=jobs.slice();
     for(let n=0;n<qty;n++){
       const start=queue.length?finish(queue.at(-1)):now;
-      const job={id:s.nextJob+n,item,start};
+      const job={id:s.nextJob+n,item,start,...gridPower(s,station)};
       if(item==='pancake'){
         job.grade=round.grade;
         if(round.grade===2)job.double=true;
@@ -1337,7 +1364,7 @@
     swapRooms:revision=>transact(swapRooms,revision),
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
-    operate:(id,stamp)=>transact(operate,id,stamp),
+    avenue,operate:(id,stamp)=>transact(operate,id,stamp),
     flowers:(...args)=>transact(flowers,...args),flowerTime,fairPhase,
     garden,blooms,ripens,bouquets,made,gardening:(rev,...args)=>transact(gardening,rev,...args),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
