@@ -374,8 +374,16 @@
     if(!s)return null;
     return screen(s.built?{x:s.x,y:s.base-s.size*.43}:marker(s));
   }
+  const deliveries=new Map();
+  function delivered(items){
+    for(const item of items){
+      const station=Farm.recipes[item]?.station;
+      if(station)deliveries.set(station,{item,until:performance.now()+9000});
+    }
+    dirty=true;
+  }
   function showLabel(s){
-    return !s.built||game.edit()||!document.getElementById('hud').classList.contains('compact')
+    return deliveries.get(s.id)?.until>performance.now()||!s.built||game.edit()||!document.getElementById('hud').classList.contains('compact')
       ||Farm.state.workshops[s.id]?.length||s.id==='glass'&&Farm.state.garden?.pots?.some(p=>p&&Farm.ripens(p)<=Date.now());
   }
   // The same bottom edge orders scenery and resolves overlapping click targets.
@@ -509,6 +517,9 @@
       const left=Math.max(0,Farm.finish(job)-Date.now());
       c.fillText(Math.ceil(left/1000)+' 秒',23,0);
       c.fillStyle='#80bd1f';c.fillRect(-57,19,114*clamp(1-left/(1000*Farm.recipes[job.item].seconds),0,1),6);
+    }else if(deliveries.get(id)?.until>performance.now()){
+      sprite(c,deliveries.get(id).item,-49,21,43,43);
+      c.fillStyle='#245831';c.fillText('已入库',20,1);
     }else if(id==='glass'&&Farm.garden(Farm.state).pots.some(p=>p&&Farm.ripens(p)<=Date.now())){
       c.fillText('鲜花可采',0,1);
     }else c.fillText(name,0,1);
@@ -993,11 +1004,11 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
+    deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,motion,quality,icons,show,reset,frameFields,cancel,celebrate,preview,center:i=>screen(tile(i)),
+  window.Qingwan=Object.freeze({init,motion,quality,icons,show,delivered,reset,frameFields,cancel,celebrate,preview,center:i=>screen(tile(i)),
     portrait:(cv,id,n)=>{
       cv.width=cv.height=360;const c=cv.getContext('2d');
       const [,,w,h,size]=ProductionArt.frames[id][n-1],k=340/Math.max(size,size*h/w);

@@ -102,7 +102,7 @@
       if(paint)cmd.cells=[];
       else if(old)Object.assign(cmd,old);
       if(kind==='place'&&!old&&l.court&&(id==='well'||id==='pavilion'))Object.assign(cmd,id==='well'?{x:280,y:610}:{x:1380,y:1240});
-      draft={cmd,quote:{},old,view:Qingwan.camera()};
+      draft={cmd,quote:{},history:[],old,view:Qingwan.camera()};
       if(kind==='upgrade'){
         const row=document.createElement('div');row.id='compareHome';
         row.innerHTML=art('house'+H.look(l))+'<span>›</span>'+art('house'+(l.level+1))+
@@ -115,7 +115,7 @@
       $('applyEdit').textContent=({upgrade:'确认升级',expand:'确认扩地',paint:id==='erase'?'确认收回':'确认铺设',place:old?'确认搬迁':'确认购买'})[kind];
       $('survey').hidden=kind!=='place';
       $('survey').textContent='五级规划';
-      $('undoEdit').textContent=paint?'撤一格':'回原址';
+      $('undoEdit').textContent=paint?'撤一格':'撤一步';
       $('undoEdit').hidden=!paint&&!(kind==='place'&&old);
       refresh();
     }
@@ -144,7 +144,7 @@
         $('quote').textContent=(kind==='paint'?cmd.cells.length+' 格 · ':'')+amount+' · 余 '+(Farm.state.coins-cost);
       }
       $('applyEdit').disabled=blank||!!quote.error;
-      $('undoEdit').disabled=kind==='place'?blank:!cmd.cells?.length;
+      $('undoEdit').disabled=kind==='place'?!draft.history.length:!cmd.cells?.length;
     }
     function handle(p){
       const c=draft.cmd;
@@ -159,7 +159,11 @@
       }
       if(c.kind==='place'&&Number.isFinite(c.x)&&Math.abs(p.x-c.x)<H.catalogue[c.id].size*.48
          &&p.y<c.y+H.catalogue[c.id].r&&p.y>c.y-H.catalogue[c.id].size*.63)
-        return {x:p.x-c.x,y:p.y-c.y};
+        return {x:p.x-c.x,y:p.y-c.y,origin:{x:c.x,y:c.y},rollback(){
+          if(draft?.cmd!==c||!this.recorded)return;
+          draft.history.pop();
+          Object.assign(c,this.origin);this.recorded=false;refresh();
+        }};
     }
     function place(p,offset){
       const cmd=draft.cmd;
@@ -182,7 +186,14 @@
         if(i>=0)cmd.cells.splice(i,1);
         else cmd.cells.push(cell);
       }else if(cmd.kind==='place'){
-        Object.assign(cmd,H.snap(cmd.id,offset?{x:p.x-offset.x,y:p.y-offset.y}:p));
+        const to=H.snap(cmd.id,offset?{x:p.x-offset.x,y:p.y-offset.y}:p);
+        if(cmd.x===to.x&&cmd.y===to.y)return;
+        if(draft.old&&(!offset||!offset.recorded)){
+          if(draft.history.length>=64)draft.history.shift();
+          draft.history.push({x:cmd.x,y:cmd.y});
+          if(offset)offset.recorded=true;
+        }
+        Object.assign(cmd,to);
       }
       refresh();
     }
@@ -201,7 +212,7 @@
     $('cancelEdit').onclick=cancel;
     $('visit').onclick=()=>focus(south?{x:836,y:470}:{x:836,y:H.limit(Farm.state.layout)-85});
     $('undoEdit').onclick=()=>{
-      if(draft.cmd.kind==='place'){Object.assign(draft.cmd,draft.old);focus(draft.old)}
+      if(draft.cmd.kind==='place'){const prev=draft.history.pop();Object.assign(draft.cmd,prev);focus(prev)}
       else draft.cmd.cells.pop();
       refresh();
     };

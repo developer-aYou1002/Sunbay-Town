@@ -32,7 +32,8 @@
   };
   function locals(s,market){
     const {phase}=Farm.sky(),home=s.layout.sites.home;
-    const porch=[home.x+127,home.y+108];
+    // 紧凑旧院的入口在右下角，木匠站到门阶另一侧，留出通行触点。
+    const porch=[home.x+(s.layout.court?127:-127),home.y+108];
     const yard=[porch,[1158,289],[1034,317],porch];
     return (market?['vendor','baker']:['carpenter']).filter(id=>Farm.met(s,id)).map(id=>{
       const [x,y]=market?spots[id][phase]:yard[phase];

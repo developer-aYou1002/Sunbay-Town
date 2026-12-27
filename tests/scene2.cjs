@@ -118,6 +118,57 @@ const url=require('node:url').pathToFileURL(require('./target.cjs').entry('main'
    }
  }
  console.log('089 PASS');
+ await tap('settings','lite','quiet','resume');
+ for(const court of [true,false]){
+   const s=structuredClone(mature);
+   if(!court)s.layout=await p.evaluate(()=>Homestead.initial());
+   await p.evaluate(x=>localStorage.setItem(Farm.key,JSON.stringify(x)),s);
+   await resume();
+   if(court){
+     await tap('design','design-home');await point(520,490);await point(810,622);
+     assert.ok(await p.locator('#applyEdit').isDisabled());
+     await tap('undoEdit');assert.ok(await p.locator('#applyEdit').isEnabled());
+     await tap('cancelEdit');assert.deepEqual((await read()).layout,s.layout);
+     await tap('design','design-home');await point(520,490);await point(810,622);
+     await tap('undoEdit','applyEdit');
+   }
+   const layout=(await read()).layout;
+   if(court)assert.equal(layout.sites.home.x,520);
+   if(!court){
+     // 旧小院雨夜，木匠与门阶都应该能单独点击。
+     await p.evaluate(()=>{window.realNow=Date.now;Date.now=()=>Math.floor(realNow()/600000)*600000+230000});
+     await point(293,328);await p.locator('#talk').waitFor();await tap('close');
+     await snap('night-porch');
+   }
+   const door=await p.evaluate(()=>Homestead.entry(Farm.state.layout,'home'));
+   await p.evaluate(()=>Qingwan.reset());
+   await point(door.x,door.y);await at(door.x,door.y);
+   if(!court)await p.evaluate(()=>{Date.now=window.realNow});
+   const a=await p.evaluate(()=>Qingwan.center(0));
+   await p.touchscreen.tap(a.x,a.y);
+   assert.equal((await read()).inventory.wheat,11);
+   await visit('mill');await tap('make-flour','startGame');
+   for(let i=1;i<=12;i++)await tap('quarter-'+i%4);
+   await tap('finishGame','close');
+   await p.waitForFunction(()=>!Farm.state.workshops.mill.length,null,{timeout:16000});
+   assert.ok((await read()).inventory.flour>0);
+   await snap(court?'lite-wide':'lite-old');
+   await point(door.x,door.y);await at(door.x,door.y);
+   await resume();
+   assert.deepEqual((await read()).layout,layout);
+   assert.equal((await read()).plots[0],null);
+ }
+ const batch=require('./baseline.cjs').sample(fresh,'transit',Date.now());
+ await p.evaluate(x=>localStorage.setItem(Farm.key,JSON.stringify(x)),batch);
+ const t=batch.workshops.mill[0].start;
+ await p.reload();await p.evaluate(time=>{Date.now=()=>time},t);await tap('continueFarm');
+ for(const delta of [6200,12200]){
+   await p.evaluate(time=>{Date.now=()=>time},t+delta);
+   await p.waitForFunction(n=>Farm.state.workshops.mill.length===n,delta===6200?1:0);
+   await snap('queue-'+delta);
+ }
+ assert.equal((await read()).inventory.flour,batch.inventory.flour+2);
+ console.log('090 PASS');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
