@@ -31,6 +31,7 @@
       cleanup();game?.abort();ui.back();
     }
     function cleanup(){
+      if(item==="egg")DistrictArt.feeding=false;
       cancelAnimationFrame(frame);
       controller?.abort();
     }
@@ -68,6 +69,7 @@
         $('leaveGame').onclick=back;$('retrySave').onclick=()=>finish(s);
         return;
       }
+      if(item==='egg')Qingwan.delivered(['egg']);
       SunbayComfort.play(fishing?'water':'done');
       ui.update();
       if(fishing){
@@ -97,6 +99,7 @@
       if(!result.ok){back();ui.toast(result.error);return;}
       ui.update();
       game=result.game;
+      if(item==="egg"&&!practice)DistrictArt.feeding=true;
       controller=new AbortController();
       const listen=(node,type,fn)=>node.addEventListener(type,fn,{signal:controller.signal});
       const stage=fishing?'<canvas id="pool" width="2000" height="832"></canvas>'+button('reel','等鱼咬钩','sub'):

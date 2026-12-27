@@ -59,6 +59,9 @@ const [engine,out]=process.argv.slice(2);
  await seed(offline);await shot('offline-batch');
  assert.equal(JSON.parse(await read()).inventory.flour,2);
  await p.reload();await tap('continueFarm');assert.equal(JSON.parse(await read()).inventory.flour,2);
+ await seed(mature);await tap('focus');await portraits('coop');
+ await visit('coop');await tap('make-egg','startGame','pauseGame','leaveGame');
+ assert.equal(JSON.parse(await read()).inventory.feed,4);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

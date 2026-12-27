@@ -71,5 +71,5 @@ window.ProductionArt=(()=>{
     if(id==='coop'){c.translate(-a,-b);flock(c,t,n-1,still)}
     c.restore();
   }
-  return {frames,draw};
+  return {frames,draw,bird};
 })();

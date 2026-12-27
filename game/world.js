@@ -162,6 +162,10 @@
     buildings=H.sites(layout,occupied).filter(s=>s.id!=='glass'||garden.stage).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
       if(s.id==='home'){DistrictArt.home(s,layout);continue}
+      if(s.built&&s.id==='coop'){
+        s.rank=TownArt.rank(s.id,Farm.tiersOf(Farm.state,s.id));
+        s.size=[220,249,279,302,328][s.rank-1];s.height=s.size*.78;continue;
+      }
       if(s.built&&s.id==='mill'){
         s.rank=TownArt.rank(s.id,Farm.tiersOf(Farm.state,s.id));
         s.size=[207,244,280,301,328][s.rank-1];s.height=s.size*[.87,.78,.72,.73,.71][s.rank-1];continue;
@@ -439,7 +443,7 @@
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
     if(id==='home')DistrictArt.drawHome(c,s,t,fade,reduced);
-    else if(id==='mill')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
+    else if(id==='mill'||id==='coop')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
     else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
     else sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
@@ -527,7 +531,7 @@
         const spec={};DistrictArt.home(spec,l,cmd.kind==='upgrade'?l.level+1:photo.rank);
         TownArt.paint(c,id,spec.rank,p.x+spec.offset,p.y+item.r+6,spec.size);
       }
-      else if(id==='mill'&&photo.built)TownArt.paint(c,id,photo.rank,p.x,p.y+item.r,photo.size);
+      else if((id==='mill'||id==='coop')&&photo.built)TownArt.paint(c,id,photo.rank,p.x,p.y+item.r,photo.size);
       else if(ProductionArt.frames[id]){
         ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id)||1,0,true,p.x,p.y+item.r);
         if(id==='stove'&&Farm.kitchen(Farm.state).stall)

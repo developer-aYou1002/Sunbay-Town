@@ -2,7 +2,7 @@
 window.DistrictArt=(()=>{
   const art=TownArt;
   const images={};
-  const atlases=['mill','home'];
+  const atlases=['coop','mill','home'];
   const files=atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp'));
   function init(all){for(const name of files)images[name.slice(0,-5)]=all[name]}
   function band(c,img,lo,hi,alpha){
@@ -94,6 +94,60 @@ window.DistrictArt=(()=>{
       bar(c,-18,-8,10,3,done&&!job?'#84f8a4':'#ffc847');
       if(active)for(let i=0;i<4;i++)oval(c,x+rx+Math.sin(i+t/449)*3,y+ry-8+(i*3+t/65)%11,1,1.5,'#bdfaff');
     }
+  });
+  function fence(c,x,y,X,Y,white){
+    const color=white?'#fff0bf':'#e9a24b';
+    for(const lift of [3,7]){
+      line(c,x,y-lift,X,Y-lift,3,'#9a5b28');
+      line(c,x,y-lift-1,X,Y-lift-1,1.7,color);
+    }
+    for(let i=0;i<=4;i++){
+      const a=x+(X-x)*i/4,b=y+(Y-y)*i/4;
+      bar(c,a-2,b-12,4,13,'#9f5b2d');bar(c,a-1.6,b-12,3,11,color);
+      oval(c,a,b-11,2.1,1.8,'#ffca55');
+    }
+  }
+  art.register('coop',(c,l,t,{job,done,reduced})=>{
+    const img=images['coop'+l],h=120*img.height/img.width;
+    job=job||DistrictArt.feeding;
+    const cut=[.56,.53,.50,.54,.52][l-1],y=-h*(1-cut);
+    // 截止到原画的房体底缘。整块活动草地和前栏独立，旧图中的鸡群和投影都不参与绘制。
+    oval(c,0,-22,57,23,'#85572d');oval(c,0,-24,57,23,'#699634');
+    const grass=c.createLinearGradient(0,-39,0,-6);grass.addColorStop(0,'#81ab36');grass.addColorStop(1,'#c1e757');
+    oval(c,0,-25,55,22,grass);
+    for(let i=0;i<56;i++){
+      const a=i*2.4,r=Math.sqrt(i/56);
+      oval(c,52*r*Math.cos(a),-24+19*r*Math.sin(a),1.3,.56,i%2?'#d9f26f':'#70a831');
+    }
+    c.save();c.translate(0,-35-y);band(c,img,0,cut,1);c.restore();
+    bar(c,-39,-36,78,3,'#9c5423');bar(c,-38,-36,76,1.4,'#ffcd7f');
+    for(let i=0;i<3;i++)bar(c,-17-i,-35+i*2,15+i*2,2.5,i%2?'#c67d33':'#ffcd6a');
+    const active=job&&!reduced;
+    if(l>1){fence(c,-54,-23,-35,-36,l>=3);fence(c,54,-23,35,-36,l>=3)}
+    bar(c,-42,-29,12,10,'#a25b2d');oval(c,-36,-29,6.2,2.5,'#713617');
+    oval(c,-36,-29,5,1.9,job?'#ffe677':'#cf953a');
+    for(const j of [-27,-22])bar(c,-42,j,12,1.5,'#59787d');
+    for(let i=0;i<Math.min(l,3);i++){
+      const x=13+i*10;
+      bar(c,x,-42,10,11,'#995128');bar(c,x+1,-41,8,9,'#5b3821');
+      if(job||done)oval(c,x+5,-35,2.5,3.3,'#fff6d7');
+    }
+    if(l>=4)conveyor(c,13,-31,32,t,active);
+    if(l===5)arm(c,26,-32,t,active);
+    if(done){
+      oval(c,1,-10,8,3.6,'#875023');oval(c,1,-11,7,3,'#ffbf69');
+      for(const dx of [-3,2])oval(c,dx,-14,2.6,3.8,'#fff6d9');
+    }
+    const time=reduced?0:t;
+    const birds=Array.from({length:Math.min(l+1,5)},(_,i)=>{
+      const a=time/((job?750:1300)+i*120)+i*1.8;
+      return {i,x:-24+i*12+Math.sin(a)*4,y:-22+Math.cos(a)*4+i%2*6,a}
+    });
+    for(const {i,x,y,a} of birds.sort((a,b)=>a.y-b.y)){
+      oval(c,x,y,5,1.5,'#52422155');c.save();c.translate(x,y);c.scale(.235,.235);
+      ProductionArt.bird(c,0,0,Math.cos(a)>0?1:-1,i>0,Math.max(0,Math.sin(a*4)),reduced?0:Math.sin(a*10),i%2);c.restore();
+    }
+    if(l>=2){fence(c,-54,-23,-14,-5,l>=3);fence(c,54,-23,14,-5,l>=3)}
   });
   return {files,init,home,drawHome};
 })();
