@@ -330,3 +330,13 @@ html,body,main{overflow:clip}
 .supplyList .summary{flex:1;font-size:29px}
 .supplyList .summary small{display:block;font-size:24px}
 .supplyList button{min-width:180px;font-size:27px}
+#plans #compare{width:100%;background:linear-gradient(#ddf4e2,#bee48b);border-radius:16px}
+#plans button{min-height:40px;font-size:16px;padding:5px 9px}
+#plans button[aria-pressed=true]{background:#96d86e;color:#314b21}
+#plans #ranks{display:grid;grid-template-columns:repeat(5,1fr)}
+#panel:has(#plans){width:1280px;padding:65px 46px 28px}
+#plans{display:grid;grid-template-columns:330px 1fr;gap:13px 26px;align-items:center}
+#plans #tabs{grid-row:1/5;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#plans #tabs button,#plans #ranks button{font-size:21px;min-height:49px;white-space:nowrap}
+#plans #note{font-size:23px;min-height:55px}
+#plans .actions button{font-size:24px;padding:9px 26px}
