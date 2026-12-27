@@ -357,3 +357,4 @@ html,body,main{overflow:clip}
 .lab .labBoard button{padding:12px;font-size:28px;min-height:100px}
 .labBoard small{font-size:22px}
 .lab .labBoard button:is(.primary,.cream){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.12}
+.lab:has(.labBoard) .actions button{min-width:105px;white-space:nowrap;padding-inline:24px}

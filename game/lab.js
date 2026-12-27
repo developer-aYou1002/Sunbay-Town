@@ -103,8 +103,13 @@ window.SunbayLab=(()=>{
   }
   function change(l,now,id,cmd){
     const d=l.devices[id];
-    advance(l,l.time+Math.max(0,now-l.wall));
+    if(!l.off)advance(l,l.time+Math.max(0,now-l.wall));
     l.wall=Math.max(l.wall,now);
+    if(cmd==='power'){
+      l.off=!l.off;
+      record(l,id,0,l.off?'断电，冻结剩余时间':'复电，继续原批次');
+    }
+    if(l.off&&cmd!=='stopAll')return '';
     if(cmd==='stopAll'){
       for(const device of Object.values(l.devices))device.run=false;
       record(l,id,0,'全部停机，在途批次保留');
@@ -127,7 +132,7 @@ window.SunbayLab=(()=>{
     for(const [k,max] of [['target',99],['limit',12],['reserve',20]]){
       if(cmd===k+'Up'||cmd===k+'Down')d[k]=Math.max(k==='reserve'?0:1,Math.min(max,d[k]+(cmd===k+'Up'?1:-1)));
     }
-    advance(l,l.time);return '';
+    if(!l.off)advance(l,l.time);return '';
   }
   function open({modal,act,on,toast,close,home=false}){
     let raw,l,id='bench',overview=home;
@@ -152,6 +157,7 @@ window.SunbayLab=(()=>{
     }
     // 倒数不重绘按钮，避免按住时焦点丢失。离开面板后由下一次读档补算。
     function clock(){
+      if(l.off)return;
       const status=document.getElementById('labStatus');
       function refresh(){
         if(!status.isConnected)return;
@@ -170,21 +176,23 @@ window.SunbayLab=(()=>{
       const inventory=goods.map(k=>label(k)+' '+l.stock[k]).join('　');
       const devices=Object.values(l.devices);
       const running=devices.filter(d=>d.run).length,finishing=devices.filter(d=>!d.run&&d.job).length;
-      const status=running?running+' 台已开启，停机后在途批次仍会入库。':
+      const status=l.off?'已断电，离线时间不计入生产。':running?running+' 台已开启，停机后在途批次仍会入库。':
         finishing?finishing+' 台正在收尾，不再自动投料。':'自动化已停，点设备可手动操作。';
       const cards=Object.entries(l.devices).map(([k,d])=>{
-        const state=d.job?(d.run?'生产中':'收尾中'):blocked(l,d,false)||(d.run?'待命':'已暂停');
-        return act('control-'+k,machines[k].name+' · '+label(d.item)+'<br><small>'+state+'</small>',d.job?'primary':'cream');
+        const state=l.off&&d.job?'冻结 · 剩 '+Math.ceil((d.job.due-l.time)/1000)+' 秒':d.job?(d.run?'生产中':'收尾中'):blocked(l,d,false)||(d.run?'待命':'已暂停');
+        return act('control-'+k,machines[k].name+' · '+label(d.item)+'<br><small>'+state+'</small>',d.job&&!l.off?'primary':'cream');
       });
       modal('住宅设备 · 测试档','<div class="lab"><strong>仓库　'+inventory+'</strong>'+
         '<div class="labBoard">'+cards.join('')+'</div><p id="labStatus">'+status+'</p>'+
-        '<div class="actions">'+act('resetLab','重建','small')+act('stopAll','全部停机','sub')+act('step','快进 10 秒','sub')+act('labExit',home?'回房间':'回小院')+'</div></div>');
-      for(const k of Object.keys(machines))on('control-'+k,()=>{id=k;overview=false;dispatch('syncLab')});
-      for(const k of ['step','stopAll'])on(k,()=>dispatch(k));
+        '<div class="actions">'+act('resetLab','重建','small')+act('power',l.off?'复电':'断电试验','sub')+act('stopAll','全部停机','sub')+act('step','+10 秒','sub')+act('labExit',home?'回房间':'回小院')+'</div></div>');
+      for(const k of Object.keys(machines))on('control-'+k,()=>{if(l.off)return toast('请先复电');id=k;overview=false;dispatch('syncLab')});
+      for(const k of ['step','stopAll','power'])on(k,()=>dispatch(k));
+      document.getElementById('step').disabled=!!l.off;
       document.getElementById('stopAll').disabled=!running;
       on('resetLab',start);on('labExit',close);clock();
     }
     function render(){
+      if(l.off)overview=true;
       if(overview)return dashboard();
       const d=l.devices[id],p=products[d.item];
       const reason=d.job?label(d.item)+' · 还需 '+Math.ceil((d.job.due-l.time)/1000)+' 秒':blocked(l,d,false)||'待命';

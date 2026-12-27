@@ -59,5 +59,28 @@ module.exports=async({p,tap,snap,state})=>{
  assert.deepEqual(chain,[true,1,0,0,1,false]);
  await tap('settings','openLab','boardLab','control-bench','run','boardLab','stopAll');await snap('lab-house');
  assert.ok(await p.locator('#stopAll').isDisabled());await tap('labExit');
+ const audit=await p.evaluate(()=>{
+   const {create,change}=SunbayLab,start=Date.UTC(2026,11,27,23,59,58),day=86400000;
+   const l=create(Farm.state,start);
+   const send=(t,k)=>change(l,start+t,'bench',k);
+   send(0,'run');send(2000,'power');send(day*40,'syncLab');
+   const outage=[l.stock.sample,l.stock.part,l.devices.bench.job.due-l.time];
+   send(day*41,'power');send(-day,'syncLab');send(day*41+2999,'syncLab');
+   const early=l.stock.sample;
+   send(day*42,'syncLab');const copy=structuredClone(l);
+   for(let i=0;i<5;i++)send(day*42,'syncLab');
+   const manual=create(Farm.state,start);
+   for(let i=0;i<3;i++)change(manual,start+i*5000,'bench','manual');
+   change(manual,start+15000,'bench','syncLab');
+   return [outage,early,JSON.stringify(copy)===JSON.stringify(l),JSON.stringify(l.stock)===JSON.stringify(manual.stock),
+     l.log.filter(x=>x.serial).map(x=>x.serial),Object.values(l.stock).every(v=>v>=0)];
+ });
+ assert.deepEqual(audit,[[0,6,3000],0,true,true,[3,3,2,2,1,1],true]);
+ await tap('settings','openLab','boardLab','power');
+ const saved=await read();await p.evaluate(()=>window.quota=true);await tap('power');
+ assert.deepEqual(await read(),saved);await p.evaluate(()=>window.quota=false);
+ await tap('labExit','settings','openLab');assert.ok(await p.locator('#step').isDisabled());
+ await snap('lab-off');await tap('power');assert.ok(await p.locator('#stopAll').isVisible());await tap('labExit');
+ assert.deepEqual(await state(),before);
  assert.deepEqual(await state(),before);
 };
