@@ -146,11 +146,10 @@
       if(homeCamera){Object.assign(cam,homeCamera);keepInBounds();}
     }
   }
-  let homeCamera=null,farmer=null,flowers=[],buildings=[],faded=[];
+  let homeCamera=null,farmer=null,buildings=[],faded=[];
   function buildYard(keepPosition=false){
     const {plots,hero,layout,workshops}=Farm.state,n=plots.length;
     const area=H.field(n),paths=H.navigation(layout,workshops,n);
-    flowers=area.flowers;
     buildings=H.sites(layout,workshops).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
       const [,,w,h]=frame(s.art);
@@ -559,7 +558,6 @@
       if(plant) drawCrop(c,plant.crop,x,y,r,Farm.remaining(plant,now),i,t);
       else if(preview) sprite(c,'shoot',x,y+14,r*.94);
     }
-    for(const {x,y,size} of flowers)sprite(c,'daisy',x,y,size);
     const pos=farmer.inspect();
     const dim=(active||hover>=0) && fields.some(p=>Math.abs(p.x-pos.x)<115 && pos.y>p.y && pos.y<p.y+213);
     return dim;

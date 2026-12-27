@@ -50,18 +50,14 @@
     return pos(g.x+2*g.r*(a-b),g.y+g.r*(a+b+1));
   }
   function field(n){
-    const g=grid(n),r=g.r,rows=n>=15?4:3,cols=n>20?6:n>12?5:4;
-    const flowers=Array.from({length:cols*3},(_,i)=>({
-      x:g.x-2*rows*r+2*r*(i+.5)/3-18, y:g.y+rows*r+r*(i+.5)/3+45,size:55+(i*17)%18
-    }));
-    const rim=hull(coords.slice(0,n).flatMap((_,i)=>diamond(tile(i,g),r+23.5))
-      .concat(flowers.map(({x,y})=>pos(x-14,y+8))));
-    return {rim,flowers,spawn:rows===3?pos(377,518):pos(346,527)};
+    const g=grid(n),r=g.r;
+    const rim=hull(coords.slice(0,n).flatMap((_,i)=>diamond(tile(i,g),r+23.5)));
+    return {rim,spawn:n<15?pos(377,518):pos(346,527)};
   }
   // 一次性预留所有扩田阶段，避免布置后开田时压住既有建筑或隔断回家路线。
   const fields=Array.from({length:22},(_,i)=>field(i+3));
   const reserve=hull(fields.flatMap(f=>f.rim));
-  // 屋檐可以盖住田边花带，但要让每一阶段的田心与作物都清晰可见。
+  // 让每一阶段的田心与作物都清晰可见。
   const crops=fields.flatMap((_,i)=>coords.slice(0,3+i).map((_,j)=>tile(j,grid(3+i))));
   const roofRise={home:244,glass:157,mill:141,coop:160,stove:152,pavilion:157,well:107};
   function entry(layout,id){
@@ -98,7 +94,7 @@
        ||l.revision<0||![0,1,2].includes(l.land)||![1,2].includes(l.level)
        ||!keys(l.sites,Object.keys(catalogue))||!Array.isArray(l.tiles)||l.tiles.length>240)
       return '家园布局无效';
-    const occupied=[],doors=[publicSites.bridge.gate,publicSites.mailbox.gate,fields[0].spawn,fields[3].spawn];
+    const occupied=[],doors=[publicSites.bridge.gate,publicSites.mailbox.gate,fields[0].spawn,fields[15-3].spawn];
     function place(p,r,name){
       if(p.x-2*r<48||p.x+2*r>1624||p.y-r<128||p.y+r>land[2])return name+'超出小院边界';
       if(p.y+r>land[l.land])return '请先向南扩地';

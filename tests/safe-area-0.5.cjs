@@ -20,10 +20,10 @@ fs.mkdirSync(output,{recursive:true});
   await page.addInitScript(()=>{Date.now=()=>Number(sessionStorage.getItem('now'))||1798329600000;});
   await page.goto(pathToFileURL(input).href);
   await page.locator('#newFarm').tap();await page.locator('#girl').waitFor();
-  await page.addStyleTag({content:'#play{padding:0 '+side+'px '+bottom+'px}'});
-  await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
   const tap=id=>page.locator('#'+id).tap();
   await tap('girl');await tap('start');await require('./legacy-yard.cjs').resume(page);await page.locator('#tray').waitFor();
+  await page.addStyleTag({content:'#play{padding:0 '+side+'px '+bottom+'px}'});
+  await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
   const check=await page.evaluate(({width,height,side,bottom})=>{
    const ok=['expand','design','warehouse','settings','order','tray','profile','focus'].every(id=>{
     const a=document.getElementById(id).getBoundingClientRect();

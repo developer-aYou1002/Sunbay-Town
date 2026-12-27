@@ -59,7 +59,7 @@ test('扣款只发生一次。重复提交、旧标签页与保存失败时不�
   assert.equal(f.state.coins,12);assert.equal(f.state.layout.tiles.length,0);
   assert.deepEqual(plain(load(store).f.state),plain(f.state));
 });
-test('两个扩地阶段，升级一次，七座建筑与公共地标在 12 至 24 格时都可达',()=>{
+test('两个扩地阶段，升级一次，七座建筑与公共地标在各扩田阶段都可达',()=>{
   const {f,store,doEdit,H}=load(),s=plain(f.state);
   s.coins=150;s.workshops={mill:[],coop:[],stove:[]};
   store.set(f.key,JSON.stringify(s));f.load();
@@ -71,7 +71,7 @@ test('两个扩地阶段，升级一次，七座建筑与公共地标在 12 至 
     const r=doEdit(cmd);assert.ok(r.ok,r.error);
   }
   assert.equal(f.state.coins,40);
-  for(let n=12;n<=24;n++){
+  for(let n=process.env.SUNBAY_VERSION==="main"?3:12;n<=24;n++){
     const {layout,workshops}=f.state,nav=H.navigation(layout,workshops,n),start=H.field(n).spawn;
     for(const id of [...Object.keys(layout.sites),'bridge','mailbox']){
       const dest=H.entry(layout,id),route=nav.path(start,dest);
