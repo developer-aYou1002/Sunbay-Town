@@ -79,6 +79,22 @@ const [engine,out]=process.argv.slice(2);
  for(const k of ['pancake','carrot'])assert.equal(sale.inventory[k],meal.inventory[k]-1);
  await tap('close');await shot('kitchen-sale');
  await p.reload();await tap('continueFarm');assert.equal(JSON.parse(await read()).coins,sale.coins);
+ await tap('warehouse','close');
+ cafe.garden={stage:2,rev:2,coupon:false,pots:[null,null,null],gifts:3,stems:[0,0,0],delivered:0,wraps:[0,0]};
+ await seed(cafe);
+ const stock=JSON.parse(await read()).inventory;
+ for(let i=1;i<=5;i++){
+   await tryOn('glass',i);await tryOn('warehouse',i);
+   await p.evaluate(()=>Qingwan.focus({x:300,y:853},1.26));await p.waitForTimeout(130);await shot('glass-store-'+i);
+ }
+ const store=await p.evaluate(()=>Qingwan.screen({x:164,y:746}));
+ await p.touchscreen.tap(store.x,store.y);
+ assert.match(await p.locator('body').innerText(),/小院仓库/);
+ await tap('close');
+ assert.deepEqual(JSON.parse(await read()).inventory,stock);
+ await visit('glass');await tap('pot-0','bloom-1','pot-1','bloom-2','pot-2','close');
+ assert.equal(JSON.parse(await read()).garden.pots.filter(Boolean).length,3);
+ await shot('irrigation');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

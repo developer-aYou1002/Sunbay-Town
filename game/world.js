@@ -162,6 +162,10 @@
     buildings=H.sites(layout,occupied).filter(s=>s.id!=='glass'||garden.stage).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
       if(s.id==='home'){DistrictArt.home(s,layout);continue}
+      if(s.built&&s.id==='glass'){
+        s.rank=TownArt.rank('glass',Farm.tiersOf(Farm.state,'glass'));
+        s.size=[182,227,282,301,323][s.rank-1];s.height=s.size*.9;continue;
+      }
       if(s.built&&s.id==='coop'){
         s.rank=TownArt.rank(s.id,Farm.tiersOf(Farm.state,s.id));
         s.size=[220,249,279,302,328][s.rank-1];s.height=s.size*.78;continue;
@@ -413,8 +417,16 @@
     }
   }
   const counter=s=>s.size*(s.rank>=4?.68:.58);
+  function storePreview(){
+    const rank=TownArt.rank('warehouse',0);
+    if(!rank||game.edit()||buildings.some(s=>Math.abs(s.x-164)<215&&Math.abs(s.y-752)<192))return null;
+    const size=170+rank*20;
+    return {id:'warehouse',rank,size,x:164,y:752,r:46,base:798,built:true,height:size*.9};
+  }
   function siteAt(p){
     const pos=world(p);
+    const store=storePreview();
+    if(store&&Math.abs(pos.x-store.x)<store.size*.42&&pos.y<store.base&&pos.y>store.base-store.height)return store.id;
     const stove=buildings.find(s=>s.id==='stove');
     if(stove&&Farm.kitchen(Farm.state).stall&&Math.abs(pos.x-stove.x-counter(stove))<73&&
       pos.y<=stove.base+39&&pos.y>stove.base-85)return 'stall';
@@ -452,6 +464,7 @@
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
     if(id==='home')DistrictArt.drawHome(c,s,t,fade,reduced);
+    else if(id==='glass'||id==='warehouse')TownArt.paint(c,id,s.rank,0,0,size,t,{reduced,pots:Farm.garden(Farm.state).pots});
     else if(id==='mill'||id==='coop'||id==='stove')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
     else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
     else sprite(c,s.art,0,0,size);
@@ -540,7 +553,7 @@
         const spec={};DistrictArt.home(spec,l,cmd.kind==='upgrade'?l.level+1:photo.rank);
         TownArt.paint(c,id,spec.rank,p.x+spec.offset,p.y+item.r+6,spec.size);
       }
-      else if((id==='mill'||id==='coop'||id==='stove')&&photo.built){
+      else if((id==='mill'||id==='coop'||id==='stove'||id==='glass')&&photo.built){
         TownArt.paint(c,id,photo.rank,p.x,p.y+item.r,photo.size);
         if(id==='stove'&&Farm.kitchen(Farm.state).stall)
           drawStall(c,0,p.x+counter(photo),p.y+item.r+39);
@@ -604,10 +617,14 @@
       scenery.push(...court.crowns(),{kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});
 
     }
+    const store=storePreview();if(store)scenery.push(store);
     scenery.sort((a,b)=>frontage(a,pos.x)-frontage(b,pos.x));
     for(const s of scenery){
       if(!painted&&frontage(s,pos.x)>pos.y)hero();
-      if(s.kind==='canopy'){crown(c,s,pos);continue}
+      if(s.kind==='canopy'){
+        if(!store||Math.abs(s.x-store.x)>store.size*.55||Math.abs(s.y-store.y)>150)crown(c,s,pos);
+        continue;
+      }
       if(s.kind==='front'){court.front(c);continue}
       if(s.kind==='teaSet'){shade(c,s.x,s.y,93,24);sprite(c,'teaSet',s.x+19,s.y+31,139);continue}
       if(s.kind){
@@ -950,6 +967,7 @@
         if(g.editing)game.place(g.anchor);
         else if(g.plus)game.expand();
         else if(g.site){
+          if(g.site==='warehouse')return game.warehouse();
           if(g.site==='stall'){farmer.go(H.entry(Farm.state.layout,'stove'));return game.breakfast()}
           if(g.site==='well'||g.site==='pavilion')return game.landmark(g.site);
           if(g.site==='home'||Farm.residents[g.site])return game.visit(g.site);

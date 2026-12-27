@@ -3,7 +3,7 @@ window.DistrictArt=(()=>{
   const art=TownArt;
   const images={};
   const atlases=['coop','mill','home'];
-  const files=["bakery.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
+  const files=["bakery.webp","flora.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
   function init(all){Object.assign(images,all);for(const name of files)images[name.slice(0,-5)]=all[name]}
   function band(c,img,lo,hi,alpha){
     const h=120*img.height/img.width;
@@ -174,5 +174,36 @@ window.DistrictArt=(()=>{
       }
     });
   }
+  function frame(c,atlas,[a,b,w,h],size=120){
+    c.drawImage(images[atlas],a,b,w,h,-size/2,-size*h/w,size,size*h/w);
+  }
+  const stores=[[46,76,310,282],[424,27,387,342],[846,3,408,374],[0,427,414,340],[418,397,420,387]];
+  art.register('warehouse',(c,l,t,{reduced})=>{
+    frame(c,'flora',stores[l-1]);
+    if(l<4)return;
+    c.fillStyle='#445764';c.fillRect(-24,-12,48,7);
+    for(let i=0;i<3;i++){
+      const x=((reduced?0:t/140)+16*i)%48-24;
+      c.fillStyle=['#ffa94f','#78ecbd','#7fd8ff'][i];c.fillRect(x,-16,7,8);
+      c.fillStyle='#fff5ad';c.fillRect(x+2,-16,2,5);
+    }
+  });
+  art.register('glass',(c,l,t,{reduced,pots=[]})=>{
+    if(l<=3)frame(c,'production',ProductionArt.frames.glass[l-1]);
+    else frame(c,'flora',l===4?[5,841,410,355]:[419,796,423,416]);
+    if(l>3){
+      c.fillStyle='#258886';c.fillRect(-39,-12,78,7);
+      c.fillStyle='#8cffff';c.fillRect(-39,-11,78,2);
+    }
+    pots.forEach((p,i)=>{
+      const x=16*(i-(pots.length-1)/2);
+      c.fillStyle='#a75439';c.fillRect(x-4,-10,8,7);
+      oval(c,x,-10,6,2,'#ffb97b');
+      if(!p)return;
+      oval(c,x,-14,5,3,'#77ba27');
+      if(Farm.ripens(p)<=Date.now())oval(c,x,-17,4,4,'#ff8293');
+      else if(l>=4)oval(c,x,-24+(reduced?4:t/130%8),1.2,2,'#acfdff');
+    });
+  });
   return {served,files,init,home,drawHome};
 })();
