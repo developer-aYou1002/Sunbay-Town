@@ -200,8 +200,8 @@
       }
     }
     const companion=SunbayPets.companion(paths,reduced);
-    function draw(c,t,{shade,oval,glint,sprite},dim){
-      advance(t);
+    function draw(c,t,{shade,oval,glint,sprite},dim,advanced=false){
+      if(!advanced)advance(t);
       const age=t-arrived,moving=phase==='walk',pivot=!rise && heading!==aim;
       const angle=Math.abs(heading);
       const transition=pivot || phase==='lean'||phase==='bend';
@@ -285,7 +285,7 @@
       c.quadraticCurveTo(x+12,y+4,x,y+6);
       c.quadraticCurveTo(x-11,y+5,x-13,y-4);c.fill();
     }
-    return {go,draw,pose:()=>{look(performance.now(),-1,false);heading=aim},active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
+    return {go,draw,advance,pose:()=>{look(performance.now(),-1,false);heading=aim},active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
   }
   window.TownFarmer=farmer;
 })();

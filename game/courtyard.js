@@ -144,9 +144,12 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
     }
     const walls=Homestead.walls;
     for(const wall of walls.slice(0,2))rail(c,wall);
+    const crowns=[];
     for(const [x,y,w,id] of [[156,410,210,'cherry'],[35,482,164,'apple'],[230,408,120,'hedge'],[1030,482,110,'hedge'],[1160,475,100,'hedge'],[1410,625,122,'hedge'],[1550,620,167,'cherry'],[152,863,160,'orange'],[102,903,125,'hedge'],[118,1200,155,'cherry'],[1200,1410,190,'cherry'],[890,562,173,'orange']]){
       if(Object.values(l.sites).some(p=>p&&Math.abs(p.x-x)<140&&Math.abs(p.y-y)<130))continue;
-      shade(c,x,y-8,w*.5,w*.11);sprite(c,id,x,y,w);
+      shade(c,x,y-8,w*.5,w*.11);
+      if(['apple','cherry','orange'].includes(id))crowns.push({kind:'canopy',art:id,x,y,w});
+      else sprite(c,id,x,y,w);
     }
     for(const [x,y] of [[202,428],[268,411],[118,894],[1430,636],[115,1214],[1565,652],[870,708],[180,569],[914,586]])sprite(c,'daisy',x,y,64);
     for(const wall of walls.slice(2)){
@@ -161,7 +164,7 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
     for(const [x,y] of [[540,835],[710,750]]){
       shade(f,x,y,41,13);sprite(f,'gateLight',x,y+10,78);
     }
-    return {back,front};
+    return {back,front,crowns};
   }
   return {
     back(c,l,mill){
@@ -169,6 +172,7 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
       if(key!==l||stage!==size){layers=render(l,mill);key=l;stage=size}
       c.drawImage(layers.back,0,0);
     },
+    crowns:()=>layers.crowns,
     front(c){c.drawImage(layers.front,0,0)}
   };
 };

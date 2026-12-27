@@ -72,6 +72,24 @@ const url=require('node:url').pathToFileURL(require('./target.cjs').entry('main'
  await visit('mill');await p.locator('#make-flour').waitFor();await tap('close');
  await visit('bridge');await tap('returnYard');await snap('bridge');
  assert.equal((await read()).inventory.wheat,10);console.log('087 PASS');
+ // A second command while walking supersedes the door route without cutting through the house.
+ await p.evaluate(()=>Qingwan.reset());
+ await point(520,655);await point(390,400);
+ const at=async(x,y)=>p.waitForFunction(q=>{
+   const a=Qingwan.actor();
+   // WebKit 将触点截到 CSS 整数像素，需在屏幕上逐轴比较。
+   const target=Qingwan.screen(q),foot=Qingwan.screen(a);
+   return a.phase==='idle'&&Math.max(Math.abs(foot.x-target.x),Math.abs(foot.y-target.y))<=1.05
+ },{x,y},{timeout:18000});
+ await at(390,400);
+ await snap('behind');
+ assert.ok(await p.evaluate(()=>Qingwan.faded().includes('home')&&Qingwan.screen({x:390,y:224}).y>=7));
+ await point(520,655);await at(520,655);await snap('door');
+ assert.ok(await p.evaluate(()=>!Qingwan.faded().includes('home')));
+ await tap('design','design-home');await point(520,490);await tap('applyEdit');
+ assert.equal((await read()).layout.sites.home.x,520);
+ await p.evaluate(()=>Qingwan.poseAt('home'));await at(480,665);
+ console.log('088 PASS');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

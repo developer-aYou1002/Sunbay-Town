@@ -244,7 +244,7 @@
     const left=parseFloat(safe.paddingLeft), top=parseFloat(safe.paddingTop);
     const width=w-left-parseFloat(safe.paddingRight), height=h-top-parseFloat(safe.paddingBottom);
     const s=Math.min(width/1330,height/850);
-    margins={left,right:left+width,bottom:top+height,scale:s};
+    margins={top,left,right:left+width,bottom:top+height,scale:s};
     ui.style.cssText='left:'+left+'px;top:'+top+'px;width:'+width/s+'px;height:'+height/s+'px;transform:scale('+s+')';
     cancel();keepInBounds();
   }
@@ -378,13 +378,35 @@
     return !s.built||game.edit()||!document.getElementById('hud').classList.contains('compact')
       ||Farm.state.workshops[s.id]?.length||s.id==='glass'&&Farm.state.garden?.pots?.some(p=>p&&Farm.ripens(p)<=Date.now());
   }
+  // The same bottom edge orders scenery and resolves overlapping click targets.
+  function frontage(s,x){
+    return s.kind?s.y:s.base-Math.min(s.r,Math.abs(s.x-x)/2);
+  }
+  function houseBands(c,s){
+    const h=s.height,w=s.size;
+    // Source atlas remains intact. Draw each band once behind the walking silhouette.
+    for(const [lo,hi,opacity] of [[-h-16,-h*.45,.26],[-h*.45,-h*.17,.37],[-h*.17,40,.74]]){
+      c.save();c.beginPath();c.rect(-w,lo,w*2,hi-lo);c.clip();
+      c.globalAlpha=opacity;house(c,H.look(Farm.state.layout),0,0);c.restore();
+    }
+  }
+  function crown(c,s,pos){
+    const top=s.y-s.w*1.08,split=s.y-s.w*.18;
+    const hides=pos.y<s.y&&pos.y>top&&Math.abs(pos.x-s.x)<s.w*.48;
+    if(!hides){sprite(c,s.art,s.x,s.y,s.w);return}
+    for(const [a,b,alpha] of [[top-50,split,.29],[split,s.y+4,.85]]){
+      c.save();c.beginPath();c.rect(s.x-s.w,a,2*s.w,b-a);c.clip();c.globalAlpha=alpha;
+      sprite(c,s.art,s.x,s.y,s.w);c.restore();
+    }
+  }
   function siteAt(p){
     const pos=world(p);
     const stove=buildings.find(s=>s.id==='stove');
     if(stove&&Farm.kitchen(Farm.state).stall&&Math.abs(pos.x-stove.x-stove.size*.52)<65&&
       pos.y<=stove.base+28&&pos.y>stove.base-85)return 'stall';
     // 先检查名牌和木牌，再按从前到后的顺序检查实体。
-    for(const s of buildings){
+    const ordered=buildings.slice().sort((a,b)=>frontage(b,pos.x)-frontage(a,pos.x));
+    for(const s of ordered){
       if(Farm.state.layout.court&&screen(s).y>h+20)continue;
       if(!s.built){
         const m=marker(s);
@@ -394,19 +416,16 @@
         if(Math.abs(m.x-pos.x)<89&&Math.abs(m.y-pos.y)<30)return s.id;
       }
     }
-    let best,score=Infinity;
-    for(const s of buildings){
-      if(!s.built||!(s.id==='glass'||H.stations.includes(s.id))||Math.abs(pos.x-s.x)>=s.size*.46||
-         pos.y<s.base-s.height*.94||pos.y>s.base)continue;
-      const d=Math.hypot(pos.x-s.x,pos.y-s.base+s.size*.43);
-      if(d<score){score=d;best=s.id;}
+    for(const s of ordered){
+      if(!s.built)continue;
+      const dx=Math.abs(pos.x-s.x),dy=s.base-pos.y;
+      if(s.id==='home'){
+        if(dx<s.size*.35&&dy< s.height*.86&&dy>35)return s.id;
+      }else if(s.id==='well'||s.id==='pavilion'){
+        if(dx<s.size*.42&&dy>=0&&dy<s.height*(s.id==='well'?.85:.53))return s.id;
+      }else if(dx<s.size*.46&&dy>=0&&dy<=s.height*.94)return s.id;
     }
-    if(best)return best;
-    for(const s of buildings)if((s.id==='well'||s.id==='pavilion')&&Math.abs(pos.x-s.x)<s.size*.42&&pos.y<=s.base&&pos.y>s.base-s.height*(s.id==='well'?.85:.53))return s.id;
-    const host=SunbayDay.hit(pos,false);
-    if(host)return host;
-    const home=buildings.find(s=>s.id==='home');
-    if(Math.abs(pos.x-home.x)<home.size*.35 && pos.y>home.base-home.height*.86 && pos.y<home.base-35)return 'home';
+    return SunbayDay.hit(pos,false);
   }
   const court=SunbayCourt({sprite,shade,oval,offscreen});
   function house(c,level,x,y){
@@ -424,7 +443,8 @@
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
-    if(id==='home')house(c,H.look(Farm.state.layout),0,0);
+    if(id==='home'&&fade===.32)houseBands(c,s);
+    else if(id==='home')house(c,H.look(Farm.state.layout),0,0);
     else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
     else sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
@@ -554,17 +574,21 @@
       oval(c,s.door.x,s.door.y,19,10,'#fdf8b2');
     }
     if(edit?.cmd.kind==='paint'&&edit.cmd.id==='road')previewLayout(c,edit);
+    // 使用本帧足点，避免跨过门槛后下一帧才恢复前檐。
+    farmer.advance(t);
     const dim=field(c,t),pos=farmer.inspect();
     let painted=false;
     faded=[];
-    function hero(){farmer.draw(c,t,{shade,oval,glint,sprite},dim);painted=true;}
+    function hero(){farmer.draw(c,t,{shade,oval,glint,sprite},dim,true);painted=true;}
     const scenery=[...buildings,...l.tiles.filter(p=>p.kind!=='road')].sort((a,b)=>a.y-b.y);
     if(l.court){
-      scenery.push({kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});
-      scenery.sort((a,b)=>a.y-b.y);
+      scenery.push(...court.crowns(),{kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});
+
     }
+    scenery.sort((a,b)=>frontage(a,pos.x)-frontage(b,pos.x));
     for(const s of scenery){
-      if(!painted&&s.y>pos.y)hero();
+      if(!painted&&frontage(s,pos.x)>pos.y)hero();
+      if(s.kind==='canopy'){crown(c,s,pos);continue}
       if(s.kind==='front'){court.front(c);continue}
       if(s.kind==='teaSet'){shade(c,s.x,s.y,93,24);sprite(c,'teaSet',s.x,s.y+23,166);continue}
       if(s.kind){
@@ -572,7 +596,7 @@
       }
       if(!s.built)continue;
       const moving=edit?.cmd.id===s.id;
-      const behind=s.built&&pos.y<=s.y&&Math.abs(pos.x-s.x)<s.size*.49+34&&pos.y>s.base-s.height;
+      const behind=s.built&&pos.y<frontage(s,pos.x)&&Math.abs(pos.x-s.x)<s.size*.49+34&&pos.y>s.base-s.height;
       if(behind)faded.push(s.id);
       drawSite(c,t,s,moving ? .22 : behind ? .32 : 1);
     }
@@ -900,7 +924,14 @@
           game.workshop(g.site);
         }
         else if(g.destination)game.destination(g.destination);
-        else farmer.go(g.anchor);
+        else if(farmer.go(g.anchor)&&Farm.state.layout.court){
+          // 北侧窄路离屏幕上缘很近。只在落点有效且头部会被切掉时留出空间。
+          const head=screen({x:g.anchor.x,y:g.anchor.y-176});
+          if(head.y<margins.top+8){
+            cam.y-=(margins.top+8-head.y)/zoom();
+            keepInBounds();
+          }
+        }
       }
     }else gesture=null;
   }
