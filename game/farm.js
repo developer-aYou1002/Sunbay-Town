@@ -249,6 +249,7 @@
       (w.mix===1||w.mill===3)&&['mill','stove','stall'].every(id=>[1,2,3].includes(w[id])&&
         (w[id]===1||!!(id==='stall'?kitchen(s).stall:s.workshops[id])));
   }
+  const sideBonus=4,platePrice=78;
   const sideOf=now=>Math.floor(sky(now).day/3)%2?'tomato':'carrot';
   function produce(s,now,stamp,id,action,value){
     const old=works(s),level=tiersOf(s,id);
@@ -275,7 +276,7 @@
       inventory.feed--;inventory.egg++;
     }else if(id==='stove'&&level===3&&action==='side'&&value===sideOf(now)){
       if(!inventory.pancake||!inventory[value])return reject('需要一张饼和一份当日蔬菜');
-      next.coins+=quote(s,'pancake',1)+goods[value].price+4;
+      next.coins+=quote(s,'pancake',1)+goods[value].price+sideBonus;
       inventory.pancake--;inventory[value]--;
     }else if(id==='stall'&&level>=2&&['carrot','tomato','plate'].includes(action)&&[1,2,3].includes(value)){
       const plate=action==='plate';
@@ -286,7 +287,7 @@
         if(inventory[veg]<value)return reject('蔬菜不足');
         inventory[veg]-=value;
       }
-      inventory.pancake-=cakes;next.coins+=value*(plate?78:menu[action].price);
+      inventory.pancake-=cakes;next.coins+=value*(plate?platePrice:menu[action].price);
       next.kitchen={...kitchen(s),sold:kitchen(s).sold+value};
     }else return reject('状态已变化，请重新打开。');
     return change(next);
@@ -1361,7 +1362,7 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
-    mixSeed,works,tiersOf,slots,pricesBySite,sideOf,produce:(...args)=>transact(produce,...args),
+    mixSeed,works,tiersOf,slots,pricesBySite,sideOf,sideBonus,platePrice,produce:(...args)=>transact(produce,...args),
     tendRack:(...args)=>transact(tendRack,...args),
     petAction:(...args)=>transact(petAction,...args),
     favorite:(...args)=>transact(favorite,...args),square,district,collection,setSquare:(...args)=>transact(setSquare,...args),

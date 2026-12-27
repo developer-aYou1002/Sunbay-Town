@@ -15,7 +15,7 @@
 .task p{margin-top:7px}
 #panel.options{width:970px}
 .switches{display:flex;gap:18px}
-.switches button{width:265px;border-radius:25px;padding:16px 0;font-size:28px}
+.switches button{width:194px;border-radius:25px;padding:16px 0;font-size:28px}
 .switches b{display:block;font-size:25px;margin-top:6px;color:#99401e}
 .switches [aria-pressed=true] b{color:#3f7511}
 #panel.options .actions button{font-size:29px;min-height:86px;min-width:246px}

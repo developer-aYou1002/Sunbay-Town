@@ -3,11 +3,12 @@ window.SunbayComfort=(()=>{
   'use strict';
   const key='qingwan.preferences',system=matchMedia('(prefers-reduced-motion: reduce)');
   let started=false,context,output;
-  const options={sound:true,quiet:false,tips:true};
+  const options={sound:true,quiet:false,tips:true,lite:false};
   function refresh(){
     const reduced=options.quiet||system.matches;
     document.documentElement.classList.toggle('quiet',reduced);
     window.Qingwan?.motion(reduced);
+    window.Qingwan?.quality(options.lite);
     if(output)output.gain.value=options.sound&&!document.hidden?1:0;
   }
   system.addEventListener('change',refresh);

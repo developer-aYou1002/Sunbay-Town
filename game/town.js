@@ -516,13 +516,19 @@
     if(cmd){
       const lots=farm.cakeLots(s,Math.min(units,v.pancake));
       const enough=v.pancake>=units&&(cmd==='side'?v[veggie]:cmd==='plate'?Math.min(v.carrot,v.tomato):v[cmd])>=(cmd==='side'?1:qty);
-      const gain=cmd==='side'?farm.quote(s,'pancake',1)+farm.goods[veggie].price+4:(cmd==='plate'?78:farm.menu[food].price)*qty;
+      const gain=cmd==='side'?farm.quote(s,'pancake',1)+farm.goods[veggie].price+farm.sideBonus:(cmd==='plate'?farm.platePrice:farm.menu[food].price)*qty;
       extra+='<p>'+pay+' · 用饼 '+units+' 张（普通 '+lots[0]+'、优秀 '+lots[1]+'、完美 '+lots[2]+'）</p>'+
         (enough?act('cash','确认出售　+'+gain+' 金币'):'<b class="warn">食材不足</b>')+
         (s.order?.items.pancake||s.order?.items.carrot||s.order?.items.tomato?'　注意预留订单食材':'');
     }
+    const premium=id==='stall'?farm.platePrice-farm.menu.carrot.price-farm.menu.tomato.price:
+      id==='stove'?farm.sideBonus:0;
+    const comparison=n===2&&premium>0?'<br>'+(id==='stall'?'比两份单点':'比仓库分卖')+'多 '+premium+' 币，'+Math.ceil(cost/premium)+' 份回本':'';
+    const gap=cost-s.coins;
+    const budget=n===3?'':gap>0?'<b class="warn">还差 '+gap+' 金币</b><br>可免费种麦，直售 '+Math.ceil(gap/farm.goods.wheat.price)+' 份补足':
+      '升级后余 '+(-gap)+' 金币<br>'+act('upgradeSite','升到 '+(n+1)+' 级 · '+cost+' 金币');
     const preview=n===3?'': '<div class="upgradeArt"><canvas id="oldSite"></canvas> → <canvas id="newSite"></canvas><span>'+
-      skills[id][n-1]+'<br>现有 '+s.coins+' 金币　'+(s.coins<cost?'<b class="warn">还差 '+(cost-s.coins)+' 金币</b>':act('upgradeSite','升到 '+(n+1)+' 级 · '+cost+' 金币'))+'</span></div>';
+      skills[id][n-1]+comparison+'<br>现有 '+s.coins+' 金币　'+budget+'</span></div>';
     modal(title+' · '+n+' 级',preview+'<div class="stationTools">'+extra+'</div>'+button('returnSite','返回'));
     $('panel').classList.add('wide','facility');
     if(n<3){scene.portrait($('oldSite'),id,n);scene.portrait($('newSite'),id,n+1)}
@@ -849,16 +855,16 @@
   }
   function settings(){
     const {options,forced,toggle}=SunbayComfort;
-    const switches={sound:'操作音效',quiet:'减弱动效',tips:'新手提示'};
+    const switches={sound:'操作音效',quiet:'减弱动效',tips:'新手提示',lite:'省电画质'};
     const buttons=Object.entries(switches).map(([id,name])=>{
       const system=id==='quiet'&&forced,enabled=options[id]||system;
       return '<button class="cream" id="'+id+'" aria-pressed="'+enabled+'" '+(system?'disabled':'')+'>'+name+
         '<b>'+(system?'系统已开启':enabled?'已开启':'已关闭')+'</b></button>';
     }).join('');
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
-      '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
+      '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.7 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.8 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);

@@ -208,8 +208,13 @@
     gesture?.handle?.rollback?.();
     pointers.clear();gesture=null;hover=-1;dirty=true;lastTick=-1;
   }
+  let lite=false;
+  function quality(value){
+    if(value===lite)return;
+    lite=value;resize();dirty=true;
+  }
   function resize(){
-    w=innerWidth;h=innerHeight;pixel=Math.min(2,devicePixelRatio||1);
+    w=innerWidth;h=innerHeight;pixel=Math.min(lite?1:2,devicePixelRatio||1);
     canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
     base=Math.min(w/1560,h/915);
     // 只在视口变化时确定地形范围。拉到最远也不越界，平移时河岸与庭院一同移动。
@@ -691,6 +696,8 @@
     if(!ready || document.hidden) return;
     const now=Math.floor(Date.now()/250);
     if(playing && now!==lastTick){game.tick();lastTick=now;if(reduced)dirty=true;}
+    // 保持真实时间结算，触摸和过桥优先刷新。
+    if(lite&&!dirty&&playing&&!quay.crossing()&&t-lastFrame<33)return;
     // 存档簿和小游戏覆盖画面时，降低背后地图的刷新频率。计时与入库不受影响。
     if(!dirty && playing && !quay.crossing() && game.blocked() && t-lastFrame<200)return;
     if(!dirty && !quay.crossing() && (reduced||!playing||(!farmer.active() && !quay.inside() && t-lastFrame<40))) return;
@@ -872,7 +879,7 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    // 部分 WebView 会拒绝同时预解码全部大图。分批等待 load，
+    // 部分 WebView 会拒绝同时预解码全部大图。最多并发六个 load，
     // 让内核按绘制需要解码，避免把尚未用到的场景一起驻留在内存。
     const names=['square','spring','production','flock','court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
     const status=document.querySelector('#loading span');
@@ -886,7 +893,11 @@
       img.onerror=()=>reject(new Error('无法载入 '+name));
       img.src='assets/'+name+'.png';
     });
-    for(let i=0;i<names.length;i+=6)await Promise.all(names.slice(i,i+6).map(load));
+    let next=0;
+    async function worker(){
+      while(next<names.length)await load(names[next++]);
+    }
+    await Promise.all(Array.from({length:6},worker));
     TownOutfits.init(images);
     document.addEventListener('pointerdown',begin,true);
     // 触屏在 pointerup 打开面板后可能把兼容鼠标点击发给刚出现的按钮或遮罩。
@@ -910,7 +921,7 @@
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,motion,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
+  window.Qingwan=Object.freeze({init,motion,quality,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
     portrait:(cv,id,n)=>{
       cv.width=cv.height=360;const c=cv.getContext('2d');
       const [,,w,h,size]=ProductionArt.frames[id][n-1],k=340/Math.max(size,size*h/w);
