@@ -208,6 +208,29 @@
     if(cost>state.coins)return fail('还差 '+(cost-state.coins)+' 金币');
     return {layout:next,cost};
   }
-  window.Homestead=Object.freeze({initial,check,plan,entry,sites,field:area,spacious,tiers,price,limit,look,walls,coords,grid,tile,land,
+  // 五级地基预留只参与选址提示，不能用未来边界否决已经有效的存档。
+  const market=[
+    {id:'stall',x:435,y:471,width:335,r:103},
+    {id:'lodging',x:1224,y:395,width:332,r:104},
+    {id:'fountain',x:835,y:468,width:255,r:78},
+    {id:'return',x:239,y:710,width:245}
+  ];
+  function survey(layout,cmd){
+    const l=cmd&&Number.isFinite(cmd.x)?{...layout,sites:{...layout.sites,[cmd.id]:pos(cmd.x,cmd.y)}}:layout;
+    const lots=sites(l,{}).map(s=>{
+      const reserve=s.r+({home:16,mill:11,coop:12,stove:9,glass:11}[s.id]||0);
+      return {...s,reserve,foot:diamond(s,s.r),outline:diamond(s,reserve),activity:diamond(s.door,14)};
+    });
+    const fields=l.court?wide.at(-1).rim:reserve;
+    for(const a of lots){
+      const other=lots.find(b=>b!==a&&(distance(a,b)<a.reserve+b.reserve||distance(a,b.door)<a.reserve+12));
+      a.conflict=other?other.name:overlaps(a.outline,fields)?'扩田区':
+        overlaps(a.outline,bridge)||fixed.some(f=>overlaps(a.outline,f))?'公共区':
+        a.x-2*a.reserve<48||a.x+2*a.reserve>1624||a.y+a.reserve>limit(l)||a.y-a.reserve<128?'地界':
+        l.tiles.some(t=>distance(t,a)<a.reserve+28)?'装饰':'';
+    }
+    return {lots,fields,bank,bridge,market};
+  }
+  window.Homestead=Object.freeze({survey,market,initial,check,plan,entry,sites,field:area,spacious,tiers,price,limit,look,walls,coords,grid,tile,land,
     landCost,upgradeCost,catalogue,decor,publicSites,stations,snap,navigation,reserve,bridge,fixed,distance});
 })();

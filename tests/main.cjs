@@ -39,7 +39,7 @@ function run(name, ...params) {
   }
   fs.writeFileSync(path.join(out,'main.json'),JSON.stringify(report,null,2)+'\n');
 }
-run('unit','--test','tests/replay.cjs','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs','tests/life-unit.cjs','tests/street-unit.cjs','tests/festival-unit.cjs');
+run('unit','--test','tests/land.cjs','tests/replay.cjs','tests/farm-unit.cjs','tests/order-unit-0.4.cjs','tests/yard-unit-0.5.cjs','tests/main-save.cjs','tests/bridge-unit.cjs','tests/kitchen-unit.cjs','tests/life-unit.cjs','tests/street-unit.cjs','tests/festival-unit.cjs');
 if (mode!=='unit' && engine!=='webkit') {
   run('mobile-yard','mobile-yard','--check');
   run('title','title-screen','chromium');
@@ -65,6 +65,7 @@ if (mode==='full') {
 }
 if(mode!=='unit'){
   for(const browser of engine==='both'?(mode==='full'?['chromium','webkit']:['chromium']):[engine]){
+    run('scene2-'+browser,'scene2',browser);
     run('supply-'+browser,'supply',browser);
     run('bloom-'+browser,'bloom',browser);
     run('balance-'+browser,'balance',browser);

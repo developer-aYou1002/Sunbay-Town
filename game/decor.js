@@ -113,7 +113,10 @@
       focus(target);
       $('tool').textContent=names[id].name;
       $('applyEdit').textContent=({upgrade:'确认升级',expand:'确认扩地',paint:id==='erase'?'确认收回':'确认铺设',place:old?'确认搬迁':'确认购买'})[kind];
-      $('undoEdit').hidden=!paint;
+      $('survey').hidden=kind!=='place';
+      $('survey').textContent='五级规划';
+      $('undoEdit').textContent=paint?'撤一格':'回原址';
+      $('undoEdit').hidden=!paint&&!(kind==='place'&&old);
       refresh();
     }
     function focus(p){
@@ -128,7 +131,10 @@
       const quote=draft.quote=blank?{}:H.plan(Farm.state,cmd);
       const help=kind==='place'?'点空地选址，拖建筑微调，圆点是入口':kind==='paint'?
         (cmd.cells.length?(id==='erase'?'拖已选格连收，拖空地平移':'拖已选格连铺，拖空地平移'):'点格子选起点，拖空地平移'):kind==='expand'?'浅绿区域是新增土地，可摆放建筑和花路':'保留家具和原址，旧外观随时换回';
-      $('advice').textContent=quote.error||help;
+      draft.map=draft.survey?H.survey(Farm.state.layout,cmd):null;
+      const plot=draft.map?.lots.find(p=>p.id===id);
+      const note=plot?.conflict?'五级预留与'+plot.conflict+'相交': '虚线为五级地界，圆点为入口';
+      $('advice').textContent=quote.error||(draft.survey?note:help);
       $('guidance').classList.toggle('invalid',!!quote.error);
       const cost=quote.cost??(kind==='place'?(old?0:H.catalogue[id].cost):kind==='expand'?H.landCost[Farm.state.layout.land]:
         kind==='upgrade'?H.price(Farm.state.layout):(H.decor[id]?.cost||0)*cmd.cells.length);
@@ -138,7 +144,7 @@
         $('quote').textContent=(kind==='paint'?cmd.cells.length+' 格 · ':'')+amount+' · 余 '+(Farm.state.coins-cost);
       }
       $('applyEdit').disabled=blank||!!quote.error;
-      $('undoEdit').disabled=!cmd.cells?.length;
+      $('undoEdit').disabled=kind==='place'?blank:!cmd.cells?.length;
     }
     function handle(p){
       const c=draft.cmd;
@@ -187,9 +193,18 @@
       const view=draft.view;
       finish();Qingwan.focus(view,view.z);
     }
+    $('survey').onclick=()=>{
+      draft.survey=!draft.survey;
+      $('survey').textContent=draft.survey?'关闭规划':'五级规划';
+      refresh();Qingwan.cancel();
+    };
     $('cancelEdit').onclick=cancel;
     $('visit').onclick=()=>focus(south?{x:836,y:470}:{x:836,y:H.limit(Farm.state.layout)-85});
-    $('undoEdit').onclick=()=>{draft.cmd.cells.pop();refresh();};
+    $('undoEdit').onclick=()=>{
+      if(draft.cmd.kind==='place'){Object.assign(draft.cmd,draft.old);focus(draft.old)}
+      else draft.cmd.cells.pop();
+      refresh();
+    };
     $('applyEdit').onclick=()=>{
       if(!draft||$('applyEdit').disabled)return;
       const {cmd,quote}=draft;

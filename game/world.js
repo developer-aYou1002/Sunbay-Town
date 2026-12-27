@@ -308,10 +308,10 @@
     }
     c.restore();
   }
-  function colorArea(c,poly,fill,edge){
+  function colorArea(c,poly,fill,edge,solid=false){
     c.save();c.beginPath();for(const p of poly)c.lineTo(p.x,p.y);c.closePath();
     c.fillStyle=fill;c.fill();
-    if(edge){c.strokeStyle=edge;c.lineWidth=3;c.setLineDash([10,7]);c.stroke();}
+    if(edge){c.strokeStyle=edge;c.lineWidth=solid?4:3;c.setLineDash(solid?[]:[10,7]);c.stroke();}
     c.restore();
   }
   function plotLand(c,edit){
@@ -337,7 +337,7 @@
     colorArea(c,l.court?H.field(24,l).rim:H.reserve,'#71432840','#fff0a4');
     colorArea(c,H.bridge,'#76361fa6','#fff7db');
     sign(c,1330,257,(Farm.state.town.bridge?'花桥':'旧桥')+' · 固定');
-    if(edit.cmd.kind==='paint'){
+    if(edit.cmd.kind==='paint'||edit.map){
       c.save();c.beginPath();c.rect(48,128,1576,limit-128);c.clip();c.lineWidth=2;c.strokeStyle='#fffece8a';c.beginPath();
       for(let i=-32;i<=32;i++){
         const y=928+56*i;
@@ -565,6 +565,18 @@
     if(!painted)hero();
     if(edit)for(const s of buildings)if((s.id==='glass'||H.stations.includes(s.id))&&s.id!==edit?.cmd.id)drawLabel(c,s);
     if(edit&&edit.cmd.id!=='road')previewLayout(c,edit);
+    if(edit?.map){
+      c.save();
+      for(const lot of edit.map.lots){
+        c.shadowColor='#432808';c.shadowBlur=3;
+        colorArea(c,lot.outline,'#fff9d21a',lot.conflict||lot.id===edit.cmd.id&&edit.quote.error?'#ff4b34':'#fff9d2');
+        c.setLineDash([]);
+        colorArea(c,lot.foot,'#19765618','#17573d',true);
+        oval(c,lot.door.x,lot.door.y,21,12,'#4a2c13');
+        oval(c,lot.door.x,lot.door.y,16,8,'#ffe975');
+      }
+      c.restore();
+    }
     effects(c,t);petals(c,t);
   }
   function drawCrop(c,crop,x,y,r,left,index,t){

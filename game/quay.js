@@ -11,12 +11,7 @@
   };
   frames.cosmosRipe=frames.cosmos;
   const bank={x:1544,y:278};
-  const places=[
-    {id:'stall',x:435,y:471,width:335,r:103},
-    {id:'lodging',x:1224,y:395,width:332,r:104},
-    {id:'fountain',x:835,y:468,width:255,r:78},
-    {id:'return',x:239,y:710,width:245}
-  ];
+  const places=H.market;
   const spawn={x:337,y:645};
   function quay({fitTag,sprite,shade,glint,sign,images,oval,reduced,pathStone}){
     const park=Boulevard.park({sprite,shade,glint,sign,images,oval,reduced,pathStone});
