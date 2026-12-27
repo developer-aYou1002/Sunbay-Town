@@ -108,7 +108,7 @@ window.SunbayMarket=({claims,remember,prepButton,supplyList,openTailor,neighbor,
       travel('');scene.rebuild();scene.focus(s.layout.sites.glass,1.08);
       toast('已定位花房地基 · 点木牌查看建造费用');
     });
-    prepButton();
+    prepButton(()=>supplyList('shop'));
     on('takeHome',()=>travel(''));
   }
   function residents(){
@@ -210,5 +210,5 @@ window.SunbayMarket=({claims,remember,prepButton,supplyList,openTailor,neighbor,
   on('returnYard',()=>travel(''));
   on('replayCart',()=>travel('parade'));
   on('skipCart',()=>travel('market'));
-  return {service:street.service,hud,hint,destination,travel,flowerOrders,book:street.book};
+  return {shop,service:street.service,hud,hint,destination,travel,flowerOrders,book:street.book};
 };

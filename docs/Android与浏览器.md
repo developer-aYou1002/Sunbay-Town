@@ -1,5 +1,7 @@
 # 晴湾小镇 2.0.10 · Android 与浏览器
 
+[3.0.0-alpha.29 内测 · WORK-113](WORK-113.md) · versionCode 10044
+
 [3.0.0-alpha.28 内测 · WORK-112](WORK-112.md) · versionCode 10043
 
 [3.0.0-alpha.27 内测 · WORK-111](WORK-111.md) · versionCode 10042

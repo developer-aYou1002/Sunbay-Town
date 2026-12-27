@@ -26,7 +26,7 @@
   }
   function modal(title,body,closable=true){
     document.querySelector('.kitchenPrize')?.remove();
-    refreshPanel=null;$('panel').className='';
+    refreshPanel=null;delete $('panel').dataset.ticket;$('panel').className='';
     scene.cancel();dialogOpen=true;canClose=closable;$('toast').hidden=true;
     $('heading').textContent=title;$('content').innerHTML=body;
     $('close').hidden=!closable;$('shade').hidden=false;
@@ -174,7 +174,7 @@
   let overwrite=false;
   function title(note=''){
     TownArt.reset();
-    sourceSlip=null;close();farm.leave();overwrite=false;retryAt=Infinity;
+    slipOffsets.clear();sourceSlip=null;close();farm.leave();overwrite=false;retryAt=Infinity;
     $('welcome').hidden=$('hud').hidden=true;
     $('veil').hidden=$('titleMenu').hidden=false;
     say('titleNote',note);scene.show(null);
@@ -266,6 +266,16 @@
   }
   // 备料只做预估。未入库的成品不参与交付，常用路线也不自动占用库存。
   let sourceSlip=null;
+  // 临时视口不进入存档。订单替换可能复用编号，同时校验内容。
+  const slipOffsets=new Map();
+  const ticketKey=()=>JSON.stringify(farm.state?.order??null);
+  function reopenOrder(key){
+    const changed=key!==ticketKey();
+    if(!changed)return order();
+    fieldOrder=null;sourceSlip=null;
+    if(farm.state.order)order();else close();
+    toast('原订单已更新，请核对当前需求',2300);
+  }
   function claims(s,k){
     const main=s.order?.items[k]||0,meal=farm.reserveForCake(s)[k]||0;
     const event=farm.festival(s);
@@ -289,10 +299,12 @@
     if(!ticket)return;
     const mode=scene.abroad()?'street':scene.inside()?'market':'';
     if(mode!==ticket.mode)market.travel(ticket.mode);
-    update();ticket.open();
+    update();
+    if(ticket.key!==undefined)return reopenOrder(ticket.key);
+    ticket.open();
   }
   function remember(open,label,job=null){
-    sourceSlip={open,label,job,mode:scene.abroad()?'street':scene.inside()?'market':''};
+    sourceSlip={open,label,job,key:open===order?ticketKey():undefined,mode:scene.abroad()?'street':scene.inside()?'market':''};
   }
   function source(k){
     const s=farm.state;
@@ -305,10 +317,13 @@
   }
   function supplyList(type='home',id){
     const s=farm.state,svc=type==='cargo'?farm.services[id]:null;
-    const original=svc?()=>market.service(id):type==='stock'?warehouse:type==='work'?()=>workshop(id):order;
-    const label=svc?svc.name:type==='stock'?'仓库':type==='work'?farm.stations[id].name:'街坊订单';
+    const key=type==='home'?ticketKey():type==='cargo'?farm.street(s).stage:'';
+    const scrollKey=[type,id,key].join('|');
+    const original=svc?()=>market.service(id):type==='stock'?warehouse:type==='shop'?market.shop:type==='work'?()=>workshop(id):order;
+    const label=svc?svc.name:type==='stock'?'仓库':type==='shop'?'花种摊':type==='work'?farm.stations[id].name:'街坊订单';
     const need=svc?{[svc.item]:svc.qty}:type==='work'?farm.recipes[id==='coop'?'egg':id==='stove'?'pancake':'flour'].inputs:s.order?.items||{};
     const items=new Set(Object.keys(need));
+    if(type==='shop'){items.clear();items.add('cosmos');}
     if(type==='stock'||type==='home'){
       for(const k of Object.keys(s.inventory))if(claims(s,k).held||claims(s,k).route)items.add(k);
     }
@@ -319,6 +334,9 @@
       const short=Math.max(0,qty-(svc?held.free:type==='work'?Math.max(0,n-held.mainHeld):n));
       const other=held.route&&!svc&&type!=='work'?' · '+held.route.name+'需 '+held.route.qty:'';
       const conflict=svc||type==='work'?short:Math.max(0,held.held+(held.route?.qty||0)-n);
+      if(type==='shop')return '<div class="line">'+art(k)+'<div class="summary">波斯菊 · 花种 '+farm.packets(s)+' 包'+
+        '<small>已收花 '+n+' 束 · 田里 '+wait+' 格</small><small>每包可种一格</small></div>'+
+        act('find-cosmos',farm.packets(s)||wait?'去田里':'选花种','sub')+'</div>';
       return '<div class="line">'+art(k)+'<div class="summary">'+farm.goods[k].name+' · 存 '+n+' · 可用 '+held.free+
         (wait?' · 在途 '+wait:'')+'<small>'+(held.summary||'暂无预留')+other+'</small><small class="'+(conflict||short?'warn':'good')+'">'+
         (svc?'运单需 '+qty+'，留足其他用途后':type==='work'?'本次需 '+qty+'，':'合计')+
@@ -326,15 +344,30 @@
         act('find-'+k,k==='fish'?'去河钓':farm.recipes[k]?'去'+farm.stations[farm.recipes[k].station].name:'去田里','sub')+'</div>';
     }).join('');
     modal(label+' · 备料单','<div class="supplyList">'+rows+'</div>'+
-      '<p class="note">可用量已扣除街坊、制饼与丰收节用量，未扣常用运单。<br>在途尚未入库。小麦免费种，每份可卖 2 金币。</p>'+
+      (type==='shop'?'<p class="note">花种用来播种，成熟后收获波斯菊。<br>温室花种单独计算。</p>':
+        '<p class="note">可用量已扣除街坊、制饼与丰收节用量，未扣常用运单。<br>在途尚未入库。小麦免费种，每份可卖 2 金币。</p>')+
       '<div class="actions">'+act('slipBack','返回','sub')+act('slipWheat','种免费麦','sub')+act('slipStock','去仓库')+'</div>');
     $('panel').classList.add('wide','supplyPanel');
-    refreshPanel=()=>supplyList(type,id);
-    const go=fn=>{remember(original,label,svc);fn()};
-    on('slipBack',original);
+    const list=$('content').querySelector('.supplyList');
+    list.scrollTop=slipOffsets.get(scrollKey)||0;
+    const keep=()=>{
+      if(slipOffsets.size>24)slipOffsets.clear();
+      slipOffsets.set(scrollKey,list.scrollTop);
+    };
+    list.onscroll=keep;
+    refreshPanel=()=>{keep();supplyList(type,id)};
+    const go=fn=>{
+      keep();
+      if(type==='home'&&key!==ticketKey())return reopenOrder(key);
+      remember(original,label,svc);fn();
+    };
+    on('slipBack',()=>{keep();if(type==='home')reopenOrder(key);else original()});
     on('slipWheat',()=>go(()=>source('wheat')));
     on('slipStock',()=>go(warehouse));
-    for(const k of items)on('find-'+k,()=>go(()=>source(k)));
+    for(const k of items)on('find-'+k,()=>{
+      if(type==='shop'&&!farm.packets(farm.state)&&!pending(k,farm.state)){keep();original();return}
+      go(()=>source(k));
+    });
   }
   function order(){
     sourceSlip=null;
@@ -359,6 +392,7 @@
       ' 经验</div><div class="compare">直接出售 '+base+' 金币　交单多赚 '+(o.coins-base)+' 金币</div></div></div>'+
       '<div class="actions">'+swap+(full?act('deliver','交付订单'):'<button class="primary" disabled>备货中</button>')+'</div>');
     $('panel').classList.add('wide','orderSheet');
+    $('panel').dataset.ticket=String(o.id);
     prepButton(()=>supplyList());refreshPanel=order;
     if($('replace'))on('replace',()=>board());
     for(const [k,n] of Object.entries(o.items)){
@@ -973,7 +1007,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.28 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.29 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
