@@ -18,3 +18,12 @@ test('085 旧院和宽庭院从三格到满田均可进门，规划不修改旧�
    assert.equal(JSON.stringify(l),before);
  }
 });
+test('087 台阶、院门、田边、工坊与桥头连接，铺路不穿地基',()=>{
+ for(const l of [H.spacious(),{...H.spacious(),sites:{...H.spacious().sites,home:{x:520,y:490}}}]){
+   const links=H.links(l),paths=H.navigation(l,{});
+   for(const id of ['home','bridge','mill','stove','glass','coop']){
+     assert.deepEqual(links.find(p=>p.id===id).points.at(-1),H.entry(l,id));
+   }
+   for(const {points} of links)for(let i=1;i<points.length;i++)assert.ok(paths.clear(points[i-1],points[i]));
+ }
+});

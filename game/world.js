@@ -542,7 +542,7 @@
   }
   function town(c,t){
     const edit=game.edit(),l=Farm.state.layout;
-    if(l.court)court.back(c,l);
+    if(l.court)court.back(c,l,buildings.find(s=>s.id==='mill'));
     plotLand(c,edit);
     if(!edit&&Farm.state.flowerFair?.won)flowerBasket(c,945,341,3,.86);
     quay.riverside(c,edit);

@@ -209,6 +209,30 @@
     return {layout:next,cost};
   }
   // 五级地基预留只参与选址提示，不能用未来边界否决已经有效的存档。
+  // Centerlines are recomputed only on layout changes. Keep the future field clear too.
+  function links(l){
+    const paths=navigation(l,{}),spawn=area(3,l).spawn;
+    const gate=paths.stand(pos(622,794)),fork=paths.stand(pos(1008,711));
+    const result=[];
+    function connect(id,from,to,r){
+      let route=paths.path(from,to);
+      if(!route)return;
+      result.push({id,points:[from,...route],r});
+    }
+    connect('home',gate,entry(l,'home'),22);
+    connect('gate',gate,spawn,20);
+    connect('main',spawn,fork,29);
+    connect('bridge',fork,entry(l,'bridge'),14);
+    const east=paths.stand(pos(1130,670)),south=paths.stand(pos(442,1000));
+    connect('east',fork,east,20);
+    connect('mill',east,entry(l,'mill'),15);
+    connect('stove',east,entry(l,'stove'),14);
+    connect('south',spawn,south,22);
+    connect('glass',south,entry(l,'glass'),14);
+    connect('coop',south,entry(l,'coop'),13);
+    connect('tea',entry(l,'home'),paths.stand(pos(734,657)),12);
+    return result;
+  }
   const market=[
     {id:'stall',x:435,y:471,width:335,r:103},
     {id:'lodging',x:1224,y:395,width:332,r:104},
@@ -231,6 +255,6 @@
     }
     return {lots,fields,bank,bridge,market};
   }
-  window.Homestead=Object.freeze({survey,market,initial,check,plan,entry,sites,field:area,spacious,tiers,price,limit,look,walls,coords,grid,tile,land,
+  window.Homestead=Object.freeze({links,survey,market,initial,check,plan,entry,sites,field:area,spacious,tiers,price,limit,look,walls,coords,grid,tile,land,
     landCost,upgradeCost,catalogue,decor,publicSites,stations,snap,navigation,reserve,bridge,fixed,distance});
 })();

@@ -1,6 +1,6 @@
 // 庭院静态层按场景缓存。路面跟随门前落脚点，屏幕和触点共用 world 的变换。
 window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
-  let layers,key;
+  let layers,key,stage;
   function rail(c,[x,y,X,Y]){
     const m=Math.ceil(Math.abs(X-x)/22),dx=(X-x)/m,dy=(Y-y)/m;
     c.save();c.lineCap='round';
@@ -24,7 +24,7 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
     for(const [w,col] of [[r+4,'#7b833d66'],[r+2,'#ad8046'],[r,'#d2a267']]){
       c.fillStyle=col;c.beginPath();c.roundRect(-5,-w,len+10,w*2,9);c.fill();
     }
-    const rows=r>30?5:3,h=r*2/rows;
+    const rows=r>25?5:r<17?2:3,h=r*2/rows;
     for(let j=0;j<rows;j++)for(let i=0;i<=steps;i++){
       const x0=(i-(j%2)*.5)*len/steps,u=Math.max(0,x0),v=Math.min(len,x0+len/steps),b=-r+j*h;
       if(u>=v)continue;
@@ -36,19 +36,119 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
     }
     c.restore();
   }
-  function render(l){
-    const back=offscreen(1660,1430),front=offscreen(1050,858),c=back.getContext('2d'),f=front.getContext('2d');
+  function stream(c,mill){
+    if(!mill?.built)return;
+    const x=mill.x+mill.size*.32,y=mill.base-mill.size*.25;
+    const channel=new Path2D();
+    channel.moveTo(1495,316);
+    channel.bezierCurveTo(1572,438,Math.min(x+176,1594),y-32,x,y);
+    c.save();c.lineCap='round';
+    for(const [w,color] of [[64,'#5a71374f'],[55,'#936944'],[48,'#dfbd81'],[39,'#308e8e'],[32,'#62c8ba']]){
+      c.strokeStyle=color;c.lineWidth=w;c.stroke(channel);
+    }
+    // Vary the length and depth of the ripples instead of painting a center stripe.
+    for(const [dy,dash] of [[-10,[32,36,9,47]],[7,[12,68,23,44]]]){
+      c.save();c.translate(0,dy);c.setLineDash(dash);c.strokeStyle='#bbfff0a6';c.lineWidth=2;c.stroke(channel);c.restore();
+    }
+    const bx=Math.min(x+176,1594);
+    for(let i=1;i<18;i++){
+      const t=i/19,u=1-t,a=u*u*u*1495+3*u*u*t*1572+3*u*t*t*bx+t*t*t*x;
+      const b=u*u*u*316+3*u*u*t*438+3*u*t*t*(y-32)+t*t*t*y;
+      const side=i%3?-1:1,dx=3*u*u*77+6*u*t*(bx-1572)+3*t*t*(x-bx),dy=3*u*u*122+6*u*t*(y-470)+3*t*t*32;
+      const k=side*26/Math.max(1,Math.hypot(dx,dy)),X=a+k*dy,Y=b-k*dx;
+      oval(c,X,Y,11,7,'#725e3d');oval(c,X,Y-3,10,6,i%3?'#cfb88a':'#eee2ba');
+      if(i%4===2)for(let j=-1;j<2;j++)oval(c,X+4*j,Y-7,3,6+2*j,'#6eab4a');
+    }
+    c.setLineDash([]);
+    for(let i=0;i<8;i++){
+      const a=i*.77;
+      oval(c,x+Math.cos(a)*23,y+Math.sin(a)*9,7+i%3,3,'#ebfff1d0');
+    }
+    c.restore();
+  }
+  function junction(c,p,r){
+    c.save();c.translate(p.x,p.y);c.scale(2,1);
+    for(const [a,col] of [[r+2,'#bd8653'],[r,'#f8dea8'],[r-5,'#eab377'],[r-7,'#ffe9b9']])oval(c,0,0,a,a,col);
+    if(r<30){
+      c.strokeStyle='#d99e64';c.lineWidth=.9;
+      for(let i=0;i<6;i++){
+        c.rotate(Math.PI/3);c.beginPath();c.moveTo(0,-r+6);c.lineTo(0,-6);c.stroke();
+      }
+      oval(c,0,0,7,7,'#e7b579');oval(c,0,0,6,6,'#fbe2ab');c.restore();return;
+    }
+    for(let i=0;i<8;i++){
+      c.rotate(Math.PI/4);c.beginPath();c.moveTo(0,-r+7);c.lineTo(3,0);c.lineTo(-3,0);c.closePath();
+      c.fillStyle=i%2?'#cf935e':'#e1b373';c.fill();
+    }
+    oval(c,0,0,5,5,'#b16b39');oval(c,0,-1,4,4,'#ffe39c');c.restore();
+  }
+  function paving(c,l){
+    const sites=Homestead.sites(l,{});
+    c.save();
+    // A path may graze a corner, but the paving itself must stop at the base.
+    c.beginPath();c.rect(0,0,1660,1430);
+    for(const s of sites){
+      const p=YardPaths.diamond(s,s.r);
+      c.moveTo(p[0].x,p[0].y);for(const q of p.slice(1))c.lineTo(q.x,q.y);c.closePath();
+    }
+    c.clip('evenodd');
+    const links=Homestead.links(l);
+    for(const {points,r,id} of links){
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i];
+        const length=Math.hypot((a.x-b.x)/2,a.y-b.y);
+        if(length<4)continue;
+        if(id==='bridge'||id==='tea'){
+          const n=Math.ceil(length/21);
+          for(let j=0;j<=n;j++){
+            const x=a.x+(b.x-a.x)*j/n+Math.sin(j*2)*4,y=a.y+(b.y-a.y)*j/n;
+            if(j%3===1){
+              const side=j%2?1:-1;
+              for(let k=0;k<4;k++){
+                oval(c,x+side*(31+k*4),y+k%2*3,4,2.5,k%2?'#92ad43':'#bbce59');
+              }
+            }
+            oval(c,x,y+2,29,13,'#8c784166');oval(c,x,y,26,12,'#c7935f');
+            oval(c,x,y-2,25,11,j%2?'#ffe5b7':'#f5d29e');
+            oval(c,x-6,y-6,12,2,'#fff3c2');
+          }
+        }else road(c,a.x,a.y,b.x,b.y,r);
+      }
+    }
+    for(const link of links){
+      if(['main','south','east','gate'].includes(link.id))junction(c,link.points.at(-1),link.id==='main'?34:24);
+    }
     const home=l.sites.home;
-    road(c,316,1059,1330,552,39);road(c,1210,612,1440,727,24);road(c,320,1057,357,1300,22);
-    road(c,home.x-40,home.y+118,620,801,28);road(c,620,795,638,900,30);
-    road(c,586,716,282,640,17);road(c,586,716,801,618,19);
+    road(c,home.x-40,home.y+110,home.x-40,home.y+175,22);
+    c.restore();
+    // Tea terrace stones, edge and contact shade sit below the furniture.
+    oval(c,810,625,113,49,'#60442642');
+    oval(c,810,619,109,48,'#aa8259');
+    oval(c,810,617,106,46,'#edca89');
+    for(let i=-4;i<=4;i++){
+      const w=Math.sqrt(1-i*i/25)*95;
+      c.fillStyle=i%2?'#f8dda7':'#ffe5b1';
+      c.fillRect(810-w,614+i*9,w*2,8);
+    }
+  }
+  function render(l,mill){
+    const back=offscreen(1660,1430),front=offscreen(1050,858),c=back.getContext('2d'),f=front.getContext('2d');
+    stream(c,mill);paving(c,l);
+    // Small tufts at the edge, leaving the west side of the field clear.
+    for(let i=0;i<16;i++){
+      const x=700+18*i,y=925-(x-630)/2+Math.sin(i*17)*3+19;
+      oval(c,x,y,8,3,'#77933357');
+      for(let k=-1;k<2;k++){
+        c.save();c.translate(x+k*4,y);c.rotate(.5*k);oval(c,0,-4,2,5+i%4,k?'#9abb4a':'#648f36');c.restore();
+      }
+    }
     const walls=Homestead.walls;
     for(const wall of walls.slice(0,2))rail(c,wall);
-    for(const [x,y,w,id] of [[156,410,210,'cherry'],[35,482,164,'apple'],[230,408,120,'hedge'],[1030,482,110,'hedge'],[1110,482,175,'orange'],[1158,511,87,'flowers'],[1410,625,122,'hedge'],[1550,620,167,'cherry'],[152,863,160,'orange'],[102,903,125,'hedge'],[118,1200,155,'cherry'],[1200,1410,190,'cherry'],[890,562,173,'orange']]){
+    for(const [x,y,w,id] of [[156,410,210,'cherry'],[35,482,164,'apple'],[230,408,120,'hedge'],[1030,482,110,'hedge'],[1160,475,100,'hedge'],[1410,625,122,'hedge'],[1550,620,167,'cherry'],[152,863,160,'orange'],[102,903,125,'hedge'],[118,1200,155,'cherry'],[1200,1410,190,'cherry'],[890,562,173,'orange']]){
       if(Object.values(l.sites).some(p=>p&&Math.abs(p.x-x)<140&&Math.abs(p.y-y)<130))continue;
       shade(c,x,y-8,w*.5,w*.11);sprite(c,id,x,y,w);
     }
-    for(const [x,y] of [[202,428],[268,411],[1053,501],[118,894],[1430,636],[115,1214],[1565,652],[870,708],[180,569],[914,586]])sprite(c,'daisy',x,y,64);
+    for(const [x,y] of [[202,428],[268,411],[118,894],[1430,636],[115,1214],[1565,652],[870,708],[180,569],[914,586]])sprite(c,'daisy',x,y,64);
     for(const wall of walls.slice(2)){
       rail(f,wall);
       const [a,b,X,Y]=wall;
@@ -64,8 +164,9 @@ window.SunbayCourt=({sprite,shade,oval,offscreen})=>{
     return {back,front};
   }
   return {
-    back(c,l){
-      if(key!==l){layers=render(l);key=l}
+    back(c,l,mill){
+      const size=mill?.built?mill.size:0;
+      if(key!==l||stage!==size){layers=render(l,mill);key=l;stage=size}
       c.drawImage(layers.back,0,0);
     },
     front(c){c.drawImage(layers.front,0,0)}

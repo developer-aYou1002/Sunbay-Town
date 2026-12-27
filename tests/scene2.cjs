@@ -65,6 +65,13 @@ const url=require('node:url').pathToFileURL(require('./target.cjs').entry('main'
    await p.evaluate(()=>{document.querySelector('#play').style.cssText='';window.dispatchEvent(new Event('resize'));Qingwan.reset()});
  }
  console.log('086 PASS');
+ const mature=require('./baseline.cjs').sample(fresh,'mature',Date.now());
+ await p.evaluate(s=>localStorage.setItem(Farm.key,JSON.stringify(s)),mature);
+ await resume();await snap('routes');
+ const visit=async id=>{const q=await p.evaluate(k=>Qingwan.site(k),id);await p.touchscreen.tap(q.x,q.y)};
+ await visit('mill');await p.locator('#make-flour').waitFor();await tap('close');
+ await visit('bridge');await tap('returnYard');await snap('bridge');
+ assert.equal((await read()).inventory.wheat,10);console.log('087 PASS');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
