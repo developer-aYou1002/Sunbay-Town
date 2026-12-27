@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晴湾小镇 · 小院与集市试画</title>
+<style>
+*{box-sizing:border-box}body{background:#fbf5e6;color:#50321d;font:16px/1.6 system-ui;margin:2vh auto;padding:0 3vw;max-width:1360px}
+header,nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1{font-size:clamp(18px,3vw,28px);margin:0 auto 0 0}
+button{font:inherit;padding:5px 13px;border:1px solid #ddc495;border-radius:12px;background:#fffcf3;color:inherit;cursor:pointer}button[aria-pressed=true]{background:#266a5d;color:white;border-color:#266a5d}
+nav{margin:12px 0}img{display:block;max-width:100%;max-height:74vh;margin:auto;border-radius:12px}figure{margin:0;background:#efe3c8;border-radius:14px}p{margin:8px 0}small{color:#795336}a{color:#266a5d}
+@media(max-height:500px){header,nav{font-size:12px;gap:3px}button{padding:2px 6px}img{max-height:76vh}nav{margin:4px 0}}
+</style>
+<header><h1>晴湾小镇 · 美术试画</h1><button id="size">切换至 667 小屏</button><a href="晴湾焕新样板.png">查看透明原稿</a></header>
+<nav></nav><figure><img id="screen" alt="小院与集市实景对照"></figure>
+<p id="note"></p><small>WORK-063　·　同一默认中景，均为独立试画。方向键可切换。正式版仍使用原有美术。</small>
+<script>
+const scenes=[
+['原貌','现版小院','以二级住宅、13 块田和已建花房为基准。'],
+['小院','小院试画','女主穿雏菊裙。对照左上住宅的双层阳台、右侧水磨坊的大水轮和田块边界。'],
+['净景','小院净景','男主穿鼠尾草绿外套，去掉界面观察屋檐与人物头部的距离。'],
+['集市1','布棚','一层条纹棚，保留布卷和小满。'],
+['集市2','木铺','青绿木铺和单橱窗。建议作为日常店面。'],
+['集市3','双橱窗','深蓝屋顶、金剪刀和双橱窗。建议留作最高级外观。'],
+['街景','集市净景','观察花摊、蓝门小楼和小满店能否仅靠外形分辨。'],
+['原稿','单体图','上排为住宅、水磨坊与男女春装。下排从左到右为小满的三种店面。']];
+let current=1,width=1280;
+const sizeButton=document.querySelector('#size'),photo=document.querySelector('img'),nav=document.querySelector('nav');
+function show(i){
+ current=(i+scenes.length)%scenes.length;const [file,title,note]=scenes[current];
+ photo.src=file==='原稿'?'晴湾焕新样板.png':width+'-'+file+'.png';photo.alt=title;
+ document.querySelector('#note').textContent=note;
+ [...nav.children].forEach((el,j)=>el.setAttribute('aria-pressed',j===current));
+ sizeButton.disabled=file==='原稿';
+}
+scenes.forEach(([,name],i)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(i);nav.append(b)});
+sizeButton.onclick=()=>{width=width===1280?667:1280;sizeButton.textContent=width===1280?'切换至 667 小屏':'切换至 1280 大屏';show(current)};
+document.onkeydown=e=>{if(e.key==='ArrowLeft')show(current-1);if(e.key==='ArrowRight')show(current+1)};show(1);
+</script></html>
