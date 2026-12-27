@@ -172,3 +172,10 @@ test('修桥后可领养一次，回窝后仍保持',()=>{
  ok(f.petAction(1,'follow'));ok(f.load());
  assert.equal(f.state.pet.name,'橙子');assert.equal(f.state.pet.follow,false);
 });
+test('宠物连续点击和失败回滚，长期离线保留亲密度',()=>{
+ const {f,advance,store}=fixture();ok(f.repair());ok(f.petAction(0,'adopt','dog','豆豆'));
+ store.fail=true;assert.equal(f.petAction(1,'pat').ok,false);store.fail=false;
+ ok(f.petAction(1,'pat'));assert.equal(f.petAction(1,'pat').ok,false);
+ assert.equal(f.petAction(2,'pat').ok,false);advance(8640000000);ok(f.load());
+ assert.equal(f.state.pet.love,1);ok(f.petAction(2,'pat'));
+});

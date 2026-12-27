@@ -52,6 +52,29 @@ window.SunbayPets=(()=>{
     }
     c.restore();
   }
+  // 每个地图的行走实例各自记录脚印，换地图或重建道路时就近落脚。
+  function companion(paths,reduced){
+    let trail=[],side=1;
+    const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    function beside(p){
+      for(const dx of [-95,95,-71,71,0])for(const dy of [15,62,-57]){
+        const q={x:p.x+dx,y:p.y+dy};
+        if(paths.walkable(q)&&paths.clear(p,q))return q;
+      }
+      return paths.stand(p);
+    }
+    return (c,pet,p,t,moving)=>{
+      if(!pet?.follow){trail=[];return}
+      const last=trail[trail.length-1];
+      if(!last||dist(last,p)>130||!paths.clear(last,p))trail=[beside(p),p];
+      else if(dist(last,p)>4)trail.push(p);
+      while(trail.length>1&&dist(trail[1],p)>90)trail.shift();
+      if(trail.length>42||dist(trail[0],p)<55)trail=[beside(p),p];
+      const q=trail[0];
+      if(Math.abs(q.x-p.x)>15)side=q.x>p.x?-1:1;
+      draw(c,pet,q.x,q.y,side*.81,reduced?0:t,moving&&!reduced);
+    };
+  }
   function ui({farm,act,on,modal,close,toast,success}){
     const $=id=>document.getElementById(id);
     function picture(id,p,bed=false){
@@ -73,10 +96,17 @@ window.SunbayPets=(()=>{
         on('petLater',close);
         on('adoptPet',()=>{if(success(farm.petAction(0,'adopt',kind,$('petName').value.trim())))room()});
       }else{
-        modal(p.name+' · '+names[p.kind],'<canvas id="myPet"></canvas><p class="note">'+(p.follow?'正在跟随你':'正在小窝休息')+'</p>'+
+        modal(p.name+' · '+names[p.kind],'<canvas id="myPet"></canvas><p class="note">'+(p.follow?'跟随中':'窝里休息')+' · 亲密 '+p.love+' · '+
+          (p.love>=8?'已获得花环与薄荷窝垫':p.love>=5?'亲密 8 得薄荷窝垫':'亲密 5 得花环')+'</p>'+
+          '<div class="actions">'+act('pat','抚摸 +1 · 15秒')+act('feed','投喂 +2 · 30秒 · 小麦 '+s.inventory.wheat+'/1')+'</div>'+
           '<div class="actions">'+act('petDone','返回','sub')+act('petFollow',p.follow?'回窝':'一起出门')+'</div>');
         picture('myPet',p,!p.follow);
         on('petFollow',()=>{if(success(farm.petAction(p.rev,'follow')))room()});
+        for(const id of ['pat','feed'])on(id,()=>{
+          if(success(farm.petAction(p.rev,id))){
+            room();toast(p.name+(id==='pat'?' 蹭了蹭你，亲密 +1':' 吃饱啦，亲密 +2'));
+          }
+        });
         on('petDone',close);
       }
       $('panel').classList.add('petRoom','wide');
@@ -84,5 +114,5 @@ window.SunbayPets=(()=>{
     on('pets',()=>room());
     return {room};
   }
-  return {draw,ui};
+  return {draw,ui,companion};
 })();

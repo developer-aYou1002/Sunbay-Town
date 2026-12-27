@@ -22,7 +22,7 @@ const [engine='chromium',out]=process.argv.slice(2);
     const s=structuredClone(Farm.state);s.plots.push(null);
     Object.assign(s,{coins:8,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
       unlocks:{orders:true,expansion:true},order:{id:2,client:'面点师',items:{wheat:2,carrot:2},coins:24,xp:5}});
-    s.inventory.pancake=1;localStorage.setItem(Farm.key,JSON.stringify(s));
+    s.inventory.wheat=3;s.inventory.pancake=1;localStorage.setItem(Farm.key,JSON.stringify(s));
   });
   await resume();await map('bridge');await tap('repair','skipCart');
   await tap('returnYard','pets','petLater');assert.equal((await state()).pet,undefined);
@@ -30,6 +30,15 @@ const [engine='chromium',out]=process.argv.slice(2);
   await tap('adoptPet','petFollow','petDone');await resume();await snap('bed');
   assert.equal((await state()).pet.follow,false);assert.equal((await state()).pet.name,'奶糖');
   await tap('pets','petFollow','petDone');
+  await tap('pets','pat','pat','feed','feed');
+  assert.equal((await state()).pet.love,3);assert.equal((await state()).inventory.wheat,2);
+  for(let i=0;i<2;i++){
+    await page.evaluate(()=>{const t=Date.now();Date.now=()=>t+31000});
+    await tap('feed','pat');
+  }
+  await snap('love');await tap('petDone');await snap('follow');
+  await map('bridge');await page.locator('#returnYard').waitFor();await page.waitForTimeout(1200);
+  await snap('walk');await tap('street');await page.waitForTimeout(650);await snap('station');await resume();assert.equal((await state()).pet.love,9);
   assert.deepEqual(errors,[]);console.log('PASS',engine);
  }catch(e){await snap('failure');console.error(errors,await page.locator('#content').innerText());throw e}
  finally{await browser.close()}

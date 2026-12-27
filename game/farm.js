@@ -554,6 +554,14 @@
       const pet={rev:1,kind,name,follow:true,love:0,pat:0,feed:0};
       return validPet(pet)?change({...s,pet}):reject('名字请用 1 至 8 个汉字、字母或数字。');
     }
+    if(p&&(action==='pat'||action==='feed')){
+      const feeding=action==='feed',wait=Math.ceil((p[action]-now)/1000);
+      if(wait>0)return reject('休息 '+wait+' 秒再来吧。');
+      if(feeding&&!s.inventory.wheat)return reject('需要一份小麦，田里可以免费种。');
+      const inventory=feeding?{...s.inventory,wheat:s.inventory.wheat-1}:s.inventory;
+      const pet={...p,[action]:now+(feeding?30000:15000),love:p.love+(feeding?2:1),rev:p.rev+1};
+      return change({...s,inventory,pet});
+    }
     if(p&&action==='follow')return change({...s,pet:{...p,follow:!p.follow,rev:p.rev+1}});
     return reject('请重新选择。');
   }
