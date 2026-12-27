@@ -51,12 +51,22 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
         '温室免费育麦，商街收麦。用一束花迎客，再从货栈发一单，就能开通轻轨。','看建设册',build];
     };
     const [name,desc,label,go]=target();
+    const g=farm.garden(s);
+    const flowerTask=!g.stage?'领花房图纸':g.stage===1?'建玻璃花房':g.wraps.some(Boolean)?'去交花':g.delivered?'花束订单':farm.made(g)?'交首束花':'种花与扎花';
     modal('小镇手册 · '+i+' / 5','<div class="trailMap">'+chapters.map(([img,text],j)=>
       '<div class="'+(j<i?'past':j===i?'here':'')+'">'+art(img)+(j<i?'✓ ':'')+text+'</div>').join('')+'</div>'+
       '<div class="task"><strong>'+name+'</strong><p>'+desc+'</p></div>'+
       '<p class="note">拖空地平移，双指缩放。右上角复位，点上方提示再看手册。</p>'+
-      '<div class="actions">'+act('wander','自己逛逛','sub')+act('nextTask',label)+'</div>');
+      '<div class="actions">'+act('wander','自己逛逛','sub')+(s.town.bridge?act('flowerTask',flowerTask,'sub'):'')+act('nextTask',label)+'</div>');
     $('panel').classList.add('wide','handbook');
+    if(s.town.bridge)on('flowerTask',()=>{
+      if(!g.stage)return market.destination('restock');
+      if(g.stage===2&&g.wraps.some(Boolean)){
+        market.travel('market');return market.flowerOrders();
+      }
+      if(scene.inside())market.travel('');
+      scene.focus(s.layout.sites.glass,1.08);workshop('glass');
+    });
     refresh(guide);
     on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
   }

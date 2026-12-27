@@ -1,6 +1,6 @@
 'use strict';
 // 从旧桥、摊位和公共建筑进入。仅在确认时提交，跨场景和重看花车均不发奖。
-window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
+window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
   const byId=id=>document.getElementById(id);
   const {fair}=farm;
   const street=StationStreet({scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop});
@@ -91,7 +91,7 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
       '<strong>波斯菊花种</strong><p>一包种一格，'+farm.crops.cosmos.seconds+' 秒开花。<br>一束迎摊主，一束接游客，还能赠礼。</p>'+
       '<div class="fairBill">'+art('cosmos')+'随身 '+seeds+' 包　'+art('coin')+'余额 '+s.coins+'</div>'+
       '<p class="note">'+(!s.town.bought?'开集礼 · 首次买两包省 2 金币':s.town.fountain?'喷泉已通水，花种半价。':'广场喷泉修好后，花种半价。')+'</p>',
-      offer(1)+offer(2)+offer(3)+act('glassPlan',farm.garden(s).stage?'回花房':'领花房图纸','sub')+act('takeHome','回院种花','sub'));
+      offer(1)+offer(2)+offer(3)+act('glassPlan',farm.garden(s).stage===2?'花束订单':farm.garden(s).stage?'回地基':'领花房图纸','sub')+act('takeHome','回院种花','sub'));
     for(const n of [1,2,3])on('pack'+n,()=>{
       if(!success(farm.buySeeds(s.town.bought,n)))return;
       shop();
@@ -102,9 +102,9 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
     });
     on('glassPlan',()=>{
       const g=farm.garden(s);
+      if(g.stage===2)return flowerOrders();
       if(!g.stage && !success(farm.gardening(g.rev,'plan')))return;
       travel('');scene.rebuild();scene.focus(s.layout.sites.glass,1.08);
-      if(g.stage===2)return workshop('glass');
       toast('已定位花房地基 · 点木牌查看建造费用');
     });
     on('takeHome',()=>travel(''));
@@ -167,5 +167,5 @@ window.SunbayMarket=({scene,farm,art,act,on,modal,close,toast,success,select,upd
   on('returnYard',()=>travel(''));
   on('replayCart',()=>travel('parade'));
   on('skipCart',()=>travel('market'));
-  return {hud,hint,destination,travel,book:street.book};
+  return {hud,hint,destination,travel,flowerOrders,book:street.book};
 };

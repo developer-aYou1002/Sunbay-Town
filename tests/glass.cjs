@@ -40,12 +40,19 @@ const [engine='chromium',out]=process.argv.slice(2);
   await page.evaluate(()=>{const start=Date.now();Date.now=()=>start+92000});
   await page.waitForSelector('#pot-1.ripe');await snap('ripe');await tap('pot-1','pot-2');
   assert.deepEqual((await state()).garden.stems,[1,1,1]);
-  await tap('leaveGlass');
-  // 补足升级费用，验证在种花卉不受加架影响。
-  await page.evaluate(()=>localStorage.setItem(Farm.key,JSON.stringify({...Farm.state,coins:30})));
+  await tap('tieFlowers');await snap('recipe');await tap('bundle-1','sendFlowers');await snap('order');
+  await tap('bundle-1');assert.equal((await state()).coins,36);await snap('paid');
+  await tap('flowersBack','close','returnYard','hint');await snap('handbook');
+  await tap('flowerTask','leaveGlass');
   await resume();await map('glass');await tap('bloom-1','pot-0','addRack','backRack','addRack','buyRack');
-  const rack=await state();assert.equal(rack.coins,8);assert.equal(rack.garden.pots.length,6);
+  const rack=await state();assert.equal(rack.coins,14);assert.equal(rack.garden.pots.length,6);
   await snap('six');await tap('leaveGlass');await resume();assert.deepEqual((await state()).garden,rack.garden);
+  const download=page.waitForEvent('download');
+  await tap('settings','saves','export-current');
+  const file=await download;
+  const raw=fs.readFileSync(await file.path(),'utf8');
+  assert.deepEqual(JSON.parse(raw).garden,rack.garden);
+  if(process.env.GLASS_TRANSFER)fs.writeFileSync(process.env.GLASS_TRANSFER,raw);
   assert.deepEqual(errors,[]);
   console.log('PASS',engine);
  }catch(e){await snap('failure');console.error(errors,await page.locator('#content').innerText());throw e}

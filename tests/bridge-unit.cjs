@@ -131,3 +131,25 @@ test('花房种子、离线收花、升级与存档失败回滚',()=>{
   ok(f.gardening(4,'sow',0,1));ok(f.gardening(5,'sow',1,0));assert.equal(f.state.garden.gifts,0);
   no(f.gardening(6,'sow',2,5));
 });
+test('扎花与交付分开，重复订单不重发，旧存档可重建',()=>{
+  const {f,store,advance}=fixture();ok(f.repair());
+  const s=plain(f.state);s.coins=30;store.set(main,JSON.stringify(s));ok(f.load());
+  const go=(...args)=>f.gardening(f.garden(f.state).rev,...args);
+  ok(go('plan'));ok(go('build'));no(go('rack'));no(go('wrap',0));no(go('deliver',0));
+  for(let round=1;round<=2;round++){
+    for(let i=0;i<3;i++)ok(go('sow',i,0));
+    advance(15000);
+    for(let i=0;i<3;i++)ok(go('pick',i));
+    no(go('wrap',1));ok(go('wrap',0));no(go('wrap',0));
+    const rev=f.state.garden.rev;
+    const raw=store.get(main);
+    store.fail=true;no(go('deliver',0));store.fail=false;assert.equal(raw,store.get(main));
+    ok(f.load());ok(go('deliver',0));no(f.gardening(rev,'deliver',0));no(go('deliver',0));
+    assert.equal(f.state.garden.delivered,round);assert.equal(f.state.coins,round===1?14:25);
+  }
+  ok(go('rack'));no(go('rack'));assert.equal(f.state.coins,5);
+  for(const patch of [{stems:[-1,0,0]},{wraps:[10,99]},{pots:[]},{delivered:-1}]){
+    const raw=JSON.stringify({...f.state,garden:{...f.state.garden,...patch}});
+    no(f.ledger().preview(raw));
+  }
+});

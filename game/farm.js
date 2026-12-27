@@ -953,7 +953,12 @@
     {name:'郁金香',seconds:90,price:2},
     {name:'绣球',seconds:35,price:3}
   ]);
-  const starter=freeze({pots:[null,null,null],stems:[0,0,0],gifts:3});
+  const bouquets=freeze([
+    {name:'晨光小束',recipe:[3,0,0],reward:14},
+    {name:'晴湾花礼',recipe:[1,1,1],reward:28}
+  ]);
+  const made=g=>g.delivered+g.wraps[0]+g.wraps[1];
+  const starter=freeze({wraps:[0,0],delivered:0,pots:[null,null,null],stems:[0,0,0],gifts:3});
   const garden=s=>s.garden?.stage===2?{...starter,...s.garden}:s.garden||{stage:0,rev:0,coupon:s.town.bridge};
   const ripens=p=>p.time+1000*blooms[p.kind].seconds;
   const variety=n=>count(n)&&n<blooms.length;
@@ -961,7 +966,10 @@
     const keys=['stage','rev','coupon'];
     if(!g||typeof g.coupon!=='boolean'||!count(g.rev))return false;
     if(sameKeys(g,keys))return [0,1,2].includes(g.stage)&&g.rev===g.stage;
-    return g.stage===2&&g.rev>=2&&sameKeys(g,[...keys,...Object.keys(starter)])&&
+    const old=sameKeys(g,[...keys,'pots','stems','gifts']);
+    const orders=sameKeys(g,[...keys,...Object.keys(starter)])&&count(g.delivered)&&
+      Array.isArray(g.wraps)&&g.wraps.length===2&&g.wraps.every(count)&&made(g)<=g.rev;
+    return g.stage===2&&g.rev>=2&&(old||orders)&&
       Array.isArray(g.stems)&&g.stems.length===3&&g.stems.every(count)&&count(g.gifts)&&g.gifts<=3&&
       Array.isArray(g.pots)&&[3,6].includes(g.pots.length)&&g.pots.every(p=>p===null||
         (sameKeys(p,['kind','time'])&&variety(p.kind)&&count(p.time)&&Number.isSafeInteger(ripens(p))));
@@ -976,7 +984,18 @@
       coins-=g.coupon?0:30;
       Object.assign(next,starter,{stage:2});
     }else if(g.stage===2 && action==='rack' && g.pots.length===3){
+      if(!made(g))return reject('先扎好第一束花，就能添花架。');
       coins-=20;next.pots=g.pots.concat([null,null,null]);
+    }else if(g.stage===2 && count(index) && index<bouquets.length && ['wrap','deliver'].includes(action)){
+      const b=bouquets[index];next.wraps=g.wraps.slice();
+      if(action==='wrap'){
+        if(b.recipe.some((n,k)=>n>g.stems[k]))return reject('花材还不够，去花架看看吧。');
+        next.stems=g.stems.map((n,k)=>n-b.recipe[k]);
+        next.wraps[index]++;
+      }else{
+        if(!g.wraps[index])return reject('请先扎好这束花。');
+        next.wraps[index]--;next.delivered++;coins+=b.reward;
+      }
     }else if(g.stage===2 && count(index) && index<g.pots.length){
       const pot=g.pots[index];
       next.pots=g.pots.slice();
@@ -1111,7 +1130,7 @@
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),
-    garden,blooms,ripens,gardening:(rev,...args)=>transact(gardening,rev,...args),
+    garden,blooms,ripens,bouquets,made,gardening:(rev,...args)=>transact(gardening,rev,...args),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),

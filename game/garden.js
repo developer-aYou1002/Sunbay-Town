@@ -1,6 +1,6 @@
 'use strict';
 // 花盆只在播种和采摘时写入，成熟时间由播种时刻计算。
-window.GlassGarden=({farm,art,act,on,modal,close,toast,success})=>{
+window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
   const $=id=>document.getElementById(id);
   let seed=0,second=-1;
   const petals=(color,n,r)=>Array.from({length:n},(_,i)=>
@@ -46,20 +46,50 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success})=>{
     modal('玻璃花房 · '+(g.pots.length===3?'初级':'双层花架'),
       '<div class="glassView"><div class="glassSeeds">'+seeds+'</div><div class="glassRack">'+shelf+'</div></div>'+
       '<div class="glassTools"><span>'+s.coins+' 金币 · '+(g.gifts?'赠种余 '+g.gifts+' 次':g.pots.every(Boolean)?'花盆已满':'选花种，点空盆')+'</span>'+
-      (g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
+      act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
     $('panel').classList.add('wide','greenhouse');
     second=-1;tick();on('leaveGlass',close);
     farm.blooms.forEach((_,k)=>on('bloom-'+k,()=>{seed=k;render()}));
     g.pots.forEach((p,i)=>on('pot-'+i,()=>{
+      if(!p&&g.gifts===0&&farm.state.coins<farm.blooms[seed].price)return toast('金币不足，回院种免费麦出售，或交花赚金币');
       if(!p)return use(g,'已种下'+farm.blooms[seed].name,'sow',i,seed);
       if(farm.ripens(p)>Date.now())return toast('还要 '+Math.ceil((farm.ripens(p)-Date.now())/1000)+' 秒，离开后也会生长');
       use(g,farm.blooms[p.kind].name+' +1 · 已放入花篮','pick',i);
     }));
+    on('tieFlowers',()=>orders(false));
     if($('addRack'))on('addRack',()=>{
+      if(!farm.made(g))return toast('先点「扎花与订单」做出第一束花');
       modal('添置花架','<strong>3 盆 → 6 盆</strong><p>原来的花继续生长。需要 20 金币，现有 '+s.coins+'。</p>'+
         '<div class="actions">'+act('backRack','返回','sub')+act('buyRack','确认升级')+'</div>');
       on('backRack',render);on('buyRack',()=>use(g,'双层花架已装好','rack'));
     });
   }
-  return {open,tick};
+  function orders(atShop){
+    const s=farm.state,g=farm.garden(s);
+    const cards=farm.bouquets.map((b,i)=>{
+      const need=b.recipe.map((n,k)=>n?flower(k)+farm.blooms[k].name+' '+g.stems[k]+'/'+n:'').filter(Boolean);
+      const short=b.recipe.findIndex((n,k)=>n>g.stems[k]);
+      const label=atShop?(g.wraps[i]?'交付 +'+b.reward+' 金币':'去花房'):short<0?'扎一束':'去种'+farm.blooms[short].name;
+      return '<div class="bouquetCard"><strong>'+b.name+' · 已扎 '+g.wraps[i]+' 束</strong><div class="ingredients">'+need.join('')+
+        '</div>'+act('bundle-'+i,label,atShop&&!g.wraps[i]||!atShop&&short>=0?'sub':'primary')+'</div>';
+    });
+    modal(atShop?'花摊 · 常驻订单':'花房 · 扎花台',
+      '<div class="bouquetList">'+cards.join('')+'</div><p class="note">温室花材 · 库存 / 所需　｜　累计交付 '+g.delivered+' 束<br>晨光小束 14 金币 · 晴湾花礼 28 金币 · 可重复交付</p>'+
+      '<div class="actions">'+act('flowersBack',atShop?'回花摊':'回花架','sub')+
+      (!atShop?act('sendFlowers','去花摊交花'):'')+'</div>');
+    $('panel').classList.add('wide','greenhouse');
+    on('flowersBack',atShop?()=>market.destination('stall'):render);
+    if(!atShop)on('sendFlowers',()=>{market.travel('market');orders(true)});
+    farm.bouquets.forEach((b,i)=>on('bundle-'+i,()=>{
+      if(atShop&&!g.wraps[i]){
+        market.travel('');scene.focus(s.layout.sites.glass,1.08);return orders(false);
+      }
+      const k=b.recipe.findIndex((n,j)=>n>g.stems[j]);
+      if(!atShop&&k>=0){seed=k;render();return toast('已选'+farm.blooms[k].name+'，点空盆种植');}
+      if(!success(farm.gardening(g.rev,atShop?'deliver':'wrap',i)))return;
+      orders(atShop);toast(atShop?'交花成功 · 金币 +'+b.reward:!farm.made(g)?'第一束花完成 · 可添花架':'已扎好'+b.name);
+      const button=$('bundle-'+i);button.disabled=true;setTimeout(()=>button.disabled=false,450);
+    }));
+  }
+  return {open,tick,orders};
 };

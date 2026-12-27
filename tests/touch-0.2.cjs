@@ -160,6 +160,11 @@ async function run(browser,{width,height,hero}){
     const landed=await actor();
     for(const [x,y] of [[460,265],[145,508],[327,729],[1460,375],[1130,332]]){
       const p=map(x,y);await page.touchscreen.tap(p.x,p.y);
+      if(current==='main'&&x===145){
+        await phase('idle');assert.ok(distance(await actor(),{x,y})<3);
+        await page.touchscreen.tap(far.x,far.y);await phase('idle');
+        assert.ok(distance(await actor(),landed)<3);Object.assign(landed,await actor());continue;
+      }
       assert.deepEqual(await actor(),landed);
       if(current==='main' && x===460){
         assert.equal(await page.locator('#room').isVisible(),true);
@@ -172,7 +177,7 @@ async function run(browser,{width,height,hero}){
         await tap('close');
       }
     }
-    check('绕行农田到达草地，拒绝走进住宅、温室、鸡舍、河水和信箱',walking.route.length);
+    check('绕行农田到达草地，验证花房地块通行状态，拒绝走进住宅、鸡舍、河水和信箱',walking.route.length);
 
     await tap('seed-carrot');
     await stroke(4,7,4,7);

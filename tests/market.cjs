@@ -145,6 +145,16 @@ if(out)fs.mkdirSync(out,{recursive:true});
     assert.equal(await page.evaluate(()=>new Set(cartFrames.map(f=>f.pose)).size),2);
     await page.waitForTimeout(800);await fits();await snap('04-market');
     assert.deepEqual(await state(),paid);check('修桥失败回滚，重试仅扣 1 饼并发 30 金币。采样双步态从近岸到对岸，街坊单与账本不变');
+    if(full&&process.env.FLOWER_ROUTE){
+      await map('stall');await tap('glassPlan');await map('glass');await tap('buildGlass');await map('glass');
+      for(const id of ['pot-0','pot-1','pot-2'])await tap(id);
+      await snap('14-garden');await tap('leaveGlass');await reload();await map('glass');
+      await page.waitForSelector('#pot-2.ripe',{timeout:20000});await snap('15-bloom');
+      for(const id of ['pot-0','pot-1','pot-2','tieFlowers','bundle-0','sendFlowers','bundle-0'])await tap(id);
+      const paid=await state();assert.equal(paid.coins,22);assert.equal(paid.garden.delivered,1);
+      await snap('16-paid');await reload();assert.deepEqual(report.errors,[]);
+      check('新档首单至首束花，三盆波斯菊离线成熟，交付后 22 金币');report.pass=true;return;
+    }
     await map('fountain');assert.equal(await page.locator('#restore').count(),0);await cancel('leavePool');
     await map('lodging');assert.equal(await page.locator('#invite').count(),0);await cancel('leaveHouse');
     await map('stall');await fits();await snap('05-shop');await cancel('close');

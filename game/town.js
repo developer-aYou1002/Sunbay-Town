@@ -39,7 +39,7 @@
     $('titleMenu').inert=$('hud').inert=$('welcome').inert=false;
     $('toast').hidden=true;
   }
-  const market=SunbayMarket({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,
+  const market=SunbayMarket({flowerOrders:()=>nursery.orders(true),scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,
     refresh:fn=>refreshPanel=fn});
   const life=SunbayLife({scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,order,market,
     refresh:fn=>refreshPanel=fn});
@@ -439,7 +439,7 @@
     const seconds=Math.ceil(left/1000);
     return queued?seconds+'秒入库':seconds+' 秒';
   }
-  const nursery=GlassGarden({farm,art,act,on,modal,close,toast,success});
+  const nursery=GlassGarden({scene,market,farm,art,act,on,modal,close,toast,success});
   function glasshouse(){
     const s=farm.state,g=farm.garden(s);
     if(g.stage===2)return nursery.open();
@@ -759,7 +759,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 1.0.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.0-preview.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
