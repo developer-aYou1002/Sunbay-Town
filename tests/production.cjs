@@ -40,13 +40,22 @@ const [engine,out]=process.argv.slice(2);
  const initial=await state();assert.equal(initial.kitchen.coopLevel,2);
  await visit('mill');await snap('mill');await tap('facility');await snap('mill-up');
  await p.evaluate(()=>window.quota=true);await tap('upgradeSite');assert.deepEqual(await state(),initial);
- await p.evaluate(()=>window.quota=false);await tap('upgradeSite','upgradeSite','swapMix','runMix');await snap('four');
+ await p.evaluate(()=>window.quota=false);await p.evaluate(()=>{
+   document.querySelector('#upgradeSite').click();
+   document.querySelector('#upgradeSite').click();
+ });
+ assert.equal((await state()).coins,476);
+ await tap('upgradeSite','swapMix','runMix');await snap('four');
  const queued=await state();assert.equal(queued.inventory.wheat,25);assert.equal(queued.coins,428);
  assert.deepEqual(queued.workshops.mill.map(j=>j.item),['feed','flour','flour','feed']);
  await resume();assert.deepEqual(await state(),queued);
  await visit('mill');await tap('cancel-4');await snap('cancel');
  await tap('close');await visit('coop');await snap('coop-menu');
- await tap('facility','upgradeSite');await snap('coop-max');await tap('collect');const eggs=await state();assert.equal(eggs.inventory.feed,3);assert.equal(eggs.inventory.egg,1);
+ await tap('facility','upgradeSite');await snap('coop-max');await p.evaluate(()=>{
+   document.querySelector('#collect').click();
+   document.querySelector('#collect').click();
+ });
+ assert.match(await p.locator('.tierNote').innerText(),/仅供图鉴/);const eggs=await state();assert.equal(eggs.inventory.feed,3);assert.equal(eggs.inventory.egg,1);
  await tap('practice','startGame');await snap('practice');await p.locator('#finishGame').waitFor({timeout:35000});await tap('finishGame');assert.deepEqual(await state(),eggs);
  await tap('close');await snap('coop');
  await p.waitForFunction(()=>Qingwan.actor().phase==='scatter');

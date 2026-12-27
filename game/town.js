@@ -573,6 +573,8 @@
     stove:['备菜台按目标份数计算缺料','用一张现成的饼搭配当季蔬菜出售'],
     stall:['批量卖早餐，先核对饼的品质','用两张饼、萝卜和番茄做街坊拼盘']
   };
+  const baseBenefit={mill:'三格队列',coop:'喂养接蛋',stove:'逐锅烙饼',stall:'单份早餐'};
+  const shortBenefit={mill:['四格批量','常用组合'],coop:['金蛋加成','练习与收蛋'],stove:['备菜清单','时蔬配饼'],stall:['批量早餐','街坊拼盘']};
   function facility(id,qty=1,food='carrot'){
     const s=farm.state,n=farm.tiersOf(s,id),w=farm.works(s),v=s.inventory;
     const title=id==='stall'?'河畔早餐摊':farm.stations[id].name;
@@ -618,7 +620,10 @@
     const gap=cost-s.coins;
     const budget=n===3?'':gap>0?'<b class="warn">还差 '+gap+' 金币</b><br>可免费种麦，直售 '+Math.ceil(gap/farm.goods.wheat.price)+' 份补足':
       '升级后余 '+(-gap)+' 金币<br>'+act('upgradeSite','升到 '+(n+1)+' 级 · '+cost+' 金币');
-    const preview=n===3?'': '<div class="upgradeArt"><canvas id="oldSite"></canvas> → <canvas id="newSite"></canvas><span>'+
+    const current=n===1?baseBenefit[id]:shortBenefit[id][n-2];
+    const preview=n===3?'<div class="tierNote"><b>当前满级 · '+current+'</b>　四、五级仅供图鉴试映</div>':
+      '<div class="upgradeArt"><div><canvas id="oldSite"></canvas><small>'+n+' 级 · '+current+'</small></div> → '+
+      '<div><canvas id="newSite"></canvas><small>'+(n+1)+' 级 · '+shortBenefit[id][n-1]+'</small></div><span>'+
       skills[id][n-1]+comparison+'<br>现有 '+s.coins+' 金币　'+budget+'</span></div>';
     modal(title+' · '+n+' 级',preview+'<div class="stationTools">'+extra+'</div>'+button('returnSite','返回'));
     $('panel').classList.add('wide','facility');
@@ -633,6 +638,12 @@
       if(farm.state.coins>before)message='已售出 · 金币 +'+(farm.state.coins-before);
       if(action==='upgrade')scene.rebuild();
       if(leave)back();else refresh();
+      // 重绘后下一次升级或收蛋仍在原位。挡住同一手势的第二击。
+      const repeat=$(({upgrade:'upgradeSite',collect:'collect',queue:'runMix'})[action]||'cash');
+      if(repeat&&!repeat.disabled&&action!=='mix'){
+        repeat.disabled=true;
+        setTimeout(()=>{if(repeat.isConnected)repeat.disabled=false},420);
+      }
       toast(message);
     }
     if($('upgradeSite'))on('upgradeSite',()=>apply('upgrade',n,title+'已升到 '+(n+1)+' 级'));
@@ -668,7 +679,7 @@
       const chips=Object.entries(r.inputs).map(([k,n])=>{
         const held=claims(s,k).mainHeld,usable=Math.max(0,amount(k)-held);
         return '<span class="'+(usable<n?'warn':'good')+'">'+art(k)+farm.goods[k].name+' '+amount(k)+' / '+n+
-          (held?' · 可用'+usable:'')+'</span>';
+          (amount(k)<n?' · 缺'+(n-amount(k)):held?' · 可用'+usable:'')+'</span>';
       }).join('');
       const batch=farm.batchLimit(s,item);
       const queue=missing&&farm.recipes[missing]&&s.workshops[farm.recipes[missing].station]?.find(j=>j.item===missing);
@@ -689,7 +700,7 @@
     }else{
       const slots=Array.from({length:farm.slots(s,id)},(_,i)=>{
         const job=jobs[i];
-        if(!job)return '<div class="slot empty">'+(i?'空位':'等待开工')+'</div>';
+        if(!job)return '<div class="slot empty">'+(i?'空位 '+(i+1):'等待开工')+'</div>';
         const recipe=farm.recipes[job.item];
         return '<div class="slot '+(i?'waiting':'working')+'">'+art(job.item)+'<div>'+(job.double?'完美饼 × 2':recipe.name)+
           '<small data-until="'+farm.finish(job)+'" '+(i?'data-queued':'data-duration="'+recipe.seconds*1000+'"')+'>'+
@@ -701,7 +712,7 @@
     }
     const guide=needed?'<div class="trail tracker">'+art(needed)+(special?'丰收节':s.order.client)+'要'+farm.goods[needed].name+
       '　库存 '+amount(needed)+' / '+(special?target.qty:s.order.items[needed])+'　制作中 '+pending(needed,s)+act('returnOrder',special?'回丰收节 ›':'回订单 ›','return')+'</div>':
-      '<div class="trail">'+art('wheat')+'1 小麦 → 饲料 → 鸡蛋　＋　2 小麦 → 面粉　＝'+art('pancake')+'鸡蛋饼</div>';
+      '<div class="trail">'+art('wheat')+'<span>1 麦 → 饲料 → 鸡蛋<br>2 麦 → 面粉</span> → '+art('pancake')+'鸡蛋饼</div>';
     const access=jobs&&(id!=='coop'||level>=2)?act('facility',level+' 级 · '+(id==='coop'?(level===3?'练习与收蛋':'管理与升级'):id==='stove'&&level>1?(level===3?'备菜与配菜':'备菜与升级'):level===3?'常用组合':'升级预览'),'sub'):'';
     modal(site.name,'<div class="tabs">'+tabs+'</div>'+(access?'<div class="toolsBar">'+guide+access+'</div>':guide)+
       (jobs?'<div class="book"><div class="legend">过关才消耗原料　·　库存 / 所需</div>'+cards+'</div>':'')+controls);
@@ -962,7 +973,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.27 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.28 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
