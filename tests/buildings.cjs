@@ -20,6 +20,10 @@ const [engine,out]=process.argv.slice(2);
    assert.equal(new Set(r.levels.map(l=>l.title)).size,5);
    for(const l of r.levels)assert.equal(Object.keys(l.parts).length,6);
  }
+ assert.equal(new Set(plans.flatMap(r=>r.levels.map(l=>l.purpose.split(' · ')[0]))).size,5);
+ const rights=()=>p.evaluate(()=>Object.fromEntries(TownArt.plans.map(({id})=>[id,TownArt.rights(Farm.state,id)[0]])));
+ assert.equal((await rights()).glass,0);
+ await tap('plan-glass','rank-1');assert.match(await p.locator('#note').innerText(),/待解锁/);
  await tap('plan-solar','rank-5');await shot('catalog');
  assert.match(await p.locator('#note').textContent(),/追光|向阳/);
  await tap('clearArt');assert.equal(before,await read());
@@ -126,6 +130,8 @@ const [engine,out]=process.argv.slice(2);
  const full=await read();
  const projects=await p.evaluate(()=>Farm.projects.map(o=>o.id));
  assert.equal(projects.length,6);
+ const earned=await rights();
+ for(const id of projects)assert.equal(earned[id],3);
  for(const l of [1,2,3,4,5,0]){
    for(const [i,id] of projects.entries())await tryOn(id,l||[4,1,5,2,3,5][i]);
    await visit('bridge');await tap('street');await p.waitForTimeout(740);
@@ -139,6 +145,7 @@ const [engine,out]=process.argv.slice(2);
  assert.deepEqual(JSON.parse(await read()).street,JSON.parse(full).street);
  await p.reload();await tap('continueFarm');
  assert.equal(await p.evaluate(()=>TownArt.plans.every(o=>TownArt.rank(o.id,0)===0)),true);
+ assert.deepEqual(await rights(),earned);
  await seed(JSON.parse(before));
  await visit('home');await tap('lightSettings');
  assert(await p.locator('#device-2').isDisabled());await tap('device-1','indoorDone','leaveRoom');

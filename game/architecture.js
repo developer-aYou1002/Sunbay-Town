@@ -20,13 +20,48 @@ window.TownArt=(()=>{
       tram:'站台 雨棚站 轻轨站 充电站 磁轨枢纽',solar:'电池板 集电棚 光伏站 储能站 追光电站'
     })[p.id],p.benefit,({nursery:'按需育苗',cafe:'智能配货',coach:'自动排班',depot:'货物调度',tram:'自动转运',solar:'负载调节'})[p.id]])
   ];
+  // 读真实进度，试景等级不参与。最后一级使用 definitions 中的自动化方向。
+  const paths={
+    home:['布置客厅','厨房与双方案','卧室和阳台','分区灯光'],
+    mill:['磨粉制料','四格队列','常用组合','余粮预警'],
+    coop:['投喂收蛋','金蛋加成','练习与收蛋','余料监测'],
+    stove:['翻饼','备菜清单','时蔬配饼','火候提醒'],
+    stall:['卖早餐','批量售卖','街坊拼盘','缺货提醒'],
+    glass:['三只花盆','六只花盆','九只花盆','湿度监测'],
+    warehouse:['存取货物','分类货架','组合货架','库存预警'],
+    tailor:['试穿','首套收藏','三套陈列','配色建议'],
+    flowers:['接花单','首次交花','三次交花','花期提醒'],
+    lodging:['接待','一户入住','两户入住','行程提醒'],
+    fountain:['广场聚会','首胜调色','两次胜场','灯光编排'],
+    bridge:['修桥通行','花桥装饰','廊桥遮雨','夜间感应'],
+    nursery:['播种','苗盘','温室育麦','控温提醒'],
+    cafe:['收麦','烘焙','送麦结账','订单预测'],
+    coach:['迎客','候车','班车经营','客流提示'],
+    depot:['理货','装车','跨镇发货','缺货提醒'],
+    tram:['候车','通车','跨镇加成','换乘提示'],
+    solar:['采光','集电','育苗提速','储能监测']
+  };
+  function rights(s,id){
+    if(id==='home')return [s.layout.level,'住宅等级'];
+    if(id==='warehouse')return [1,'初始仓库'];
+    const i=Farm.projects.findIndex(p=>p.id===id);
+    if(i>=0)return [Farm.street(s).stage>i?3:0,'站前街第 '+(i+1)+' 项整栋解锁'];
+    if(id==='glass')return [Farm.tiersOf(s,id),'已购花盆数'];
+    if(id==='stall'||id in Farm.stations){
+      const built=id==='stall'?Farm.kitchen(s).stall:s.workshops[id];
+      return [built?Farm.tiersOf(s,id):0,id==='coop'?'鸡舍升级与训练':'建造与升级记录'];
+    }
+    const key=id==='flowers'?'stall':id;
+    return [s.town.bridge?1+Farm.district(s,key):0,
+      {tailor:'已收藏及穿过的款式',flowers:'交花次数',lodging:'入住户数',fountain:'花会胜场',bridge:'修桥与花饰'}[id]];
+  }
   const layers=['shadow','base','body','machine','front','fx'];
   const anchors={foot:[0,0],door:[0,-6],badge:[0,10],machine:[32,-33],hit:[0,-40]};
   const plans=definitions.map(([id,name,titles,service,auto])=>({id,name,service,auto,
     levels:titles.split(' ').map((title,i)=>({title,rank:i+1,anchors,
       parts:Object.fromEntries(layers.map(layer=>[layer,id+'/'+(i+1)+'/'+layer])),
-      cost:i<3?'沿用原解锁条件、消耗和用时':'仅试景，不消耗材料或时间',
-      purpose:i<3?service:(i===3?'设备辅助':'自动化候选')+' · '+auto
+      cost:'仅试景，不消耗材料或时间',
+      purpose:['手工','改良','机械','智能','自动化'][i]+' · '+(paths[id][i]||auto)
     }))}));
   const fixed=['信箱','茶座','围栏','路灯','花木','石井','春风亭','河钓牌','广场座椅'];
   const painters=new Map(),trial=new Map();
@@ -57,7 +92,12 @@ window.TownArt=(()=>{
       const p=plans[current],l=p.levels[chosen-1];
       el('tabs').innerHTML=plans.map((r,i)=>'<button class="cream" id="plan-'+r.id+'" aria-pressed="'+(current===i)+'">'+r.name+'</button>').join('');
       el('ranks').innerHTML=p.levels.map(r=>'<button class="cream" id="rank-'+r.rank+'" aria-pressed="'+(r.rank===chosen)+'">'+r.title+'</button>').join('');
-      el('note').textContent=p.name+' · '+chosen+' 级 · '+(painters.has(p.id)?'外观试景':'轮廓草案')+' · '+l.purpose+' · '+l.cost;
+      const [rank,source]=rights(Farm.state,p.id);
+      const limit=p.id==='warehouse'?1:p.id==='bridge'?2:3;
+      const status=chosen<=rank?'已保留':chosen>limit?'仅规划':'待解锁';
+      el('note').textContent=p.name+' · '+(rank?rank+' 级':'未建')+'（'+source+'）\n'+
+        chosen+' 级 · '+l.purpose+' · '+status;
+      el('note').dataset.status=status;
       el('tryArt').textContent='仅试外观';el('tryArt').disabled=!painters.has(p.id);
       const c=el('compare').getContext('2d');c.clearRect(0,0,1220,253);
       for(let i=0;i<5;i++)paint(c,p.id,i+1,122+i*244,226,205);
@@ -68,5 +108,5 @@ window.TownArt=(()=>{
     el('clearArt').onclick=()=>{trial.clear();close();Qingwan.rebuild()};
     refresh();
   }
-  return {plans,fixed,rank,book,paint,register:(id,fn)=>painters.set(id,fn),reset:()=>trial.clear()};
+  return {rights,plans,fixed,rank,book,paint,register:(id,fn)=>painters.set(id,fn),reset:()=>trial.clear()};
 })();

@@ -338,5 +338,8 @@ html,body,main{overflow:clip}
 #plans{display:grid;grid-template-columns:330px 1fr;gap:13px 26px;align-items:center}
 #plans #tabs{grid-row:1/5;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #plans #tabs button,#plans #ranks button{font-size:21px;min-height:49px;white-space:nowrap}
-#plans #note{font-size:23px;min-height:55px}
+#plans #note{font-size:26px;line-height:1.3;white-space:pre-line;background:#fff8df;border-radius:20px;padding:9px;margin:0}
+#plans #note[data-status="已保留"]{color:#386525}
+#plans #tabs{max-height:512px;overflow-y:auto;padding:4px 4px 12px}
+#plans #tabs button,#plans #ranks button{min-height:78px;white-space:normal;font-size:24px}
 #plans .actions button{font-size:24px;padding:9px 26px}
