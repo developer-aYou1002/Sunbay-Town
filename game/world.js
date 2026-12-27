@@ -148,7 +148,7 @@
       quay.depart();
       Object.assign(cam,{x:1295,y:232,z:2.12});
       keepInBounds();
-    }else if(mode==='market'||mode==='street')quay.enter(mode==='street');
+    }else if(mode==='market'||mode==='street'){quay.enter(mode==='street');reset();}
     else{
       quay.leave();
       if(homeCamera){Object.assign(cam,homeCamera);keepInBounds();}
@@ -705,7 +705,7 @@
       if(!quay.crossing()&&!game.edit()){
         const home=Farm.state.layout.sites.home;
         const lamps=quay.abroad()?[{x:349,y:402},{x:759,y:399},{x:1220,y:367},{x:1133,y:720}].slice(0,Farm.street(Farm.state).stage):
-          quay.inside()?[{x:435,y:344},{x:1224,y:320}]:[{x:home.x,y:home.y+10},{x:1100,y:320}];
+          quay.inside()?[{x:435,y:344},{x:1224,y:320},{x:1270,y:625},{x:717,y:620}]:[{x:home.x,y:home.y+10},{x:1100,y:320}];
         SunbayDay.light(ctx,t,w,h,pixel,reduced,lamps.map(screen));
         if(quay.inside())quay.labels(ctx);
         else{
@@ -873,7 +873,7 @@
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
     // 部分 WebView 会拒绝同时预解码全部大图。分批等待 load，
     // 让内核按绘制需要解码，避免把尚未用到的场景一起驻留在内存。
-    const names=['production','flock','court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
+    const names=['square','spring','production','flock','court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
     const status=document.querySelector('#loading span');
     let loaded=0;
     const load=name=>new Promise((resolve,reject)=>{
@@ -921,5 +921,5 @@
     faceCamera:()=>{farmer.pose();dirty=true;},
     poseAt:id=>farmer.go(H.entry(Farm.state.layout,id)),
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
-    travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
+    souvenir:c=>quay.souvenir(c),travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
 })();

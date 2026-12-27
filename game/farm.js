@@ -658,7 +658,7 @@
     if(!s.town.bridge||typeof k!=='string'||!has(prices,k)||closet(s,k))return reject('请选一套尚未拥有的新衣。');
     if(diamonds(s)<prices[k])return reject('钻石不足，去花摊交花吧。');
     const w=wallet(s);
-    return change({...s,style:{...w,purchases:[...w.purchases,k]}});
+    return change({...s,...(square(s).wish===k?{square:{...square(s),wish:''}}:{}),style:{...w,purchases:[...w.purchases,k]}});
   }
   function validStyle(s){
     const w=s.style;
@@ -667,10 +667,41 @@
       new Set(w.purchases).size===w.purchases.length&&count(diamonds(s));
   }
   const outfit=s=>s.outfit??'farmer';
+  // 只保存玩家选择。建筑阶段由原有成就推导，旧档不用补做任务。
+  const defaults=freeze({back:false,pin:0,last:0,wish:'',display:'',looks:[],color:0});
+  const square=s=>s.square??defaults;
+  function collection(s){
+    return new Set([...wallet(s).purchases,...square(s).looks,outfit(s)].filter(k=>k!=='farmer')).size;
+  }
+  function district(s,id){
+    const delivered=s.garden?.delivered||0;
+    if(id==='tailor'){const n=collection(s);return n>=3?2:n?1:0}
+    if(id==='stall')return delivered>=3?2:delivered?1:0;
+    if(id==='lodging')return +s.town.vendor + +s.town.baker;
+    if(id==='fountain')return Math.min(2,s.flowerFair?.won||0);
+    return square(s).back||s.town.sown?1:0;
+  }
+  function validSquare(s){
+    const a=s.square;
+    return sameKeys(a,Object.keys(defaults))&&s.town.bridge&&typeof a.back==='boolean'&&
+      [a.pin,a.last,a.color].every(n=>n===0||n===1)&&(!a.color||district(s,'fountain')>0)&&
+      (a.wish===''||typeof a.wish==='string'&&has(prices,a.wish))&&
+      (a.display===''||typeof a.display==='string'&&closet(s,a.display))&&
+      Array.isArray(a.looks)&&new Set(a.looks).size===a.looks.length&&
+      a.looks.every(k=>['daily','sport','knit'].includes(k));
+  }
+  function setSquare(s,now,key,value){
+    if(!['pin','wish','display','color','back'].includes(key)||
+      key==='display'&&district(s,'tailor')<2||key==='back'&&value!==true)return reject('尚未解锁');
+    const next={...s,square:{...square(s),[key]:value}};
+    return validSquare(next)?change(next):reject('请重新选择');
+  }
   function wear(s,now,id){
     if(typeof id!=='string'||!closet(s,id))return reject('请选择衣橱里的套装。');
     if(outfit(s)===id)return reject('已经穿着这套衣服。');
-    return change({...s,outfit:id});
+    const a=square(s);
+    const looks=[...new Set([...a.looks,outfit(s),id].filter(k=>k!=='farmer'&&!has(prices,k)))];
+    return change({...s,outfit:id,...(s.town.bridge?{square:{...a,looks}}:{})});
   }
   const feast=freeze([
     {person:'carpenter',item:'wheat',qty:2,pay:7,task:'麦穗拱门',reply:'金麦穗扎上去，河风一吹就响！'},
@@ -729,7 +760,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair','square'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -758,6 +789,7 @@
     if(has(s,'style')&&!validStyle(s))return false;
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
     if(has(s,'pet')&&(!s.town.bridge||!validPet(s.pet)))return false;
+    if(has(s,'square')&&!validSquare(s))return false;
     if(has(s,'flowerFair')&&(s.garden?.stage!==2||!validFair(s.flowerFair)))return false;
     return validOrder(s, source);
   }
@@ -1172,7 +1204,7 @@
       }else return reject('这盆花还不能操作。');
     }else return reject('请先核对花房进度。');
     if(coins<0)return reject('还差 '+(-coins)+' 金币，卖些收成再来吧。');
-    return change({...s,coins,garden:next,...(action==='deliver'?{style:wallet(s)}:{})});
+    return change({...s,coins,garden:next,...(action==='deliver'?{style:wallet(s),square:{...square(s),last:index}}:{})});
   }
   function repair(s) {
     if(s.town.bridge)return reject('旧桥已经修好了。');
@@ -1297,6 +1329,7 @@
     mixSeed,works,tiersOf,slots,pricesBySite,sideOf,produce:(...args)=>transact(produce,...args),
     tendRack:(...args)=>transact(tendRack,...args),
     petAction:(...args)=>transact(petAction,...args),
+    square,district,collection,setSquare:(...args)=>transact(setSquare,...args),
     bundlesNeeded,prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,

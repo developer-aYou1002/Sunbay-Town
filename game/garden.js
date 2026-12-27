@@ -114,21 +114,24 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
   }
   function orders(atShop){
     const s=farm.state,g=farm.garden(s);
+    const a=farm.square(s);
     const cards=farm.bouquets.map((b,i)=>{
-      const need=b.recipe.map((n,k)=>n?flower(k)+farm.blooms[k].name+' '+g.stems[k]+'/'+n:'').filter(Boolean);
+      const need=b.recipe.map((n,k)=>n?flower(k)+farm.blooms[k].name+(n>g.stems[k]?' 缺'+(n-g.stems[k])+'枝':' '+g.stems[k]+'/'+n):'').filter(Boolean);
       const short=b.recipe.findIndex((n,k)=>n>g.stems[k]);
       const label=atShop?(g.wraps[i]?'交付 +'+b.reward+' 金币':'去花房'):short<0?'扎一束':'去种'+farm.blooms[short].name;
       return '<div class="bouquetCard"><strong>'+b.name+' · 已扎 '+g.wraps[i]+' 束</strong><div class="ingredients">'+need.join('')+
         '</div>'+act('bundle-'+i,label,atShop&&!g.wraps[i]||!atShop&&short>=0?'sub':'primary')+'</div>';
     });
+    if(a.pin)cards.reverse();
     modal(atShop?'花摊 · 常驻订单':'花房 · 扎花台',
-      '<div class="bouquetList">'+cards.join('')+'</div><p class="note">温室花材 · 库存 / 所需　｜　累计交付 '+g.delivered+' 束<br>晨光小束 14 金币 · 晴湾花礼 28 金币 · 另奖 '+(farm.jobs(s)?5:30)+' 钻</p>'+
-      '<div class="actions">'+act('gemBill','💎 '+farm.diamonds(s)+' · 明细','sub')+act('flowersBack',atShop?'回花摊':'回花架','sub')+
+      '<div class="bouquetList">'+cards.join('')+'</div><p class="note">'+(g.delivered>=3?'花廊 · '+farm.bouquets[a.last].name:'库存 / 所需')+'　｜　累计交付 '+g.delivered+' 束<br>晨光小束 14 金币 · 晴湾花礼 28 金币 · 另奖 '+(farm.jobs(s)?5:30)+' 钻</p>'+
+      '<div class="actions">'+act('pinBundle','置顶'+farm.bouquets[1-a.pin].name,'sub')+act('gemBill','💎 '+farm.diamonds(s)+' · 明细','sub')+act('flowersBack',atShop?'回花摊':'回花架','sub')+
       (!atShop?act('sendFlowers','去花摊交花'):'')+'</div>');
     $('panel').classList.add('wide','greenhouse');
     on('gemBill',()=>ledger(atShop));
     on('flowersBack',atShop?()=>market.destination('stall'):render);
     if(!atShop)on('sendFlowers',()=>{market.travel('market');orders(true)});
+    on('pinBundle',()=>{if(success(farm.setSquare('pin',1-a.pin)))orders(atShop)});
     farm.bouquets.forEach((b,i)=>on('bundle-'+i,()=>{
       if(atShop&&!g.wraps[i]){
         market.travel('');scene.focus(s.layout.sites.glass,1.08);return orders(false);

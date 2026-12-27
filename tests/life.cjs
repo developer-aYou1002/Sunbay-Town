@@ -109,7 +109,7 @@ fs.mkdirSync(out,{recursive:true});
     for(let i=0;i<4;i++){
       if(i)await advance(75000);
       if(i===1 || i===3){
-        const [x,y]=i===1?[681,584]:[1390,591];
+        const [x,y]=i===1?[681,584]:[1452,462];
         const target=await page.evaluate(([x,y])=>Qingwan.screen({x,y:y-70}),[x,y]);
         await page.touchscreen.tap(target.x,target.y);
         assert.equal(await page.locator('#heading').innerText(),i===1?'摊主的日常':'面点师的日常');

@@ -169,14 +169,18 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
   }
   on('wardrobe',()=>closet());
   on('festival',board);
-  function tailor(k='petal',confirm=false){
+  function tailor(k=farm.square(farm.state).wish||'petal',confirm=false){
     const s=farm.state,have=farm.closet(s,k),balance=farm.diamonds(s),price=farm.prices[k],short=price-balance;
-    const cards=Object.keys(farm.prices).map(id=>'<button id="fit-'+id+'" aria-pressed="'+(k===id)+'"><canvas></canvas><strong>'+suits[id]+'</strong><small>'+
+    const a=farm.square(s),n=farm.collection(s);
+    const wish=a.wish===k,display=a.display===k;
+    const option=confirm?'':!have?act('wish',wish?'取消心愿':'♡ 心愿','sub'):
+      n>=3?act('display',display?'撤下展示':'展示此款','sub'):'';
+    const cards=Object.keys(farm.prices).map(id=>'<button id="fit-'+id+'" aria-pressed="'+(k===id)+'"><canvas></canvas><strong>'+(a.wish===id?'♡ ':a.display===id?'★ ':'')+suits[id]+'</strong><small>'+
       (farm.closet(s,id)?'已入衣橱':'💎 '+farm.prices[id])+'</small></button>').join('');
     const advice=confirm?'花 '+price+' 钻购买'+suits[k]+'？购买后余 '+(balance-price)+' 钻。':
-      have?'已经收进衣橱啦。':short>0?'还差 '+short+' 钻，再交 '+farm.bundlesNeeded(s,k)+' 束花就够了。'+(farm.jobs(s)?'每束 5 钻。':'首束 30 钻，以后每束 5 钻。'):'点衣服试穿，离店时保留原来的穿搭。';
+      have?(n>=3?'双窗店 · 可展示一套新装。':'穿过或收藏 3 套新装可开双窗店 · '+n+'/3，免费装也算。'):short>0?'还差 '+short+' 钻，再交 '+farm.bundlesNeeded(s,k)+' 束花就够了。'+(farm.jobs(s)?'每束 5 钻。':'首束 30 钻，以后每束 5 钻。'):'点衣服试穿，离店时保留原来的穿搭。';
     modal('小满的裁缝铺 · 💎 '+balance,'<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
-      row(act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
+      row(option+act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
     $('panel').classList.add('closet','boutique');
     for(const id of Object.keys(farm.prices)){
       TownOutfits.show($('fit-'+id).querySelector('canvas'),s.hero,id);
@@ -185,6 +189,9 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     if(confirm){
       const pay=$('buySuit');pay.disabled=true;setTimeout(()=>pay.disabled=false,400);
     }
+    if(option)on(have?'display':'wish',()=>{
+      if(success(farm.setSquare(have?'display':'wish',(have?display:wish)?'':k)))tailor(k);
+    });
     on('leaveShop',confirm?()=>tailor(k):close);
     on('buySuit',()=>{
       if(have)return closet(k);

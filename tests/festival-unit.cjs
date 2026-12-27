@@ -37,9 +37,12 @@ test('v8 同源迁移，换装失败、重进和恢复不动订单、生产与�
   for(const k of ['__proto__','missing',null,{},['sport']])assert.equal(f.wear(k).ok,false);
   env.deny=true;assert.equal(f.wear('daily').ok,false);
   assert.equal(env.raw,JSON.stringify(old));env.deny=false;
+  const looks=[];
   for(const k of ['daily','sport','knit','farmer']){
     const s=ok(f.wear(k));
-    assert.deepEqual(plain(s),{...old,version:9,outfit:k});
+    if(k!=='farmer')looks.push(k);
+    assert.deepEqual(plain(s),{...old,version:9,outfit:k,
+      square:{back:false,pin:0,last:0,wish:'',display:'',looks,color:0}});
     assert.equal(f.outfit(ok(open().load())),k);
   }
 });
@@ -101,4 +104,29 @@ test('坏服装、伪造或重复的节庆凭单不覆盖原文，保留 v8 清�
     const raw=env.raw=JSON.stringify({...s,...patch});assert.equal(f.load().status,'broken');assert.equal(env.raw,raw);
   }
   env.raw=JSON.stringify({version:8,cleared:true});assert.equal(f.load().status,'new');
+});
+
+test('WORK-066 老居民直接入住，三款免费穿搭解锁展示，非法选择与写失败不改档',()=>{
+  const {f,env,open}=fixture();
+  assert.equal(f.district(f.state,'lodging'),2);
+  assert.equal(f.district(f.state,'tailor'),0);
+  const before=env.raw;
+  for(const [key,value] of [['color',1],['display','daily'],['wish','__proto__'],['pin',3],['looks',['sport']],['back',false]]){
+    assert.equal(f.setSquare(key,value).ok,false);
+    assert.equal(env.raw,before);
+  }
+  for(const [id,tier] of [['sport',1],['farmer',1],['sport',1],['knit',1],['daily',2]]){
+    assert.equal(f.district(ok(f.wear(id)),'tailor'),tier);
+  }
+  const dressed=env.raw;
+  env.deny=true;
+  assert.equal(f.setSquare('display','daily').ok,false);
+  env.deny=false;
+  assert.equal(f.setSquare('display','gala').ok,false);
+  assert.equal(env.raw,dressed);
+  ok(f.setSquare('display','daily'));
+  const saved=ok(open().load());
+  assert.equal(saved.square.display,'daily');
+  assert.equal(saved.coins,80);
+  assert.equal(f.diamonds(saved),0);
 });

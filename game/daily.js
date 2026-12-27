@@ -27,8 +27,8 @@
     ]
   };
   const spots={
-    vendor:[[590,598],[681,584],[286,570],[1043,603]],
-    baker:[[1390,571],[282,570],[997,603],[1390,591]]
+    vendor:[[590,598],[681,584],[286,570],[996,514]],
+    baker:[[1452,462],[282,570],[983,505],[1452,462]]
   };
   function locals(s,market){
     const {phase}=Farm.sky(),home=s.layout.sites.home;
@@ -44,7 +44,9 @@
   }
   function approach(id){
     const next=locals(Farm.state,true).find(p=>p.id===id);
-    if(next)return {x:next.x+(next.x<836?113:-113),y:709};
+    if(next?.x===681)return {x:920,y:696};
+    if(next?.x>1400)return {x:995,y:672};
+    if(next)return {x:next.x+(next.x<836?113:-113),y:680};
   }
   function draw(c,t,market,{sprite,shade,glint,reduced}){
     for(const {x,y,id} of locals(Farm.state,market)){

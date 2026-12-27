@@ -1,6 +1,6 @@
 'use strict';
 // 从旧桥、摊位和公共建筑进入。仅在确认时提交，跨场景和重看花车均不发奖。
-window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
+window.SunbayMarket=({openTailor,neighbor,flowerOrders,scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
   const byId=id=>document.getElementById(id);
   const {fair}=farm;
   const street=StationStreet({scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop});
@@ -49,6 +49,7 @@ window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,succe
     return farm.street(s).stage<6?'过花桥去站前街，建设生态小镇':'';
   }
   function travel(mode){
+    if(!mode&&scene.inside()&&!farm.district(farm.state,'bridge'))success(farm.setSquare('back',true));
     close();scene.travel(mode);hud();
     if(!mode && farm.packets(farm.state))select('cosmos');
     update();
@@ -122,6 +123,20 @@ window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,succe
       '<div class="fairBill">'+art(item)+farm.goods[item].name+' '+need+' / 1</div>'+
       '<p class="note">'+(!enabled?'先去广场修复喷泉。':vendor?'交 1 份面粉，收下 1 张乔迁饼。':'送 1 束花，解锁广场喷泉修复。')+'</p>'),
       act('leaveHouse','回广场','sub')+(baker?'':!enabled?act('toPool','去看喷泉'):need?act('invite','确认入住'):act('bring',vendor?'回院磨粉':planted?'回院收花':'回院种花')));
+    if(vendor){
+      const sky=farm.sky(),line=id=>farm.residents[id].name+' · '+SunbayDay.schedule[id][sky.phase][0];
+      byId('panel').querySelector('.quayStory strong').textContent+=
+        '　'+sky.period+' · '+line('vendor')+(baker?'，'+line('baker'):'')+
+        '（'+Math.ceil((sky.next-Date.now())/1000)+' 秒后换班）';
+      if(baker){
+        byId('panel').querySelector('.actions').insertAdjacentHTML('beforeend',act('lounge','会客厅'));
+        on('lounge',()=>{
+          panel('蓝门小楼 · 会客厅','lodging','点街坊聊聊。完成邀约后，可在对话中回看故事。',
+            act('houseBack','返回','sub')+act('host','找摊主')+act('cook','找面点师'));
+          on('houseBack',residents);on('host',()=>neighbor('vendor'));on('cook',()=>neighbor('baker'));
+        });
+      }
+    }
     on('leaveHouse',close);
     if(baker)return;
     if(!enabled)on('toPool',pool);
@@ -139,6 +154,22 @@ window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,succe
       (town.fountain?'':'<div class="fairBill">'+art('coin')+'修复 '+fair.fountainCost+'　余额 '+coins+'</div>')+
       (!town.vendor?'<p class="warn">先去蓝门小楼邀请摊主入住。</p>':''),
       act('leavePool','回广场','sub')+(town.fountain?act('toShop','去花摊'):town.vendor?act('restore','确认修复'):act('toHouse','去蓝门小楼')));
+    if(town.fountain){
+      const level=farm.district(farm.state,'fountain'),color=farm.square(farm.state).color;
+      byId('panel').querySelector('.quayStory p').textContent+=level===2?'':level?'再领一次花篮，解锁合影。':'花集领一次花篮换花色，两次可合影。';
+      if(level){
+        byId('panel').querySelector('.actions').insertAdjacentHTML('beforeend',
+          act('replant',color?'换彩花':'换粉花','sub')+(level===2?act('photo','纪念合影'):''));
+        on('replant',()=>{if(success(farm.setSquare('color',1-color)))close()});
+        if(level===2)on('photo',()=>{
+          modal('晴湾花集 · 第 '+farm.state.flowerFair.won+' 枚纪念花篮',
+            '<canvas id="souvenir" width="1040" height="500" style="display:block;width:100%;height:auto;object-fit:contain;image-rendering:auto"></canvas><div class="actions">'+act('photoBack','返回广场')+'</div>');
+          byId('panel').classList.add('wide');
+          scene.souvenir(byId('souvenir').getContext('2d'));
+          on('photoBack',close);
+        });
+      }
+    }
     on('leavePool',close);
     if(town.fountain)on('toShop',shop);
     else if(!town.vendor)on('toHouse',residents);
@@ -158,6 +189,17 @@ window.SunbayMarket=({flowerOrders,scene,farm,art,act,on,modal,close,toast,succe
     if(!scene.inside())return;
     if(id==='return')return travel('');
     if(scene.abroad())return street.open(id);
+    if(id==='owner'){
+      const s=farm.state,n=farm.collection(s);
+      const current=farm.outfit(s),shown=farm.square(s).display===current;
+      panel('小满 · 裁缝铺','lodging','<strong>“给你留了靠窗的位置！”</strong><p>'+
+        (n>=3?'双窗店开张啦！当前穿搭也可以放到橱窗里。':
+          '穿过或购入 1 套新装点亮橱窗，3 套扩建双窗店。免费穿搭也算，已集齐 '+n+'/3 套。')+'</p>',
+        act('leaveOwner','回广场','sub')+(n>=3?act('windowLook',shown?'撤下展示':'展示身上这套','sub'):'')+act('seeRack','去试穿'));
+      TownOutfits.owner(byId('panel').querySelector('.quayStory canvas'));
+      if(n>=3)on('windowLook',()=>{if(success(farm.setSquare('display',shown?'':current)))close()});
+      on('leaveOwner',close);on('seeRack',openTailor);
+    }
     if(id==='stall')shop();
     if(id==='lodging')residents();
     if(id==='fountain')pool();
