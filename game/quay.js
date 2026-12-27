@@ -43,7 +43,7 @@
       if(district)return park.center(id);
       if(id==='tailor')return {x:1270,y:646};
       if(id==='fish')return fitTag(bank,80);
-      if(id==='bridge')return {x:bridge.x,y:bridge.y-24};
+      if(id==='bridge')return Farm.state.layout.court?{x:1250,y:302}:{x:bridge.x,y:bridge.y-24};
       const place=places.find(p=>p.id===id);
       if(place)return {x:place.x,y:place.y-(place.r||0)};
     }

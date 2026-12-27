@@ -75,7 +75,7 @@ fs.mkdirSync(out,{recursive:true});
         Object.assign(s,{version:8,coins:60,completed:1,xp:10,level:2,baked:true,
           workshops:{mill:[],stove:[],coop:[]},unlocks:{orders:true,expansion:true},
           order:{id:2,client:'面点师',items:{wheat:2,carrot:2},coins:24,xp:5}});
-        s.plots=Array(13).fill(null);s.town={bridge:true,vendor:true,baker:true,fountain:true,sown:2,bought:2};
+        s.layout=Homestead.initial();s.plots=Array(13).fill(null);s.town={bridge:true,vendor:true,baker:true,fountain:true,sown:2,bought:2};
         Object.assign(s.inventory,{wheat:2,carrot:2,flour:1});
         s.street={stage:6,readyAt:0,trays:1,supplied:1,trips:1,shipments:1};
         localStorage.setItem(Farm.key,JSON.stringify(s));

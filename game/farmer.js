@@ -276,7 +276,7 @@
       c.quadraticCurveTo(x+12,y+4,x,y+6);
       c.quadraticCurveTo(x-11,y+5,x-13,y-4);c.fill();
     }
-    return {go,draw,active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
+    return {go,draw,pose:()=>{look(performance.now(),-1,false);heading=aim},active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
   }
   window.TownFarmer=farmer;
 })();

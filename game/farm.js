@@ -399,7 +399,10 @@
   const owned=(life,i)=>i<3 || !!life.friends[people[i-3]].choice;
   function validLife(s){
     const l=s.life;
-    if(!sameKeys(l,['revision','friends','room']) || !count(l.revision) || !sameKeys(l.friends,people)
+    if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'other')?['other','active']:[])])
+        || (has(l,'other')&&(s.layout.level<2||![1,2].includes(l.active)||!Array.isArray(l.other)||l.other.length!==6
+          ||new Set(l.other.filter(n=>n!==-1)).size!==l.other.filter(n=>n!==-1).length
+          ||!l.other.every((n,i)=>n===-1||(count(n)&&n<10&&owned(l,i))))) || !count(l.revision) || !sameKeys(l.friends,people)
         || !Array.isArray(l.room) || l.room.length!==6)return false;
     const placed=l.room.filter(n=>n!==-1);
     if(new Set(placed).size!==placed.length || !people.every(id=>{
@@ -836,17 +839,19 @@
       return {ok:true,entries:freeze(entries),pin,preview};
     }catch{return fail(errors.unavailable);}
   }
-  function start(hero, confirmed = false) {
+  function start(hero, confirmed = false, court=false) {
     if (!isHero(hero)) return fail('请选择一位主角。');
     if (status === 'choosing') {
       if (snapshot.raw !== null && !isCleared(snapshot.raw) && confirmed !== true) return fail('请先确认替换本版存档。');
     } else if (status !== 'new') return fail(errors[status] || '已有农场存档。');
-    return save(upgrade({
+    const fresh=upgrade({
       version: 1, hero, coins: 20, xp: 0, level: 1,
       inventory: { wheat: 0, carrot: 0, tomato: 0 },
       plots: Array(3).fill(null), completed: 0, order: {...ticket('first', 1),items:{wheat:3}},
       unlocks: { expansion: false, orders: false }
-    },false));
+    },false);
+    if(court)fresh.layout=yard.spacious();
+    return save(fresh);
   }
 
   // 单一时刻、单次落盘。操作总是看到截至 now 的产出，即使后台暂停了画面计时器。
@@ -1197,6 +1202,12 @@
     const next = { ...s, coins: s.coins - cost, plots, unlocks: { ...s.unlocks, orders: true } };
     return change({ ...next, order: s.order || nextOrder(next) });
   }
+  function swapRooms(s,now,revision){
+    const life=s.life;
+    if(s.layout.level<2||life.revision!==revision)return reject('请重新打开客厅');
+    return change({...s,life:{...life,revision:revision+1,active:life.active===2?1:2,
+      other:life.room,room:life.other||[2,7,4,-1,-1,-1]}});
+  }
   function arrange(s,now,cmd){
     const result=yard.plan(s,cmd);
     if(result.error)return reject(result.error);
@@ -1208,6 +1219,7 @@
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
+    swapRooms:revision=>transact(swapRooms,revision),
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     operate:(id,stamp)=>transact(operate,id,stamp),

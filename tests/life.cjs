@@ -58,7 +58,7 @@ fs.mkdirSync(out,{recursive:true});
       const s=structuredClone(Farm.state);
       delete s.life;delete s.inventory.fish;
       s.version=5;s.completed=1;s.xp=10;s.level=2;s.plots=Array(13).fill(null);s.baked=true;
-      s.layout.level=2;s.layout.sites.mill={x:1360,y:960};
+      s.layout=Homestead.initial(true);s.layout.sites.mill={x:1360,y:960};
       s.unlocks={orders:true,expansion:true};
       s.order={client:'面点师',id:2,coins:24,xp:5,items:{wheat:2,carrot:2}};
       s.workshops={mill:[{id:1,item:'flour',start:window.now}],coop:[],stove:[]};s.nextJob=2;

@@ -24,7 +24,7 @@ assert.ok(['chromium','webkit'].includes(engine));
     };
     const draw=CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
-      if(this.canvas.id==='world'&&img.src?.endsWith('yard.png')&&args[0]===727)window.roofAlpha=this.globalAlpha;
+      if(this.canvas.id==='world'&&((img.src?.endsWith('yard.png')&&args[0]===727)||(img.src?.endsWith('court.png')&&args[0]===1040)))window.roofAlpha=this.globalAlpha;
       return draw.call(this,img,...args);
     };
   });

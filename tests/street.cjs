@@ -65,7 +65,7 @@ fs.mkdirSync(out,{recursive:true});
       const s=JSON.parse(JSON.stringify(Farm.state));
       Object.assign(s,{version:7,coins:80,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],stove:[],coop:[]},
         unlocks:{orders:true,expansion:true},order:{id:3,client:'面点师',items:{pancake:1},coins:30,xp:10},exchanges:1,replaced:true});
-      s.layout.level=2;s.plots=Array(13).fill(null);s.layout.sites.stove={x:740,y:960};s.layout.sites.mill={x:1360,y:960};
+      s.layout=Homestead.initial(true);s.plots=Array(13).fill(null);s.layout.sites.stove={x:740,y:960};s.layout.sites.mill={x:1360,y:960};
       s.town={bridge:true,vendor:true,baker:true,fountain:true,sown:3,bought:3};
       s.plots[0]={crop:'cosmos',plantedAt:Date.now()};
       Object.assign(s.inventory,{fish:2,pancake:1,wheat:6,cosmos:1});

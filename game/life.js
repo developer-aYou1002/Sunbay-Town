@@ -143,7 +143,8 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     const tip=!editing?'点家具移动，或从下方挑一件':draft===-1?'收回家具箱，随时可以再摆':
       draft!==null?'满意就确认摆放':'点空地试摆 · 确认后保存';
     $('room').innerHTML='<div class="roomTop">'+act('leaveRoom',editing?'取消':'‹ '+(scene.abroad()?'回站前街':scene.inside()?'回集市':'回院子'),'cream')+
-      '<span>'+(editing?names[picked]:s.layout.level===2?'现代庭院':'红瓦小院')+' · '+tip+'</span>'+
+      '<span>'+(editing?names[picked]:Homestead.tiers[s.layout.level])+' · '+tip+'</span>'+
+      (!editing&&s.layout.level>=2?act('changePlan','方案 '+(life.active===2?'乙 ⇄ 甲':'甲 ⇄ 乙'),'cream'):'')+
       (editing?act('saveRoom',draft===-1?'确认收回':'确认摆放'):act('roomBook','街坊手册','cream'))+'</div>'+
       '<div class="floor"><canvas class="roomActor" aria-label="主角"></canvas>'+
       Array.from({length:10},(_,n)=>{
@@ -158,6 +159,9 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     $('room').classList.toggle('editing',editing);scene.icons($('room'));
     TownOutfits.show($('room').querySelector('.roomActor'),s.hero,farm.outfit(s));
     on('leaveRoom',back);
+    if(!editing&&s.layout.level>=2)on('changePlan',()=>{
+      if(success(farm.swapRooms(life.revision))){room();toast('已保留原布置，切换至方案'+(farm.state.life.active===2?'乙':'甲'));}
+    });
     if(editing){
       $('saveRoom').disabled=draft===null;
       on('saveRoom',()=>{

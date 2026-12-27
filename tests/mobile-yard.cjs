@@ -25,6 +25,9 @@ const entry=pathToFileURL(require('./target.cjs').entry('main')).href;
   const start=Date.now();await page.goto(entry);await page.locator('#newFarm').waitFor();
   const cold=Date.now()-start;
   await tap('newFarm');await tap('girl');await tap('start');
+  // 保留 2.0.1 紧凑地图的同机基线。宽庭院跨镜头测试在 court.cjs。
+  await page.evaluate(()=>{const s=structuredClone(Farm.state);s.layout=Homestead.initial();localStorage.setItem(Farm.key,JSON.stringify(s))});
+  await page.reload();await tap('continueFarm');
   for(const count of [3,13,24]){
    const key=width+'-'+count;
    if(count>3){

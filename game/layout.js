@@ -36,26 +36,40 @@
       sites:{home:pos(420,270),glass:pos(180,520),mill:pos(1240,400),coop:pos(300,740),
         stove:pos(1480,640),pavilion:null,well:null},tiles:[]};
   }
+  const tiers=['','红瓦小院','现代庭院','晴湾庄园'];
+  const price=l=>l.level===1?upgradeCost:72;
+  const look=l=>l.skin||l.level;
+  const limit=(l,i=l.land)=>l.court?[1430,1540,1650][i]:land[i];
+  function spacious(){
+    return {...initial(),court:true,sites:{home:pos(560,480),glass:pos(240,1030),mill:pos(1280,570),
+      coop:pos(360,1340),stove:pos(1480,770),pavilion:null,well:null}};
+  }
+  const walls=[[50,590,540,345],[540,345,1030,590],[50,590,540,835],[710,750,1030,590]];
+  const fences=walls.map(([x,y,X,Y])=>hull([...diamond(pos(x,y),17),...diamond(pos(X,Y),17)]));
+  const seats=diamond(pos(810,622),61);
   const coords=[];
   for(let row=0;row<3;row++)for(let col=0;col<4;col++)coords.push([col,row]);
   for(let row=0;row<3;row++)coords.push([4,row]);
   for(let col=0;col<5;col++)coords.push([col,3]);
   for(let row=0;row<4;row++)coords.push([5,row]);
-  function grid(n){
+  function grid(n,l){
+    if(l?.court)return {x:1120,y:769,r:56,court:true};
     const [x,y,r]=n<=12?[830,280,63]:n<=14?[792,280,58]:n<=20?[816,279,51]:[815,277,46];
     return {x,y,r};
   }
   function tile(i,g){
-    const [a,b]=coords[i];
+    const [a,b]=g.court?[coords[i][1],coords[i][0]]:coords[i];
     return pos(g.x+2*g.r*(a-b),g.y+g.r*(a+b+1));
   }
-  function field(n){
-    const g=grid(n),r=g.r;
+  function field(n,l){
+    const g=grid(n,l),r=g.r;
     const rim=hull(coords.slice(0,n).flatMap((_,i)=>diamond(tile(i,g),r+23.5)));
-    return {rim,spawn:n<15?pos(377,518):pos(346,527)};
+    return {rim,spawn:l?.court?pos(630,902):n<15?pos(377,518):pos(346,527)};
   }
   // 一次性预留所有扩田阶段，避免布置后开田时压住既有建筑或隔断回家路线。
   const fields=Array.from({length:22},(_,i)=>field(i+3));
+  const wide=Array.from({length:22},(_,i)=>field(i+3,{court:true}));
+  const area=(n,l)=>(l?.court?wide:fields)[n-3];
   const reserve=hull(fields.flatMap(f=>f.rim));
   // 让每一阶段的田心与作物都清晰可见。
   const crops=fields.flatMap((_,i)=>coords.slice(0,3+i).map((_,j)=>tile(j,grid(3+i))));
@@ -64,23 +78,25 @@
     if(own(publicSites,id))return {...publicSites[id].gate};
     const p=layout.sites[id];
     if(!p)return null;
+    if(layout.court&&id==='home')return pos(p.x-40,p.y+175);
     const [dx,dy]=catalogue[id].gate;
     return pos(p.x+dx,p.y+dy);
   }
   function sites(layout,workshops){
     return Object.entries(layout.sites).filter(([,p])=>p).map(([id,p])=>{
       const item=catalogue[id],built=id==='glass'?!!workshops.glass:!stations.includes(id)||!!workshops[id];
-      const art=id==='home'&&layout.level===1?'cottage':id;
-      const size=art==='cottage'?464:item.size;
+      const art=id==='home'?'house'+look(layout):id;
+      const size=id==='home'?[0,316,444,438][look(layout)]:item.size;
       return {...p,...item,id,art,size,built,door:entry(layout,id),base:p.y+item.r};
     });
   }
   function navigation(layout,workshops,n){
     const blocks=fixed.slice();
+    if(layout.court)blocks.push(...fences,seats);
     for(const s of sites(layout,workshops))if(!n||s.built)blocks.push(diamond(s,s.r+16));
     for(const p of layout.tiles)if(p.kind!=='road')blocks.push(diamond(p,41));
-    const area=fields[n-3];
-    return yard(area?area.rim:reserve,blocks,land[layout.land]-9,area?.spawn||fields[0].spawn);
+    const f=area(n,layout);
+    return yard(f?f.rim:layout.court?wide.at(-1).rim:reserve,blocks,limit(layout)-9,(f||area(3,layout)).spawn);
   }
   const overlaps=(a,b)=>a.some(p=>crosses(b,p,p))||b.some(p=>crosses(a,p,p))
     ||a.some((p,i)=>crosses(b,p,a[(i+1)%a.length]));
@@ -90,18 +106,28 @@
     return pos(840+56*(a-b),900+28*(a+b));
   }
   function check(l){
-    if(!keys(l,['revision','land','level','sites','tiles'])||!Number.isSafeInteger(l.revision)
-       ||l.revision<0||![0,1,2].includes(l.land)||![1,2].includes(l.level)
+    if(!l||!keys(l,['revision','land','level','sites','tiles',...['court','skin','terrace'].filter(k=>own(l,k))])
+       ||(own(l,'court')&&l.court!==true)||(own(l,'skin')&&(![1,2,3].includes(l.skin)||l.skin>l.level))
+       ||(own(l,'terrace')&&(l.level!==3||![0,1,2].includes(l.terrace)))||!Number.isSafeInteger(l.revision)
+       ||l.revision<0||![0,1,2].includes(l.land)||![1,2,3].includes(l.level)
        ||!keys(l.sites,Object.keys(catalogue))||!Array.isArray(l.tiles)||l.tiles.length>240)
       return '家园布局无效';
-    const occupied=[],doors=[publicSites.bridge.gate,publicSites.mailbox.gate,fields[0].spawn,fields[15-3].spawn];
+    const spawn=area(3,l).spawn;
+    const reserved=l.court?wide.at(-1).rim:reserve;
+    const occupied=[],doors=[publicSites.bridge.gate,publicSites.mailbox.gate,spawn,area(15,l).spawn];
     function place(p,r,name){
       if(p.x-2*r<48||p.x+2*r>1624||p.y-r<128||p.y+r>land[2])return name+'超出小院边界';
-      if(p.y+r>land[l.land])return '请先向南扩地';
+      if(p.y+r>limit(l))return '请先向南扩地';
       const polygon=diamond(p,r);
       if(overlaps(polygon,bridge))return '这里是固定桥位';
       if(fixed.some(f=>overlaps(polygon,f)))return '请避开河岸、信箱和树荫';
-      if(overlaps(polygon,reserve))return '请留出农田和扩田空间';
+      if(overlaps(polygon,reserved))return '请留出农田和扩田空间';
+      if(l.court){
+        if(name==='住宅'&&(p.x<440||p.x>640||p.y<430||p.y>540))return '请在院内北侧安放住宅';
+        if([...(name==='住宅'?fences.slice(2):fences),seats].some(f=>overlaps(polygon,f)))return '请避开庭院围栏和茶座';
+        if(name!=='住宅'&&name!=='石井'&&name!=='春风亭'&&r>28&&distance(p,pos(540,590))<245+r)return '请将工坊放在院外';
+        if(r>28&&Math.abs(p.x/2+p.y-1217)<r+35&&p.x>360&&p.x<1190)return '请留出院外主路';
+      }
       for(const other of occupied)if(distance(p,other.p)<r+other.r)return '与'+other.name+'重叠';
       occupied.push({p,r,name});
     }
@@ -111,7 +137,7 @@
       if(!keys(p,['x','y'])||!point(p)||distance(p,snap(id,p)))return '建筑坐标无效';
       const error=place(p,item.r,item.name);
       if(error)return error;
-      if(crops.some(t=>p.y>t.y&&Math.abs(p.x-t.x)<item.size*.42&&p.y-t.y<roofRise[id]+18))
+      if((l.court?coords.map((_,j)=>tile(j,grid(24,l))):crops).some(t=>p.y>t.y&&Math.abs(p.x-t.x)<item.size*.42&&p.y-t.y<roofRise[id]+18))
         return '屋顶会遮住农田，请向外移动';
       doors.push(entry(l,id));
     }
@@ -126,7 +152,7 @@
     const paths=navigation(l,{});
     for(const door of doors){
       if(!paths.walkable(door))return '请勿堵住门口、桥头或落脚点';
-      if(!paths.path(fields[0].spawn,door))return '入口无法到达，请留一条通路';
+      if(!paths.path(spawn,door))return '入口无法到达，请留一条通路';
     }
     return '';
   }
@@ -137,8 +163,21 @@
     const next={...l,revision:l.revision+1};
     let cost=0;
     if(kind==='upgrade'){
-      if(l.level>=2)return fail('住宅已是现代庭院');
-      next.level++;cost=upgradeCost;
+      if(l.level>=3)return fail('住宅已满级');
+      next.level++;delete next.skin;cost=price(l);
+    }else if(kind==='skin'){
+      if(![1,2,3].includes(id)||id>l.level||id===look(l))return fail('请选择已解锁的其他外观');
+      next.skin=id;
+    }else if(kind==='terrace'){
+      if(l.level!==3||![0,1,2].includes(id)||id===(l.terrace||0))return fail('请选择其他露台布置');
+      next.terrace=id;
+    }else if(kind==='relocate'){
+      if(l.court)return fail('已迁入庭院');
+      next.court=true;next.sites=spacious().sites;
+      if(l.sites.well)next.sites.well=pos(280,610);
+      if(l.sites.pavilion)next.sites.pavilion=pos(1380,1240);
+      for(const t of l.tiles)cost-=decor[t.kind].cost;
+      next.tiles=[];
     }else if(kind==='expand'){
       if(l.land>=land.length-1)return fail('南坡已全部开垦');
       cost=landCost[l.land];next.land++;
@@ -169,6 +208,6 @@
     if(cost>state.coins)return fail('还差 '+(cost-state.coins)+' 金币');
     return {layout:next,cost};
   }
-  window.Homestead=Object.freeze({initial,check,plan,entry,sites,field:n=>fields[n-3],coords,grid,tile,land,
+  window.Homestead=Object.freeze({initial,check,plan,entry,sites,field:area,spacious,tiers,price,limit,look,walls,coords,grid,tile,land,
     landCost,upgradeCost,catalogue,decor,publicSites,stations,snap,navigation,reserve,bridge,fixed,distance});
 })();

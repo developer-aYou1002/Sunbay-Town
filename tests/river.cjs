@@ -90,7 +90,7 @@ fs.mkdirSync(out,{recursive:true});
 
     // 隔离的上一版在制品，保留真实地图和手上订单。只在控火专项固定输入时刻。
     await page.evaluate(old=>{
-      old.version=6;old.plots=Array(13).fill(null);delete old.inventory.fish;
+      old.layout=Homestead.initial();old.version=6;old.plots=Array(13).fill(null);delete old.inventory.fish;
       old.workshops={mill:[],coop:[],stove:[{item:'pancake',start:Date.now(),id:1,grade:2}]};
       old.nextJob=2;Object.assign(old.inventory,{flour:1,egg:1});
       localStorage.setItem(Farm.key,JSON.stringify(old));

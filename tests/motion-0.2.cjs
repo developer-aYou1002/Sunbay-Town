@@ -69,7 +69,7 @@ async function run(browser,hero){
     await page.evaluate(hero=>{
       document.getElementById('newFarm')?.click();
       document.getElementById(hero).click();document.getElementById('start').click();
-      const s=JSON.parse(localStorage.getItem(Farm.key));if(s.plots.length===3){s.plots=Array(12).fill(null);s.order.items.wheat=4;}
+      const s=JSON.parse(localStorage.getItem(Farm.key));if(s.plots.length===3){if(s.layout?.court)s.layout=Homestead.initial();s.plots=Array(12).fill(null);s.order.items.wheat=4;}
       for(const i of [4,8])s.plots[i]={crop:'wheat',plantedAt:Date.now()-11000};
       localStorage.setItem(Farm.key,JSON.stringify(s));
     },hero);

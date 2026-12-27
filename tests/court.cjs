@@ -1,0 +1,76 @@
+// WORK-064。三档住宅、旧档迁入、两套客厅和满扩田实际触点。
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const [engine,out]=process.argv.slice(2);
+(async()=>{
+ fs.mkdirSync(out,{recursive:true});
+ const browser=await require('playwright-core')[engine].launch();
+ try{
+ const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,offline:true});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000);
+ const tap=async(...ids)=>{for(const id of ids)await p.locator('#'+id).tap()};
+ const snap=async file=>{await p.waitForTimeout(300);await p.screenshot({path:path.join(out,file+'.png')});console.log(file)};
+ const state=()=>p.evaluate(()=>Farm.state);
+ const hit=async id=>{
+   const q=await p.evaluate(k=>typeof k==='number'?Qingwan.center(k):Qingwan.site(k),id);
+   assert.equal(await p.evaluate(q=>document.elementFromPoint(q.x,q.y)?.id,q),'world',String(id));
+   await p.touchscreen.tap(q.x,q.y);
+ };
+ const resume=async()=>{await p.reload();await tap('continueFarm');await p.locator('#tray').waitFor()};
+ try{
+ await p.addInitScript(()=>{const t=Date.now();Date.now=()=>Math.floor(t/600000)*600000+80000+Math.round(performance.now());
+ const set=Storage.prototype.setItem;Storage.prototype.setItem=function(...args){if(window.quota)throw Error('quota');return set.apply(this,args)}});
+ await p.goto(require('node:url').pathToFileURL(require('./target.cjs').entry('main')).href);
+ await tap('newFarm','girl','start');await snap('01-new');
+ assert((await state()).layout.court);
+ await tap('design');await snap('02-menu');await tap('design-upgrade');await snap('03-short');
+ assert(await p.locator('#applyEdit').isDisabled());await tap('cancelEdit');
+ await p.evaluate(()=>{
+   const s=structuredClone(Farm.state);
+   Object.assign(s,{coins:200,completed:1,xp:10,level:2,baked:true,workshops:{mill:[],coop:[],stove:[]},
+    unlocks:{orders:true,expansion:true},order:{id:2,client:'面点师',items:{wheat:2,carrot:2},coins:24,xp:5}});
+   s.plots=Array.from({length:13},(_,i)=>i%6===5?null:{crop:['wheat','carrot','tomato'][Math.floor(i/4)%3],plantedAt:Date.now()-90000});
+   s.town.bridge=true;s.garden={stage:2,rev:2,coupon:false,pots:Array(3).fill(null),gifts:3,stems:[0,0,0],delivered:0,wraps:[0,0]};
+   localStorage.setItem(Farm.key,JSON.stringify(s));
+ });
+ await resume();await tap('design','design-upgrade');await snap('04-up');
+ await p.evaluate(()=>window.quota=true);await tap('applyEdit');assert.equal((await state()).coins,200);
+ await p.evaluate(()=>window.quota=false);await tap('applyEdit');assert.equal((await state()).coins,164);
+ await hit('home');await snap('05-room');await tap('changePlan','piece-0','space-8','saveRoom','changePlan');
+ assert.equal((await state()).life.room[0],1);await tap('leaveRoom');await resume();
+ await hit('home');await tap('changePlan');assert.equal((await state()).life.room[0],8);await tap('leaveRoom');
+ await tap('design','design-well','applyEdit');await hit('well');await snap('06-well');await tap('close');
+ await tap('design','design-pavilion','applyEdit');await hit('pavilion');await p.waitForFunction(()=>Qingwan.actor().phase==='idle');await snap('07-photo');assert.equal(await p.evaluate(()=>Qingwan.actor().away),false);await tap('endPhoto');
+ await resume();await snap('08-court');
+ await p.setViewportSize({width:1440,height:810});
+ await p.evaluate(()=>Qingwan.focus({x:836,y:722},.84));await snap('wide');
+ await p.setViewportSize({width:844,height:390});await p.evaluate(()=>Qingwan.reset());
+ await tap('design','design-home');
+ const dest=await p.evaluate(()=>Qingwan.screen({x:520,y:490}));
+ await p.touchscreen.tap(dest.x,dest.y);await snap('09-move');await tap('applyEdit');
+ assert.deepEqual((await state()).layout.sites.home,{x:520,y:490});
+ await tap('design','design-upgrade');await snap('10-preview');await tap('applyEdit');
+ assert.equal((await state()).coins,68);
+ await tap('design','looks');await snap('11-looks');await tap('terrace1','design','looks','skin1');
+ assert.equal((await state()).layout.level,3);await resume();await snap('12-red');
+ await tap('design','looks','skin3');await resume();await snap('13-manor');
+ const s=await state();assert.equal(s.layout.terrace,1);assert.equal(s.life.room[0],8);assert.equal(s.coins,68);
+ await p.evaluate(()=>{const s=structuredClone(Farm.state);s.layout=Homestead.initial(true);s.plots=Array(24).fill(null);
+ s.layout.sites.well={x:840,y:990};
+ s.layout.tiles=[{...Homestead.snap('road',{x:600,y:900}),kind:'road'}];if(Homestead.check(s.layout))throw Error(Homestead.check(s.layout));localStorage.setItem(Farm.key,JSON.stringify(s))});
+ await resume();const before=await state();await tap('design','moveCourt');await snap('14-relocate');await tap('stayHere','close');
+ assert.deepEqual(await state(),before);
+ await tap('design','moveCourt','acceptMove');await resume();const after=await state();
+ assert.equal(after.layout.level,2);assert.equal(after.coins,before.coins+1);assert.deepEqual(after.life,before.life);
+ assert.equal(after.layout.sites.well.x,280);
+ for(const [width,height] of [[667,375],[844,390],[1280,720]]){
+   await p.setViewportSize({width,height});await tap('focus');
+   await snap('fields-'+width);await hit(0);await hit(23);
+   await p.evaluate(()=>{const t=Date.now();Date.now=()=>t+12000});
+   await hit(0);await hit(23);await tap('focus');await hit('home');await tap('leaveRoom');
+ }
+ assert.equal((await state()).inventory.wheat,after.inventory.wheat+6);
+ assert.deepEqual(errors,[]);console.log('PASS',engine);
+ }catch(e){console.log(errors);await snap('failure');throw e}
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

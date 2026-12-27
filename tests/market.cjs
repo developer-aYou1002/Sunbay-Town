@@ -42,6 +42,8 @@ if(out)fs.mkdirSync(out,{recursive:true});
   const state=()=>page.evaluate(()=>Farm.state);
   const raw=()=>page.evaluate(()=>localStorage.getItem(Farm.key));
   const map=async id=>{
+    if(full&&id==='coop'&&await page.evaluate(()=>Qingwan.camera().y<990))await tap('focus');
+    if(full&&['bridge','stove'].includes(id)&&await page.evaluate(()=>Qingwan.camera().y>=990))await tap('focus');
     const p=await page.evaluate(i=>typeof i==='string'?Qingwan.site(i):Qingwan.center(i),id);
     assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,p),'world',id+' 被遮挡');
     await page.touchscreen.tap(p.x,p.y);

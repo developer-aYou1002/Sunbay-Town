@@ -145,6 +145,10 @@
     $('expand').classList.toggle('shine',canBuy&&!s.unlocks.orders);
     tick();
   }
+  function showFields(){
+    if(farm.state.layout.court&&farm.state.plots.length>4)scene.focus({x:836,y:1095});
+    else scene.reset();
+  }
   function select(key,orderId=null){
     selected=key;fieldOrder=orderId;
     for(const [k] of seeds)$('seed-'+k).setAttribute('aria-pressed',String(k===key));
@@ -179,7 +183,7 @@
       $('cancelStart').focus({preventScroll:true});
       return;
     }
-    const result=farm.start(hero,confirmed);
+    const result=farm.start(hero,confirmed,true);
     if(!result.ok)return toast(result.error,3600);
     overwrite=false;play();
   }
@@ -275,7 +279,7 @@
         const recipe=farm.recipes[k];
         if(k==='fish')return fishing();
         if(recipe)return workshop(recipe.station,k);
-        close();select(k,o.id);scene.reset();
+        close();select(k,o.id);showFields();
         if(farm.crops[k].cost>s.coins && n>amount(k)+pending(k,s))toast('免费小麦每份能卖 2 金币');
       });
     }
@@ -340,7 +344,7 @@
     if(fn)on('go',fn);
     else on('buy',()=>{
       if(!success(farm.expand(n)))return;
-      SunbayComfort.play('build');close();scene.reset();scene.celebrate([n],'buy');
+      SunbayComfort.play('build');close();showFields();scene.celebrate([n],'buy');
       toast('第 '+(n+1)+' 块田已开垦'+(!s.unlocks.orders?'，新订单来了！':'！'));
     });
   }
@@ -444,7 +448,7 @@
       '<div class="build">'+(req.error?'<span class="warn">'+req.error+(req.hint?'，'+req.hint:'')+'</span>'+act('fund',action,'sub'):act('build','建造'+site.name))+'</div>';
   }
   function goSource(k,needed=null){
-    if(k==='wheat'){close();select('wheat');scene.reset();toast('小麦免费，种下后 10 秒成熟');}
+    if(k==='wheat'){close();select('wheat');showFields();toast('小麦免费，种下后 10 秒成熟');}
     else if(k==='expand')expand();
     else if(k==='warehouse')warehouse();
     else workshop(k,needed);
@@ -683,7 +687,7 @@
     if($('makeStall'))on('makeStall',()=>serve('stall',0,'早餐摊开张啦！'));
     for(const [id,r] of menu)if($('serve-'+id))on('serve-'+id,()=>{
       if(!stock.pancake)return workshop('stove');
-      if(!stock[id]){close();select(id);scene.reset();return;}
+      if(!stock[id]){close();select(id);showFields();return;}
       serve(id,k.sold,r.name+'卖出，获得 '+r.price+' 金币');
     });
   }
@@ -774,7 +778,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.2 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -832,7 +836,12 @@
       try{localStorage.setItem(foldKey,foldChoice)}catch{toast('偏好无法保存，仅本页生效')}
     });
     on('order',order);on('expand',expand);on('warehouse',warehouse);on('profile',profile);
-    on('settings',settings);on('focus',()=>{scene.cancel();scene.reset();});
+    on('settings',settings);on('focus',()=>{
+      scene.cancel();
+      if(!farm.state.layout.court)return scene.reset();
+      const c=scene.camera();
+      if(c.y>=990)scene.focus({x:836,y:640});else scene.focus({x:836,y:1095});
+    });
     on('close',close);on('shade',e=>{if(canClose && e.target===$('shade'))close();});
     document.addEventListener('keydown',e=>{
       if(e.key!=='Escape')return;

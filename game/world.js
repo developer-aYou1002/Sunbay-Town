@@ -8,8 +8,11 @@
   const frames = {
     ...Boulevard.frames,...Quay.frames,...SunbayDay.frames,
     apple:[0,0,679,705,'trees'],cherry:[684,0,774,707,'trees'],hedge:[1460,25,712,648,'trees'],
-    road:[0,0,224,224,'road'], cottage:[0,10,705,579,'yard'],pavilion:[727,8,513,565,'yard'],
-    well:[68,608,512,608,'yard'],pink:[625,656,624,523,'yard'],
+    road:[0,0,224,224,'road'], cottage:[0,10,705,579,'yard'],
+    house1:[20,245,680,610,'houses'],house2:[0,120,813,780,'villa'],house3:[0,0,1536,1024,'manor'],
+    pavilion:[1040,0,485,502,'court'],teaSet:[18,4,490,488,'court'],orange:[548,514,460,488,'court'],
+    flowers:[22,552,486,424,'court'],gateLight:[1094,520,314,476,'court'],
+    well:[570,8,382,465,'court'],pink:[625,656,624,523,'yard'],
     carpenter:[0,0,724,724,'neighbors'], vendor:[724,0,724,724,'neighbors'], baker:[1448,0,724,724,'neighbors'],
     wheatRipe: [32,10,325,342], carrotRipe: [401,23,314,334],
     tomatoRipe: [749,42,329,310], shoot: [1144,117,251,183],
@@ -100,7 +103,7 @@
   }
   const soils=Array.from({length:6},(_,i)=>soil(i));
   let reduced=SunbayComfort.reduced;
-  const cam={x:836,y:470,z:1}, far=.91;
+  const cam={x:836,y:470,z:1}, far=.81;
   let w,h,pixel,base,groundW,groundH,ready=false,playing=false,dirty=true;
   let game, gesture=null, hover=-1, lastFrame=0, lastTick=-1, bursts=[];
   const pointers = new Map();
@@ -150,16 +153,16 @@
   function buildYard(keepPosition=false){
     const {plots,hero,layout,workshops}=Farm.state,n=plots.length;
     const garden=Farm.garden(Farm.state),occupied={...workshops,glass:garden.stage===2};
-    const area=H.field(n),paths=H.navigation(layout,occupied,n);
+    const area=H.field(n,layout),paths=H.navigation(layout,occupied,n);
     buildings=H.sites(layout,occupied).filter(s=>s.id!=='glass'||garden.stage).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
       const [,,w,h]=frame(s.art);
-      s.height=s.size*h/w;
+      s.height=s.id==='home'?[0,226,373,316][H.look(layout)]:s.size*h/w;
     }
     farmer=TownFarmer(hero,images[hero+'-actions'],images[hero+'-turns'],paths,area.spawn,reduced,images.back,keepPosition?farmer?.inspect():null);
   }
   const coords=H.coords;
-  const grid=()=>H.grid(Farm.state?.plots.length||12);
+  const grid=()=>H.grid(Farm.state?.plots.length||12,Farm.state?.layout);
   const tile=(i,g=grid())=>H.tile(i,g);
   const zoom=()=>quay.inside()?Math.min(w/1500,h/895)*cam.z:base*cam.z;
   function screen({x,y}){return {x:(x-cam.x)*zoom()+w/2,y:(y-cam.y)*zoom()+h/2};}
@@ -169,7 +172,7 @@
     if(!s) return -1;
     const u=(x-g.x)/(2*g.r),v=(y-g.y)/g.r;
     const col=Math.floor((v+u)/2),row=Math.floor((v-u)/2);
-    return coords.findIndex(([a,b],i)=>i<s.plots.length && a===col && b===row);
+    return coords.findIndex(([a,b],i)=>i<s.plots.length && (g.court?a===row&&b===col:a===col&&b===row));
   }
   function isNext(p){
     const s=Farm.state;
@@ -186,7 +189,10 @@
     const dx=Math.max(0,(groundW-w/zoom())/2),dy=Math.max(0,(groundH-h/zoom())/2);
     cam.x=clamp(cam.x,836-dx,836+dx);cam.y=clamp(cam.y,470-dy,470+dy+(playing?890:0));dirty=true;
   }
-  function reset(){Object.assign(cam,{x:836,y:470,z:1});dirty=true;}
+  function reset(){
+    const s=Farm.state;
+    Object.assign(cam,s?.layout.court&&!quay.inside()?{x:836,y:640,z:s.plots.length<=4?.81:1}:{x:836,y:470,z:1});dirty=true;
+  }
   function scaleAt(z,p,anchor=world(p)){
     cam.z=clamp(z,far,2.25);
     cam.x=anchor.x-(p.x-w/2)/zoom();cam.y=anchor.y-(p.y-h/2)/zoom();keepInBounds();
@@ -297,8 +303,8 @@
     c.restore();
   }
   function plotLand(c,edit){
-    const l=Farm.state.layout, limit=H.land[l.land],grow=edit?.cmd.kind==='expand';
-    const next=grow&&H.land[l.land+1];
+    const l=Farm.state.layout, limit=H.limit(l),grow=edit?.cmd.kind==='expand';
+    const next=grow&&H.limit(l,l.land+1);
     if(limit<1650){
       c.save();c.fillStyle='#38551a59';c.fillRect(-84,next||limit,1850,1910-(next||limit));c.restore();
       if(next)colorArea(c,[{x:48,y:limit},{x:1624,y:limit},{x:1624,y:next},{x:48,y:next}],'#cfff6966','#ffffd5');
@@ -316,7 +322,7 @@
     }
     if(!edit)return;
     colorArea(c,[{x:48,y:128},{x:1624,y:128},{x:1624,y:limit},{x:48,y:limit}],'#f7ff9722','#fffdb8');
-    colorArea(c,H.reserve,'#71432840','#fff0a4');
+    colorArea(c,l.court?H.field(24,l).rim:H.reserve,'#71432840','#fff0a4');
     colorArea(c,H.bridge,'#76361fa6','#fff7db');
     sign(c,1330,257,(Farm.state.town.bridge?'花桥':'旧桥')+' · 固定');
     if(edit.cmd.kind==='paint'){
@@ -345,6 +351,7 @@
     const pos=world(p);
     // 先检查名牌和木牌，再按从前到后的顺序检查实体。
     for(const s of buildings){
+      if(Farm.state.layout.court&&screen(s).y>h+20)continue;
       if(!s.built){
         const m=marker(s);
         if(Math.abs(m.x-pos.x)<104&&Math.abs(m.y-pos.y)<54)return s.id;
@@ -361,16 +368,29 @@
       if(d<score){score=d;best=s.id;}
     }
     if(best)return best;
+    for(const s of buildings)if((s.id==='well'||s.id==='pavilion')&&Math.abs(pos.x-s.x)<s.size*.42&&pos.y<=s.base&&pos.y>s.base-s.height*(s.id==='well'?.85:.53))return s.id;
     const host=SunbayDay.hit(pos,false);
     if(host)return host;
     const home=buildings.find(s=>s.id==='home');
     if(Math.abs(pos.x-home.x)<home.size*.35 && pos.y>home.base-home.height*.86 && pos.y<home.base-35)return 'home';
   }
+  const court=SunbayCourt({sprite,shade,oval,offscreen});
+  function house(c,level,x,y){
+    const w=[0,302,444,438][level],h=[0,226,373,316][level];
+    const [u,v,a,b,key]=frame('house'+level);
+    c.drawImage(images[key],u,v,a,b,x-w/2,y-h+10,w,h);
+    const l=Farm.state.layout;
+    if(level===3&&l.level===3&&l.terrace){
+      const flower=l.terrace===1;
+      for(const dx of [-59,46])sprite(c,flower?'flowers':'gateLight',x+dx,y-129,flower?53:28);
+    }
+  }
   function drawSite(c,t,s,fade){
     const {id,x,base:y,size}=s;
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
-    shade(c,0,-s.r*.65,size*.56,size*.19);sprite(c,s.art,0,0,size);
+    shade(c,0,-s.r*.65,size*.56,size*.19);
+    if(id==='home')house(c,H.look(Farm.state.layout),0,0);else sprite(c,s.art,0,0,size);
     if(id==='glass'&&Farm.garden(Farm.state).pots.length===6){
       c.fillStyle='#9e5a35';c.fillRect(-119,-29,92,12);
       for(let i=0;i<3;i++)sprite(c,'cosmos',-104+32*i,-24,45);
@@ -402,6 +422,7 @@
     c.restore();
   }
   function drawLabel(c,s){
+    if(Farm.state.layout.court&&screen(s).y>h+20)return;
     if(!showLabel(s))return;
     const {id,built,name}=s;
     const job=Farm.state.workshops[id]?.[0];
@@ -458,10 +479,11 @@
       c.save();
       colorArea(c,YardPaths.diamond(p,item.r),color,edge);
       c.globalAlpha=.78;
-      const cottage=id==='home'&&cmd.kind!=='upgrade'&&Farm.state.layout.level===1;
-      sprite(c,cottage?'cottage':id,p.x,p.y+item.r,cottage?464:item.size);
+      const l=Farm.state.layout;
+      if(id==='home')house(c,cmd.kind==='upgrade'?l.level+1:H.look(l),p.x,p.y+item.r);
+      else sprite(c,id,p.x,p.y+item.r,item.size);
       c.globalAlpha=1;
-      const [dx,dy]=item.gate;
+      const [dx,dy]=id==='home'&&l.court?[-40,175]:item.gate;
       oval(c,p.x+dx,p.y+dy,25,14,'#fffcdf');
       oval(c,p.x+dx,p.y+dy,18,9,bad?'#e13f19':'#3d9d18');
       c.restore();
@@ -491,6 +513,7 @@
   }
   function town(c,t){
     const edit=game.edit(),l=Farm.state.layout;
+    if(l.court)court.back(c,l);
     plotLand(c,edit);
     if(!edit&&Farm.state.flowerFair?.won)flowerBasket(c,945,341,3,.86);
     quay.riverside(c,edit);
@@ -507,8 +530,14 @@
     faded=[];
     function hero(){farmer.draw(c,t,{shade,oval,glint},dim);painted=true;}
     const scenery=[...buildings,...l.tiles.filter(p=>p.kind!=='road')].sort((a,b)=>a.y-b.y);
+    if(l.court){
+      scenery.push({kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});
+      scenery.sort((a,b)=>a.y-b.y);
+    }
     for(const s of scenery){
       if(!painted&&s.y>pos.y)hero();
+      if(s.kind==='front'){court.front(c);continue}
+      if(s.kind==='teaSet'){shade(c,s.x,s.y,93,24);sprite(c,'teaSet',s.x,s.y+23,166);continue}
       if(s.kind){
         shade(c,s.x,s.y,54,20);sprite(c,s.kind,s.x,s.y+20,88);continue;
       }
@@ -694,7 +723,7 @@
   const point=e=>({x:e.clientX,y:e.clientY});
   const distance=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y);
   const middle=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
-  function enabled(){return playing && !game.blocked();}
+  function enabled(){if(document.getElementById("endPhoto"))return false;return playing && !game.blocked();}
   // 一指从哪个表面起手就归哪个表面。第二指即使落在按钮上也撤销预览。
   // 缩放中替换触点时重设基准，最后一指抬起前不会变回耕作或单击。
   function pinch(){
@@ -820,6 +849,7 @@
         if(g.editing)game.place(g.anchor);
         else if(g.plus)game.expand();
         else if(g.site){
+          if(g.site==='well'||g.site==='pavilion')return game.landmark(g.site);
           if(g.site==='home'||Farm.residents[g.site])return game.visit(g.site);
           if(g.site==='glass'||Farm.state.workshops[g.site])farmer.go(H.entry(Farm.state.layout,g.site));
           game.workshop(g.site);
@@ -837,7 +867,7 @@
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
     // 部分 WebView 会拒绝同时预解码全部大图。分批等待 load，
     // 让内核按绘制需要解码，避免把尚未用到的场景一起驻留在内存。
-    const names=[...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
+    const names=['court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
     const status=document.querySelector('#loading span');
     let loaded=0;
     const load=name=>new Promise((resolve,reject)=>{
@@ -876,6 +906,8 @@
   window.Qingwan=Object.freeze({init,motion,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
     camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
+    faceCamera:()=>{farmer.pose();dirty=true;},
+    poseAt:id=>farmer.go(H.entry(Farm.state.layout,id)),
     screen,world, faded:()=>faded.slice(), site:siteCenter, rebuild:()=>{buildYard(true);dirty=true;},sprite,
     travel,goBridge,abroad:()=>quay.abroad(),inside:()=>quay.inside(),crossing:()=>quay.crossing(),actor:()=>quay.actor()||farmer?.inspect()});
 })();

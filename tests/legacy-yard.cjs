@@ -2,6 +2,7 @@
 function legacy(f=window.Farm){
   if(f.state.plots.length!==3)return {ok:true,state:f.state};
   const old=JSON.parse(JSON.stringify(f.state));
+  if(old.layout?.court)old.layout=window.Homestead.initial(false);
   old.plots=Array(12).fill(null);
   old.order.items.wheat=4;
   const preview=f.ledger().preview(JSON.stringify(old));
