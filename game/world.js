@@ -622,24 +622,38 @@
     }
     effects(c,t);petals(c,t);
   }
+  // 田内坐标与真实田格解耦，三簇共用一个生长时钟、触控目标与收获量。
+  const rows={
+    wheat:[[-42,4,.88],[40,5,.91],[0,37,1]],
+    carrot:[[-39,4,.88],[40,5,.9],[0,35,1]],
+    tomato:[[-38,3,.88],[40,4,.87],[0,36,1]],
+    cosmos:[[-40,4,.91],[41,4,.91],[0,35,1]]
+  };
   function drawCrop(c,crop,x,y,r,left,index,t){
     c.save();c.translate(x,y);c.scale(r/64,r/64);
-    if(!left){
-      shade(c,0,22,71,26);
-      const sway=reduced?0:Math.sin(t/480+index)*1.7;
-      const wheat=crop==='wheat';
-      sprite(c,crop+'Ripe',sway,34,130,wheat?132:112);
-      if(!reduced) glint(c,45,-43,12*Math.max(0,Math.sin(t/400+index*2))**3);
-    } else {
-      const progress=1-left/(Farm.crops[crop].seconds*1000);
-      const sz=24+progress*28;
-      for (const [dx,dy,k] of [[-43,14,1],[43,14,.96],[0,33,1.02]]){
-        shade(c,dx,dy,18,6);sprite(c,'shoot',dx,dy,sz*k);
+    const progress=clamp(1-left/(Farm.crops[crop].seconds*1000),0,1);
+    const sway=reduced?0:Math.sin(t/480+index)*1.7;
+    const size=(crop==='wheat'?95:87)+(index*7%11)-5;
+    for(const [dx,dy,k] of rows[crop]){
+      const jitter=((index*13+dx*7+dy*3+500)%9)-4;
+      const ox=dx+sway*k+jitter,oy=dy+(index%3-1)*2;
+      shade(c,dx,oy,16+progress*19,6+progress*4);
+      if(!left)sprite(c,crop+'Ripe',ox,oy,size*k,99,dx<0);
+      else if(progress<.55)sprite(c,'shoot',ox,oy,(19+progress*55)*k,60,dx<0);
+      else{
+        const scale=(.56+(progress-.55)*.62)*k;
+        c.save();c.globalAlpha=.56;
+        sprite(c,crop+'Ripe',ox,oy,size*scale,84,dx<0);c.restore();
+        sprite(c,'shoot',ox,oy,39*k);
       }
+    }
+    if(!left){
+      if(!reduced) glint(c,45,-43,12*Math.max(0,Math.sin(t/400+index*2))**3);
+    }else{
       // 倒计时在土面内，成熟后自动消失。
-      c.fillStyle='#46220cd9';c.beginPath();c.roundRect(-39,-48,78,31,17);c.fill();
+      c.fillStyle='#46220cd9';c.beginPath();c.roundRect(-42,-53,84,37,17);c.fill();
       c.fillStyle='#fff5cc';c.textAlign='center';c.textBaseline='middle';
-      c.font='800 23px system-ui';c.fillText(Math.ceil(left/1000)+'s',0,-33);
+      c.font='800 26px system-ui';c.fillText(Math.ceil(left/1000)+'s',0,-35);
       c.fillStyle='#c1ed44';c.fillRect(-27,-20,54*progress,3);
     }
     c.restore();

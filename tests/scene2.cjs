@@ -90,6 +90,34 @@ const url=require('node:url').pathToFileURL(require('./target.cjs').entry('main'
  assert.equal((await read()).layout.sites.home.x,520);
  await p.evaluate(()=>Qingwan.poseAt('home'));await at(480,665);
  console.log('088 PASS');
+ for(const n of [3,12,13,24]){
+   const s=structuredClone(n===3?fresh:mature);
+   s.plots=Array.from({length:n},()=>({crop:'wheat',plantedAt:Date.now()-120000}));
+   await p.evaluate(x=>localStorage.setItem(Farm.key,JSON.stringify(x)),s);
+   await resume();if(n>4)await tap('focus');
+   await snap('field-'+n);
+   const cells=await p.evaluate(()=>Farm.state.plots.map((_,i)=>Qingwan.center(i)));
+   const count=(await read()).inventory.wheat||0;
+   for(const cell of cells)await p.touchscreen.tap(cell.x,cell.y);
+   const end=await read();
+   assert.equal(end.inventory.wheat,count+n,'harvest '+n);
+   assert.ok(end.plots.every(t=>!t));
+   const {x,y}=cells[0];await p.touchscreen.tap(x,y);
+   const planted=(await read()).plots[0];
+   assert.equal(planted.crop,'wheat');
+   await p.touchscreen.tap(x,y);assert.deepEqual((await read()).plots[0],planted);
+   if(n===12){
+     await tap('expand','buy');
+     const extended=await read();
+     assert.equal(extended.coins,end.coins-40);
+     assert.equal(extended.plots.length,13);
+     assert.deepEqual(extended.plots[0],planted);
+     const last=await p.evaluate(()=>Qingwan.center(12));
+     await p.touchscreen.tap(last.x,last.y);
+     assert.equal((await read()).plots[12].crop,'wheat');
+   }
+ }
+ console.log('089 PASS');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

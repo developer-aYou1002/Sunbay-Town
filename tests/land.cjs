@@ -27,3 +27,12 @@ test('087 台阶、院门、田边、工坊与桥头连接，铺路不穿地基'
    for(const {points} of links)for(let i=1;i<points.length;i++)assert.ok(paths.clear(points[i-1],points[i]));
  }
 });
+test('089 宽庭院逐格扩田不挪动旧格，不缩小第十三格',()=>{
+ const layout=H.spacious();
+ const full=H.grid(24,layout);
+ for(let n=3;n<=24;n++){
+   const g=H.grid(n,layout);
+   assert.equal(g.r,56);
+   for(let i=0;i<n;i++)assert.deepEqual(H.tile(i,g),H.tile(i,full));
+ }
+});

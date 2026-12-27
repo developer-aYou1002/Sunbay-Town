@@ -1,5 +1,7 @@
 # 晴湾小镇 2.0.10 · Android 与浏览器
 
+[3.0.0-alpha.5 内测 · WORK-089](WORK-089.md) · versionCode 10019，保留 2.0.10 的交付物。
+
 [3.0.0-alpha.4 内测 · WORK-088](WORK-088.md) · versionCode 10018，保留 2.0.10 的交付物。
 
 [3.0.0-alpha.3 内测 · WORK-087](WORK-087.md) · versionCode 10017，保留 2.0.10 的交付物。
