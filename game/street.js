@@ -1,6 +1,6 @@
 'use strict';
 // 站前街的建筑、建设册和指引共用同一份进度。确认时沿用打开详情时的凭单。
-window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop})=>{
+window.StationStreet=({claims,remember,prepButton,supplyList,scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop})=>{
   const {projects,services,street,prosperity,receipt,freight}=farm;
   const byId=id=>document.getElementById(id);
   const bill=html=>'<div class="fairBill">'+html+'</div>';
@@ -109,7 +109,7 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
     const pin=farm.avenue(s).route;
     const routes=['grain','fresh','snack'].sort((x,y)=>Number(y===pin)-Number(x===pin)).map(id=>{
       const {item,qty,name}=services[id];
-      const n=s.inventory[item],held=s.order?.items[item]||0;
+      const n=s.inventory[item],held=claims(s,item).held;
       const status=n<qty?'<span class="warn">还缺 '+(qty-n)+' 份</span>':
         n-qty<held?'<span class="warn">含订单备货</span>':'直售 '+farm.quote(s,item,qty)+' 金币';
       return '<div class="line">'+art(item)+'<div class="summary">'+(id===pin?'★ ':'')+name+' · '+farm.goods[item].name+' × '+qty+
@@ -125,7 +125,7 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
   function service(s,id){
     const {item,qty,name,at}=services[id],a=street(s),pay=freight(s,id);
     const cargo=at===4,coach=at===3;
-    const n=s.inventory[item],lack=Math.max(0,qty-n),held=s.order?.items[item]||0;
+    const n=s.inventory[item],lack=Math.max(0,qty-n),held=claims(s,item).held;
     const reserve=held&&n-qty<held;
     const image=cargo?(a.stage>=5?'tram':'depot'):coach?'tourists':'cafe';
     const title=cargo?'晴湾镇 → '+name:coach?'晴湾客运站':'面包商街';
@@ -140,9 +140,9 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
     const action=cargo?(reserve?'发货':'确认发货'):coach?'接待旅客':id==='pastry'?'送面粉':'送麦';
     const gain=cargo?'第 '+(a.shipments+1)+' 单已送达'+name:coach?'旅客到站了！':'面包房收到了小麦';
     card(title,image,'<strong>'+farm.goods[item].name+' × '+qty+'　+'+pay+' 金币</strong>'+
-      '<p>'+desc+'</p>'+bill(art(item)+'库存 '+n+'　'+art('coin')+'余额 '+s.coins)+
+      '<p>'+desc+'</p>'+bill(art(item)+'库存 '+n+' · 可用 '+claims(s,item).free+'　'+art('coin')+'余额 '+s.coins)+
       (lack?'<p class="warn">还缺 '+lack+' 份'+farm.goods[item].name+'。</p>':
-        reserve?'<p class="warn">会动用街坊备货，原单将缺 '+(held+qty-n)+' 份。</p>':
+        reserve?'<p class="warn">将用到备货 · '+claims(s,item).summary+'<br>发货后还差 '+(held+qty-n)+' 份。</p>':
         note('交付后库存 '+(n-qty)+'，余额 '+(s.coins+pay)+' 金币。')),
       lack?help:reserve?'仍要'+action:action,lack?go:()=>submit(s,id,gain+'　+'+pay+' 金币'),
       cargo?depot:close,reserve&&!lack?'留给订单':cargo?'返回货栈':'再想想');
@@ -153,7 +153,7 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
       const batches=Math.min(5,Math.floor((n-held)/2));
       if(batches>=2)extra('supplyAll','送 '+batches*2+' 麦 +'+batches*9,()=>{
         card('面包商街 · 合并送麦','cafe','<strong>'+batches+' 趟 · +'+batches*9+' 金币</strong>'+
-          bill('小麦 '+n+' → '+(n-batches*2))+note('已为街坊留出 '+held+' 份。'),
+          bill('小麦 '+n+' → '+(n-batches*2))+note('已为其他用途留出 '+held+' 份。'),
           '确认送麦',()=>submit(s,'batchSupply','送麦 +'+batches*9+' 金币'),()=>service(s,id),'返回');
       });
       if(a.supplied)extra('pastry','面粉单',()=>service(s,'pastry'));
@@ -162,6 +162,11 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
       modal('晴湾站 · 第 '+a.trips+' 班','<canvas id="stationPic" width="860" height="440" style="width:100%"></canvas>'+act('toCoach','返回车站'));
       byId('panel').classList.add('wide');
       scene.stationPhoto(byId('stationPic').getContext('2d'));on('toCoach',()=>service(s,id));
+    });
+    prepButton(()=>supplyList('cargo',id));
+    if(lack)on('streetGo',()=>{
+      remember(()=>service(farm.state,id),name,services[id]);
+      go();
     });
     refresh(()=>service(farm.state,id));
   }
@@ -186,5 +191,5 @@ window.StationStreet=({scene,farm,art,act,on,modal,close,toast,success,travel,re
       });
     }
   }
-  return {book,hint,open};
+  return {book,hint,open,service:id=>service(farm.state,id)};
 };

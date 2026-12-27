@@ -1,6 +1,6 @@
 'use strict';
 // 花盆只在播种和采摘时写入，成熟时间由播种时刻计算。
-window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
+window.GlassGarden=({remember,prepButton,farm,art,act,on,modal,close,toast,success,market,scene})=>{
   const $=id=>document.getElementById(id);
   let seed=0,second=-1;
   const petals=(color,n,r)=>Array.from({length:n},(_,i)=>
@@ -110,7 +110,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       '<div class="glassTools"><span>'+s.coins+' 金币 · '+(g.gifts?'赠种余 '+g.gifts+' 次':g.pots.every(Boolean)?'花盆已满':'选花种，点空盆')+'</span>'+
       act('quickCut','收花连种')+act('batchGarden',g.pots.length===6?'批量与扩建':'批量种收','sub')+act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
     $('panel').classList.add('wide','greenhouse');
-    on('quickCut',harvest);on('batchGarden',()=>batches());
+    prepButton(()=>materials(false));on('quickCut',harvest);on('batchGarden',()=>batches());
     second=-1;tick();on('leaveGlass',close);
     farm.blooms.forEach((_,k)=>on('bloom-'+k,()=>{seed=k;render()}));
     g.pots.forEach((p,i)=>on('pot-'+i,()=>{
@@ -135,6 +135,28 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       act('billBack','回到订单'));
     on('billBack',()=>orders(atShop));
   }
+  function materials(atShop){
+    const g=farm.garden(farm.state);
+    const rows=farm.bouquets.map((b,i)=>{
+      const needed=b.recipe.map((n,k)=>n?flower(k)+farm.blooms[k].name+' '+g.stems[k]+'/'+n:'').join('');
+      const short=b.recipe.findIndex((n,k)=>n>g.stems[k]);
+      return '<div class="bouquetCard"><strong>'+b.name+' · 可扎 '+farm.bundleLimit(g,i)+' 束</strong>'+
+        '<div class="ingredients">'+needed+'</div>'+act('grow-'+i,short<0?'去扎花':'补'+farm.blooms[short].name,'sub')+'</div>';
+    });
+    const conflict=g.stems[0]===3&&g.stems[1]&&g.stems[2];
+    modal('花摊备料 · 现有 / 每束所需','<div class="bouquetList">'+rows.join('')+'</div>'+
+      '<p class="note">'+(conflict?'两种花束共用波斯菊，同时各扎一束还差 1 枝。':'两种花束共用波斯菊，最多可扎数不能相加。')+
+      '<br>花房的鲜花和田里收获的波斯菊分开存放。</p>'+act('flowerReturn','回订单','sub'));
+    $('panel').classList.add('wide','greenhouse');
+    on('flowerReturn',()=>orders(atShop));
+    farm.bouquets.forEach((b,i)=>on('grow-'+i,()=>{
+      remember(()=>orders(atShop),atShop?'花摊订单':'扎花台');
+      if(atShop)market.travel('');
+      const short=b.recipe.findIndex((n,k)=>n>g.stems[k]);
+      if(short<0)return orders(false);
+      seed=short;render();toast('选好'+farm.blooms[short].name+'了，点空盆种植');
+    }));
+  }
   function orders(atShop){
     const s=farm.state,g=farm.garden(s);
     const a=farm.square(s);
@@ -154,7 +176,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       '<div class="actions">'+act('pinBundle','置顶'+farm.bouquets[1-a.pin].name,'sub')+act('gemBill','💎 '+farm.diamonds(s)+' · 明细','sub')+act('flowersBack',atShop?'回花摊':'回花架','sub')+
       (!atShop?act('sendFlowers','去花摊交花'):'')+'</div>');
     $('panel').classList.add('wide','greenhouse');
-    on('gemBill',()=>ledger(atShop));
+    prepButton(()=>materials(atShop));on('gemBill',()=>ledger(atShop));
     on('flowersBack',atShop?()=>market.destination('stall'):render);
     if(!atShop)on('sendFlowers',()=>{market.travel('market');orders(true)});
     on('pinBundle',()=>{if(success(farm.setSquare('pin',1-a.pin)))orders(atShop)});
@@ -167,6 +189,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
     });
     farm.bouquets.forEach((b,i)=>on('bundle-'+i,()=>{
       if(atShop&&!g.wraps[i]){
+        remember(()=>orders(true),'花摊订单');
         market.travel('');scene.focus(s.layout.sites.glass,1.08);return orders(false);
       }
       const k=b.recipe.findIndex((n,j)=>n>g.stems[j]);

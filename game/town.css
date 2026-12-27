@@ -323,3 +323,10 @@ html,body,main{overflow:clip}
 .queue:has(.slot:nth-child(4)) .refund{font-size:22px;padding:17px 7px;white-space:nowrap}
 .queue:has(.slot:nth-child(4)) small{font-size:20px;white-space:nowrap}
 .queue:has(.slot:nth-child(4)) .waiting canvas{display:none}
+#panel #slipLink{position:absolute;top:-23px;left:8px;min-width:0;padding:12px 24px;font-size:28px;line-height:1.25;border-radius:38px}
+#panel.supplyPanel{width:980px;padding-bottom:24px}
+.supplyList{width:100%;max-height:424px;overflow-y:auto;touch-action:pan-y;display:grid;gap:10px}
+.supplyList .line{padding:9px 18px;background:#fff9e9;border-radius:24px;border:3px solid #eaba75;text-align:left}
+.supplyList .summary{flex:1;font-size:29px}
+.supplyList .summary small{display:block;font-size:24px}
+.supplyList button{min-width:180px;font-size:27px}

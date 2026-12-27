@@ -1,6 +1,6 @@
 'use strict';
 // 衣橱只在确认时换装。丰收节按场次和街坊交单，所有弹窗均可关掉继续经营。
-window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,refresh})=>{
+window.SunbayFestival=({remember,scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,refresh})=>{
   const $=id=>document.getElementById(id);
   const {suits,feast,bonus}=farm;
   const row=actions=>'<div class="actions">'+actions+'</div>';
@@ -166,6 +166,7 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     }
     on('backFeast',board);
     if(button)on('sendFeast',()=>{
+      if(!enough)remember(()=>request(o),'丰收节');
       if(!enough)return prepare(item==='flour'&&!pending&&s.inventory.wheat<2?'wheat':item);
       if(!success(farm.gather(person,a.round)))return;
       if(!last)board();

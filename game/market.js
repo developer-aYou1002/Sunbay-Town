@@ -1,9 +1,9 @@
 'use strict';
 // 从旧桥、摊位和公共建筑进入。仅在确认时提交，跨场景和重看花车均不发奖。
-window.SunbayMarket=({openTailor,neighbor,flowerOrders,scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
+window.SunbayMarket=({claims,remember,prepButton,supplyList,openTailor,neighbor,flowerOrders,scene,farm,art,act,on,modal,close,toast,success,select,update,workshop,expand,order,refresh})=>{
   const byId=id=>document.getElementById(id);
   const {fair}=farm;
-  const street=StationStreet({scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop});
+  const street=StationStreet({claims,remember,prepButton,supplyList,scene,farm,art,act,on,modal,close,toast,success,travel,refresh,shop,pool,residents,workshop});
   function hud(){
     const market=scene.inside(),parade=scene.crossing();
     byId('hud').classList.toggle('away',market||parade);
@@ -108,6 +108,7 @@ window.SunbayMarket=({openTailor,neighbor,flowerOrders,scene,farm,art,act,on,mod
       travel('');scene.rebuild();scene.focus(s.layout.sites.glass,1.08);
       toast('已定位花房地基 · 点木牌查看建造费用');
     });
+    prepButton();
     on('takeHome',()=>travel(''));
   }
   function residents(){
@@ -209,5 +210,5 @@ window.SunbayMarket=({openTailor,neighbor,flowerOrders,scene,farm,art,act,on,mod
   on('returnYard',()=>travel(''));
   on('replayCart',()=>travel('parade'));
   on('skipCart',()=>travel('market'));
-  return {hud,hint,destination,travel,flowerOrders,book:street.book};
+  return {service:street.service,hud,hint,destination,travel,flowerOrders,book:street.book};
 };

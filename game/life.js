@@ -1,6 +1,6 @@
 'use strict';
 // 见面、送礼与进屋共用两岸入口。弹窗中的确认保留当时的委托序号与游戏日。
-window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,update,workshop,order,market,refresh})=>{
+window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,select,update,workshop,order,market,refresh})=>{
   const $=id=>document.getElementById(id);
   const people=Object.keys(farm.residents),{schedule}=SunbayDay;
   const items=['sofa','tea','shelf','rocker','vase','pastry'];
@@ -99,6 +99,7 @@ window.SunbayLife=({farm,scene,art,act,on,modal,close,toast,success,select,updat
     on('hold',()=>chat(id));
     on('give',()=>{
       if(!enough){
+        remember(()=>offer(id,action),'街坊委托');
         if(guidance==='去买花种')return market.destination('restock');
         if(scene.inside())market.destination('return');
         if(item==='flour')return workshop('mill','flour');
