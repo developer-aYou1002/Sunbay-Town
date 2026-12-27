@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晴湾小镇 · 晴湾集市 · 午后与灯夜</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff8ea;color:#51351f;font:16px/1.5 system-ui,sans-serif}main{max-width:1590px;margin:auto;padding:22px 28px}
+header,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}header{border-bottom:2px solid #e4cca1;padding-bottom:13px}
+small,b{color:#2e7161}small{font-weight:bold;letter-spacing:.1em}h1,h2{margin:0}h1{font-size:28px}h2{font-size:21px;margin:17px 0 7px}
+button{background:white;border:1px solid #dbc092;color:inherit;border-radius:20px;font:inherit;padding:6px 16px;cursor:pointer}button.active{background:#326853;color:white;border-color:#326853}
+section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}a{color:inherit;text-decoration:none;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 5px #8b51211c;border:1px solid #ead2a6}a:hover{border-color:#297560}img{display:block;width:100%}span{display:block;padding:8px 12px;font-size:15px}b{margin-right:12px}footer{margin-top:19px;color:#765432;font-size:15px}
+dialog{padding:0;border:0;background:none;max-width:min(96vw,1280px)}dialog::backdrop{background:#271a0eeb}dialog img{max-height:83vh;object-fit:contain}dialog nav{justify-content:center;margin-top:8px}strong{color:white}
+@media(max-width:860px){section{grid-template-columns:1fr}main{padding:16px}h1{font-size:24px}dialog strong{width:100%;text-align:center}}
+</style>
+<main><header><div><small>晴湾小镇　/　WORK-066　·　第二版</small><h1>晴湾集市 · 午后与灯夜</h1></div><nav><button onclick="draw(1280)">1280 × 720</button><button onclick="draw(667)">667 × 375</button></nav></header><p>同一机位对比　<a href="../1280-tailor-3.png">原三级店面</a>　<a href="1280-tailor-3.png">新三级店面</a>　<a href="../1280-market-3.png">原广场</a>　<a href="1280-market-3.png">新广场</a></p><div id="cards"></div><footer><a href="../index.html">查看第一版</a>　·　基于 2.0.3 的游戏内试画　·　同一地点固定机位　·　点图放大，方向键切换，Esc 返回　·　正式版尚未接入</footer></main>
+<dialog><img alt="实景大图"><nav><strong></strong><button onclick="openShot(i-1)">上一张</button><button onclick="openShot(i+1)">下一张</button><button onclick="d.close()">关闭</button></nav></dialog>
+<script>
+const rows=[
+ ['market','集市全景','街角茶座','街灯与花篮','礼服店与庆典广场'],
+ ['tailor','小满服装店','单窗裁缝铺','双窗成衣店','双翼礼服店与户外衣架'],
+ ['cafe','广场休闲区','薄荷绿遮阳伞','买花与逛街','散步的居民和小狗'],
+ ['square','街景净图','初开的集市','花坛与长椅','彩旗与喷泉'],
+ ['night','集市夜景','茶座暖光','路灯亮起','橱窗灯与广场夜色']];
+const d=document.querySelector('dialog');let i=0;
+function draw(w){
+ document.querySelectorAll('header button').forEach((b,j)=>b.classList.toggle('active',j===+(w===667)));
+ document.querySelector('#cards').innerHTML=rows.map(([id,name,...list],r)=>'<h2>'+name+'</h2><section>'+list.map((label,j)=>{
+ const file=w+'-'+id+'-'+(j+1)+'.png',stage='一二三'[j]+'级';
+ return '<a href="'+file+'" onclick="openShot('+(r*3+j)+');return false"><img src="'+file+'" alt="'+name+' · '+stage+' '+label+'"><span><b>'+stage+'</b>'+label+'</span></a>'}).join('')+'</section>').join('')}
+function openShot(n){i=(n+15)%15;const img=document.querySelectorAll('a img')[i];d.querySelector('img').src=img.src;d.querySelector('strong').textContent=img.alt;if(!d.open)d.showModal()}
+d.onkeydown=e=>{if(e.key==='ArrowRight')openShot(i+1);if(e.key==='ArrowLeft')openShot(i-1)};draw(1280)
+</script></html>
