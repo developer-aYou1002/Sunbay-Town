@@ -626,6 +626,7 @@
     function apply(action,value,message,leave=false){
       const before=farm.state.coins;
       if(!success(farm.produce(w.rev,id,action,value)))return;
+      if(id==='stall'&&action!=='upgrade')DistrictArt.served();
       if(action==='collect')scene.delivered(['egg']);
       if(farm.state.coins>before)message='已售出 · 金币 +'+(farm.state.coins-before);
       if(action==='upgrade')scene.rebuild();
@@ -856,6 +857,7 @@
         refreshPanel=breakfast;return;
       }
       if(success(farm.kitchenTask(action,stamp))){
+        if(farm.menu[action])DistrictArt.served();
         breakfast();
         if(action==='stall')celebrate('stove',msg);
         else toast(msg);
@@ -958,7 +960,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.10 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.11 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);

@@ -170,6 +170,10 @@
         s.rank=TownArt.rank(s.id,Farm.tiersOf(Farm.state,s.id));
         s.size=[207,244,280,301,328][s.rank-1];s.height=s.size*[.87,.78,.72,.73,.71][s.rank-1];continue;
       }
+      if(s.built&&s.id==='stove'){
+        s.rank=TownArt.rank(s.id,Farm.tiersOf(Farm.state,s.id));
+        s.size=[174,210,260,282,302][s.rank-1];s.height=s.size*.84;continue;
+      }
       const upgrade=s.built&&ProductionArt.frames[s.id]?.[Farm.tiersOf(Farm.state,s.id)-1];
       if(upgrade){s.size=upgrade[4];s.height=s.size*upgrade[3]/upgrade[2];continue}
       const [,,w,h]=frame(s.art);
@@ -408,11 +412,12 @@
       sprite(c,s.art,s.x,s.y,s.w);c.restore();
     }
   }
+  const counter=s=>s.size*(s.rank>=4?.68:.58);
   function siteAt(p){
     const pos=world(p);
     const stove=buildings.find(s=>s.id==='stove');
-    if(stove&&Farm.kitchen(Farm.state).stall&&Math.abs(pos.x-stove.x-stove.size*.52)<65&&
-      pos.y<=stove.base+28&&pos.y>stove.base-85)return 'stall';
+    if(stove&&Farm.kitchen(Farm.state).stall&&Math.abs(pos.x-stove.x-counter(stove))<73&&
+      pos.y<=stove.base+39&&pos.y>stove.base-85)return 'stall';
     // 先检查名牌和木牌，再按从前到后的顺序检查实体。
     const ordered=buildings.slice().sort((a,b)=>frontage(b,pos.x)-frontage(a,pos.x));
     for(const s of ordered){
@@ -437,18 +442,22 @@
     return SunbayDay.hit(pos,false);
   }
   const court=SunbayCourt({sprite,shade,oval,offscreen});
+  function drawStall(c,t,x,y){
+    const level=TownArt.rank('stall',Farm.tiersOf(Farm.state,'stall'));
+    TownArt.paint(c,'stall',level,x,y,[110,136,154,172,191][level-1],t,{reduced});
+  }
   function drawSite(c,t,s,fade){
     const {id,x,base:y,size}=s;
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
     if(id==='home')DistrictArt.drawHome(c,s,t,fade,reduced);
-    else if(id==='mill'||id==='coop')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
+    else if(id==='mill'||id==='coop'||id==='stove')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
     else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
     else sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
     if(id==='stove'&&Farm.kitchen(Farm.state).stall)
-      ProductionArt.draw(c,images,'stall',Farm.tiersOf(Farm.state,'stall'),t,reduced,size*.52,28);
+      drawStall(c,t,counter(s),39);
     c.globalAlpha=1;
     if(job && !reduced){
       if(id==='stove'){
@@ -531,11 +540,15 @@
         const spec={};DistrictArt.home(spec,l,cmd.kind==='upgrade'?l.level+1:photo.rank);
         TownArt.paint(c,id,spec.rank,p.x+spec.offset,p.y+item.r+6,spec.size);
       }
-      else if((id==='mill'||id==='coop')&&photo.built)TownArt.paint(c,id,photo.rank,p.x,p.y+item.r,photo.size);
+      else if((id==='mill'||id==='coop'||id==='stove')&&photo.built){
+        TownArt.paint(c,id,photo.rank,p.x,p.y+item.r,photo.size);
+        if(id==='stove'&&Farm.kitchen(Farm.state).stall)
+          drawStall(c,0,p.x+counter(photo),p.y+item.r+39);
+      }
       else if(ProductionArt.frames[id]){
         ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id)||1,0,true,p.x,p.y+item.r);
         if(id==='stove'&&Farm.kitchen(Farm.state).stall)
-          ProductionArt.draw(c,images,'stall',Farm.tiersOf(Farm.state,'stall'),0,true,p.x+photo.size*.52,p.y+item.r+28);
+          drawStall(c,0,p.x+counter(photo),p.y+item.r+39);
       }else sprite(c,id,p.x,p.y+item.r,item.size);
       c.globalAlpha=1;
       const [dx,dy]=id==='home'&&l.court?[-40,175]:item.gate;

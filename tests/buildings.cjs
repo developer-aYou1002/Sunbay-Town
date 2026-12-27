@@ -62,6 +62,23 @@ const [engine,out]=process.argv.slice(2);
  await seed(mature);await tap('focus');await portraits('coop');
  await visit('coop');await tap('make-egg','startGame','pauseGame','leaveGame');
  assert.equal(JSON.parse(await read()).inventory.feed,4);
+ const cafe=structuredClone(mature);
+ cafe.kitchen=await p.evaluate(()=>({...Farm.kitchen(Farm.state),breed:'snow',growth:2,coopLevel:2,breakfast:3,stall:true,milled:3,good:3,perfect:3}));
+ Object.assign(cafe.inventory,{flour:5,egg:5});
+ await seed(cafe);
+ for(let l=1;l<=5;l++){
+   await tryOn('stove',l);await tryOn('stall',l);
+   for(const [distance,z] of [['mid',1],['near',1.9]]){
+     await p.evaluate(z=>Qingwan.focus({x:1510,y:723},z),z);await p.waitForTimeout(130);await shot('kitchen-'+distance+l);
+   }
+ }
+ const meal=JSON.parse(await read());
+ await visit('stove');await tap('breakfast','serve-carrot');
+ const sale=JSON.parse(await read());
+ assert.equal(sale.coins-meal.coins,await p.evaluate(()=>Farm.menu.carrot.price));
+ for(const k of ['pancake','carrot'])assert.equal(sale.inventory[k],meal.inventory[k]-1);
+ await tap('close');await shot('kitchen-sale');
+ await p.reload();await tap('continueFarm');assert.equal(JSON.parse(await read()).coins,sale.coins);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();

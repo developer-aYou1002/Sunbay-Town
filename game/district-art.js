@@ -3,8 +3,8 @@ window.DistrictArt=(()=>{
   const art=TownArt;
   const images={};
   const atlases=['coop','mill','home'];
-  const files=atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp'));
-  function init(all){for(const name of files)images[name.slice(0,-5)]=all[name]}
+  const files=["bakery.webp"].concat(atlases.flatMap(id=>[1,2,3,4,5].map(n=>id+n+'.webp')));
+  function init(all){Object.assign(images,all);for(const name of files)images[name.slice(0,-5)]=all[name]}
   function band(c,img,lo,hi,alpha){
     const h=120*img.height/img.width;
     c.save();c.globalAlpha*=alpha;
@@ -149,5 +149,30 @@ window.DistrictArt=(()=>{
     }
     if(l>=2){fence(c,-54,-23,-14,-5,l>=3);fence(c,54,-23,14,-5,l>=3)}
   });
-  return {files,init,home,drawHome};
+  let receiptUntil=0;
+  function served(){receiptUntil=performance.now()+3400}
+  for(const id of ['stove','stall']){
+    art.register(id,(c,l,t,st)=>{
+      const oven=id==='stove';
+      if(l<4){
+        const [a,b,w,h]=ProductionArt.frames[id][l-1];
+        c.drawImage(images[oven?'production':'flock'],a,b,w,h,-59,-118*h/w,118,118*h/w);
+      }else{
+        const [a,b,w,h]=(oven?[[0,0,621,598],[625,0,629,581]]:[[12,660,596,522],[623,624,631,581]])[l-4];
+        c.drawImage(images.bakery,a,b,w,h,-60,-120*h/w,120,120*h/w);
+      }
+      const pulse=st.reduced?0:Math.sin(t/140);
+      if(oven&&st.job){
+        light(c,0,-29,16,.65+pulse*.16,'#ff8b12');
+        oval(c,0,-28,3,5+pulse,'#fff399');
+      }
+      if(oven?st.done:performance.now()<receiptUntil){
+        const y=-68+pulse*1.4;
+        light(c,0,y,18,.93);
+        oval(c,0,y,10,6,'#fff8da');oval(c,0,y-2,8,4,'#cd6423');oval(c,0,y-3,8,4,'#ffce59');
+        oval(c,2,y-3,2,1,'#ffffb0');
+      }
+    });
+  }
+  return {served,files,init,home,drawHome};
 })();
