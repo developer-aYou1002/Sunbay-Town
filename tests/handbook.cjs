@@ -59,6 +59,11 @@ fs.mkdirSync(out,{recursive:true});
   };
   try{
     page=await open();await tap('newFarm','girl','start','hint');
+    await tap('skipIntro');await page.reload();await tap('continueFarm');
+    assert.ok(await page.locator('#hint').isHidden());
+    await tap('settings','guideBook');await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#hint').isHidden());
+    await tap('settings','guideBook','skipIntro','hint');
     await shot('guide');await tap('nextTask','settings','quiet','tips','sound');
     await shot('settings');
     await page.waitForTimeout(300);await page.evaluate(()=>window.peak=0);

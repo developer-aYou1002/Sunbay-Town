@@ -57,6 +57,16 @@ const [engine,out]=process.argv.slice(2);
    await tap('wardrobe','toTailor','fit-'+k,'buySuit');
    assert(await p.locator('#fit-'+k).isDisabled());
    assert.match(await p.locator('#content').innerText(),/余额.*＝/);
+   if(k==='sage'&&engine==='chromium'){
+     const client=await p.context().newCDPSession(p);
+     const {x,y,width,height}=await p.locator('#buySuit').boundingBox();
+     const a={x:x+width/2,y:y+height/2,id:1},b={...a,x:a.x-100,id:2};
+     const send=(type,...touchPoints)=>client.send('Input.dispatchTouchEvent',{type,touchPoints});
+     await send('touchStart',a);await send('touchStart',a,b);
+     await send('touchMove',a,{...b,x:b.x-35});await send('touchEnd');
+     await send('touchStart',a);await send('touchMove',{...a,y:a.y-75});await send('touchEnd');
+     await p.waitForTimeout(250);await client.detach();assert.deepEqual(await state(),before);
+   }
    await p.evaluate(()=>window.quota=true);await tap('buySuit');assert.deepEqual(await state(),before);
    await p.evaluate(()=>window.quota=false);await tap('buySuit','wear');await resume();
    assert.equal((await state()).outfit,k);

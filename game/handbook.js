@@ -74,8 +74,8 @@ window.SunbayHandbook=({refresh,success,farm,scene,market,art,act,on,modal,close
     modal('小镇手册 · '+i+' / 5','<div class="trailMap">'+chapters.map(([img,text],j)=>
       '<div class="'+(j<i?'past':j===i?'here':'')+'">'+art(img)+(j<i?'✓ ':'')+text+'</div>').join('')+'</div>'+
       '<div class="task"><strong>'+name+'</strong><p>'+desc+'</p></div>'+
-      '<p class="note">拖空地平移，双指缩放。右上角复位，点上方提示再看手册。</p>'+
-      '<div class="actions">'+act('wander','自己逛逛','sub')+act('journal',s.completed&&(s.life.giftDay??-1)<farm.today()?'日记 · 可领':'日记','sub')+(s.town.bridge?act('flowerTask',flowerTask,'sub'):'')+act('nextTask',label)+'</div>');
+      '<p class="note">拖空地平移，双指缩放。右上角复位，'+(SunbayComfort.options.tips?'点顶部提示看手册。':'设置里可重开提示。')+'</p>'+
+      '<div class="actions">'+act('wander',s.completed?'自己逛逛':'暂时收起','sub')+(!s.completed?act('skipIntro',SunbayComfort.options.tips?'跳过引导':'恢复引导','sub'):'')+act('journal',s.completed&&(s.life.giftDay??-1)<farm.today()?'日记 · 可领':'日记','sub')+(s.town.bridge?act('flowerTask',flowerTask,'sub'):'')+act('nextTask',label)+'</div>');
     $('panel').classList.add('wide','handbook');
     if(s.town.bridge)on('flowerTask',()=>{
       if(!g.stage)return market.destination('restock');
@@ -86,6 +86,12 @@ window.SunbayHandbook=({refresh,success,farm,scene,market,art,act,on,modal,close
       scene.focus(s.layout.sites.glass,1.08);workshop('glass');
     });
     refresh(guide);
+    if(!s.completed)on('skipIntro',()=>{
+      const saved=SunbayComfort.toggle('tips');
+      close();
+      $('hint').hidden=!SunbayComfort.options.tips;
+      toast(!saved?'偏好仅本页生效':SunbayComfort.options.tips?'已恢复引导':'已跳过，设置 → 新手提示可恢复');
+    });
     on('journal',()=>journal());on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
   }
   const summary=s=>s?(s.hero==='girl'?'女':'男')+'主角 · '+s.level+' 级 · '+s.plots.length+' 格 · '+s.coins+' 金币':'格式异常，保留原文';
