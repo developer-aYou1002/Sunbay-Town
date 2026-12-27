@@ -19,4 +19,20 @@ module.exports=async({p,tap,snap,state})=>{
    });
  });
  for(const pair of cases)assert.deepEqual(pair,[1,6,2]);
+ await tap('settings','openLab','lab-garden');
+ assert.ok(await p.locator('#run').isDisabled());
+ await tap('lab-field','plot','run','step','step','step');
+ assert.equal((await read()).stock.wheat,3);await snap('lab-field');await tap('labExit');
+ const flower=await p.evaluate(()=>{
+   const {change,create}=SunbayLab;
+   const s={...Farm.state,garden:{stage:2,gifts:1}},l=create(s,0);
+   const d=l.devices.garden;
+   change(l,0,'garden','variety');change(l,0,'garden','run');
+   change(l,270000,'garden','syncLab');
+   const f=l.devices.field;f.item='cosmos';
+   change(l,270000,'field','run');
+   return [d.count,l.stock.stem1,l.stock.coins,l.stock.gift,l.stock.packet,f.job,l.beds.field.length];
+ });
+ assert.deepEqual(flower,[3,3,before.coins-4,0,0,null,3]);
+ assert.deepEqual(await state(),before);
 };

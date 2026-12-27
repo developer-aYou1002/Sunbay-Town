@@ -3,9 +3,13 @@ window.SunbayLab=(()=>{
   'use strict';
   const key='sunbay.lab.1';
   const machines={
+    field:{name:'农田',choices:Object.keys(Farm.crops)},
+    garden:{name:'花房',choices:Farm.blooms.map((b,i)=>'stem'+i)},
     bench:{name:'练习机',choices:['sample']}
   };
   const products={
+    coins:{name:'金币'},packet:{name:'花种包'},gift:{name:'赠种'},
+    ...Farm.crops,...Object.fromEntries(Farm.blooms.map((b,i)=>['stem'+i,b])),
     sample:{name:'样品',seconds:5,inputs:{part:2}},
     part:{name:'零件'}
   };
@@ -13,23 +17,40 @@ window.SunbayLab=(()=>{
   const clone=x=>JSON.parse(JSON.stringify(x));
   function create(s,now){
     const stock={...s.inventory,part:8,sample:0};
-    const lab={v:1,rev:0,seq:0,wall:now,time:now,stock,devices:{},log:[],capacity:20};
+    const g=Farm.garden(s);
+    Object.assign(stock,{coins:s.coins,packet:Farm.packets(s),gift:g.gifts||0});
+    Farm.blooms.forEach((b,i)=>stock['stem'+i]=g.stems?.[i]||0);
+    const beds={
+      field:s.plots.map(t=>t&&{item:t.crop,due:now+Farm.remaining(t,now)}),
+      garden:g.stage===2?g.pots.map(t=>t&&{item:'stem'+t.kind,due:Farm.ripens(t)}):[]
+    };
+    const lab={beds,v:2,rev:0,seq:0,wall:now,time:now,stock,devices:{},log:[],capacity:20};
     for(const [id,{choices}] of Object.entries(machines)){
       const item=choices[0];
-      lab.devices[id]={item,target:stock[item]+3,reserve:1,limit:3,count:0,run:false,job:null};
+      lab.devices[id]={id,slot:0,item,target:stock[item]+3,reserve:beds[id]?0:1,limit:3,count:0,run:false,job:null};
     }
     return lab;
   }
   function record(l,id,serial,text){
     l.log.unshift({time:l.time,id,serial,text});l.log.length=Math.min(64,l.log.length);
   }
+  function inputs(l,d){
+    const p=products[d.item];
+    if(d.id==='field')return d.item==='cosmos'?{packet:1}:p.cost?{coins:p.cost}:{};
+    if(d.id==='garden')return l.stock.gift?{gift:1}:{coins:p.price};
+    return p.inputs;
+  }
   function blocked(l,d,manual){
+    const beds=l.beds[d.id];
+    if(beds&&d.slot>=beds.length)return '尚未解锁';
     if(d.job)return '加工中';
     if(!manual&&d.count>=d.limit)return '已到次数上限';
     const have=l.stock[d.item];
     if(have>=l.capacity)return '该货位已满';
     if(!manual&&have>=d.target)return '目标已达成';
-    for(const [k,n] of Object.entries(products[d.item].inputs)){
+    const plant=beds?.[d.slot];
+    if(plant)return plant.item===d.item?'':'已有'+label(plant.item)+'，请切换品种';
+    for(const [k,n] of Object.entries(inputs(l,d))){
       if(l.stock[k]<n+d.reserve)return label(k)+'不足 · 需 '+n+' 留 '+d.reserve;
     }
     return '';
@@ -38,10 +59,15 @@ window.SunbayLab=(()=>{
     const d=l.devices[id],why=blocked(l,d,manual);
     if(why)return why;
     const p=products[d.item],cost=[];
-    for(const [k,n] of Object.entries(p.inputs)){
+    const beds=l.beds[id],plant=beds?.[d.slot];
+    for(const [k,n] of Object.entries(plant?{}:inputs(l,d))){
       l.stock[k]-=n;cost.push(label(k)+' −'+n);
     }
-    d.job={serial:++l.seq,item:d.item,due:l.time+p.seconds*1000};
+    if(beds){
+      cost.push(plant?'接续原株':'播种与灌溉');
+      beds[d.slot]=null;
+    }
+    d.job={serial:++l.seq,item:d.item,due:plant?Math.max(l.time,plant.due):l.time+p.seconds*1000};
     record(l,id,l.seq,(manual?'手动':'自动')+' · '+cost.join('、'));
     return '';
   }
@@ -68,6 +94,15 @@ window.SunbayLab=(()=>{
     advance(l,l.time+Math.max(0,now-l.wall));
     l.wall=Math.max(l.wall,now);
     if(cmd==='step')advance(l,l.time+10000);
+    if(!d.run&&!d.job){
+      const choices=machines[id].choices;
+      if(cmd==='variety'){
+        d.item=choices[(choices.indexOf(d.item)+1)%choices.length];
+        d.target=l.stock[d.item]+3;
+      }
+      if(cmd==='plot'&&l.beds[id]?.length)d.slot=(d.slot+1)%l.beds[id].length;
+    }
+    if(l.beds[id]?.length===0&&['run','manual'].includes(cmd))return '先在小院解锁，再重建试验档';
     if(cmd==='run')d.run=!d.run;
     if(cmd==='manual'){
       d.run=false;
@@ -117,8 +152,15 @@ window.SunbayLab=(()=>{
     function render(){
       const d=l.devices[id],p=products[d.item];
       const reason=d.job?label(d.item)+' · 还需 '+Math.ceil((d.job.due-l.time)/1000)+' 秒':blocked(l,d,false)||'待命';
-      const entries=Object.keys(p.inputs).map(k=>label(k)+' '+l.stock[k]+'（用 '+p.inputs[k]+'）');
-      modal('自动化 · 独立测试档','<div class="lab"><strong>'+machines[id].name+'　'+entries.join('、')+' → '+p.name+' '+l.stock[d.item]+' / '+l.capacity+'</strong>'+
+      const recipe=inputs(l,d),beds=l.beds[id];
+      const entries=Object.keys(recipe).map(k=>label(k)+' '+l.stock[k]+'（用 '+recipe[k]+'）');
+      if(beds?.length===0)entries.splice(0,entries.length,'先在小院解锁，再重建');
+      else if(beds?.[d.slot])entries.splice(0,entries.length,'接续'+label(beds[d.slot].item));
+      else if(!entries.length)entries.push('免费');
+      const tabs=Object.keys(machines).map(k=>act('lab-'+k,machines[k].name,k===id?'primary':'sub')).join('');
+      const choose=machines[id].choices.length>1?act('variety','换品种','sub'):'';
+      const slot=beds?.length?act('plot','第 '+(d.slot+1)+' / '+beds.length+' 格','cream'):'';
+      modal('自动化 · 独立测试档','<div class="lab"><div class="actions">'+tabs+slot+choose+'</div><strong>'+machines[id].name+'　'+entries.join('、')+' → '+p.name+' '+l.stock[d.item]+' / '+l.capacity+'</strong>'+
         '<p id="labStatus">'+(d.run?(d.job?'自动':'自动等待'):d.job?'本批完成后停机':'已停机')+' · '+reason+'　完成 '+d.count+' 次</p>'+
         '<div class="labRules">'+[['target','目标'],['reserve','留料'],['limit','限次']].map(([k,title])=>
           '<div>'+act(k+'Down','−','cream')+title+' '+d[k]+act(k+'Up','+','cream')+'</div>').join('')+'</div>'+
@@ -126,6 +168,12 @@ window.SunbayLab=(()=>{
         '<div class="actions">'+act('resetLab','重建','small')+act('syncLab','刷新','sub')+act('labExit','回小院')+'</div></div>');
       for(const k of ['target','reserve','limit'])for(const dir of ['Up','Down'])on(k+dir,()=>dispatch(k+dir));
       for(const k of ['run','manual','step','syncLab'])on(k,()=>dispatch(k));
+      for(const k of Object.keys(machines))on('lab-'+k,()=>{id=k;dispatch('syncLab')});
+      for(const k of ['plot','variety']){
+        const button=document.getElementById(k);
+        if(button){button.disabled=d.run||!!d.job;on(k,()=>dispatch(k))}
+      }
+      if(beds?.length===0)for(const k of ['run','manual','variety'])document.getElementById(k).disabled=true;
       clock();
       on('resetLab',start);on('labExit',close);
       on('history',()=>{
@@ -135,7 +183,7 @@ window.SunbayLab=(()=>{
         on('labReturn',()=>dispatch('syncLab'));
       });
     }
-    try{load();if(l)dispatch('syncLab');else start()}catch{toast('无法读取试验档')}
+    try{load();if(l?.v===2)dispatch('syncLab');else start()}catch{toast('无法读取试验档')}
   }
   return {key,create,change,open};
 })();
