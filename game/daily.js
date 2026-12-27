@@ -48,11 +48,30 @@
     if(next?.x>1400)return {x:995,y:672};
     if(next)return {x:next.x+(next.x<836?113:-113),y:680};
   }
-  function draw(c,t,market,{sprite,shade,glint,reduced}){
-    for(const {x,y,id} of locals(Farm.state,market)){
+  // 在接近时打一次招呼。离远或换区后才允许再次触发。
+  const greetings=new Map();
+  let lastArea=null;
+  function draw(c,t,market,{sprite,shade,glint,reduced},actor){
+    if(market!==lastArea){greetings.clear();lastArea=market}
+    const here=locals(Farm.state,market);
+    const nearest=actor&&here.reduce((best,a)=>!best||
+      Math.hypot(actor.x-a.x,actor.y-a.y)<Math.hypot(actor.x-best.x,actor.y-best.y)?a:best,null);
+    for(const {x,y,id} of here){
       const ready=Farm.canVisit(Farm.state.life.friends[id]);
       shade(c,x,y,48,15);
       sprite(c,id+'Body',x,y,96,142+(reduced?0:Math.sin(t/570+x)*1.8),x>900);
+      const distance=actor?Math.hypot(actor.x-x,actor.y-y):Infinity;
+      if(distance>300)greetings.delete(id);
+      if(nearest?.id===id&&!actor.task&&distance<210&&!greetings.has(id))greetings.set(id,t);
+      const elapsed=t-greetings.get(id);
+      if(nearest?.id===id&&!actor.task&&elapsed>=0&&elapsed<1900){
+        const text=({vendor:['花开啦','闻闻花','明天见','晚安'],baker:['出炉啦','尝尝看','吃饱没','晚安'],carpenter:['早呀','午安','辛苦啦','晚安']})[id][Farm.sky().phase];
+        c.save();c.translate(x+(actor.x>x?-51:51),y-169);
+        if(!reduced){c.globalAlpha*=Math.min(1,(1900-elapsed)/280);c.translate(0,-5*Math.sin(elapsed/173))}
+        c.fillStyle='#fff6d9';c.strokeStyle='#ac6331';c.lineWidth=3;
+        c.beginPath();c.roundRect(-54,-25,108,51,24);c.fill();c.stroke();
+        c.fillStyle='#763a22';c.font='bold 27px sans-serif';c.textAlign='center';c.fillText(text,0,10);c.restore();
+      }
       if(ready)glint(c,x+34,y-131,16);
     }
   }

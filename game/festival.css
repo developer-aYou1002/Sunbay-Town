@@ -88,3 +88,6 @@
 #panel.closet.boutique .rack strong{font-size:24px}
 .pairing>div{flex:1;text-align:center}
 .pairing canvas{display:block;height:327px}
+.banner .festivalReceipt{position:absolute;pointer-events:none;top:9px;left:50%;transform:translateX(-50%);border-radius:32px;background:#276851;color:#fff8da;padding:9px 24px;font-size:27px;white-space:nowrap;border:3px solid #fff0b0}
+html:not(.quiet) .festivalReceipt{animation:cheer .38s ease-out}
+@keyframes cheer{from{opacity:0;transform:translate(-50%,18px)}65%{transform:translate(-50%,-4px)}}

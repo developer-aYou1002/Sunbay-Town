@@ -533,7 +533,7 @@
     const dim=field(c,t),pos=farmer.inspect();
     let painted=false;
     faded=[];
-    function hero(){farmer.draw(c,t,{shade,oval,glint},dim);painted=true;}
+    function hero(){farmer.draw(c,t,{shade,oval,glint,sprite},dim);painted=true;}
     const scenery=[...buildings,...l.tiles.filter(p=>p.kind!=='road')].sort((a,b)=>a.y-b.y);
     if(l.court){
       scenery.push({kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});
@@ -552,7 +552,7 @@
       if(behind)faded.push(s.id);
       drawSite(c,t,s,moving ? .22 : behind ? .32 : 1);
     }
-    if(!edit&&!quay.crossing())SunbayDay.draw(c,t,false,{sprite,shade,glint,reduced});
+    if(!edit&&!quay.crossing())SunbayDay.draw(c,t,false,{sprite,shade,glint,reduced},pos);
     if(!edit&&Farm.state.pet&&!Farm.state.pet.follow){
       const door=H.entry(l,'home');
       SunbayPets.draw(c,Farm.state.pet,door.x-89,door.y+27,.85,0,false,true);
@@ -618,7 +618,8 @@
     if(type==='buy'){
       bursts=[];buildYard(true);
     }else{
-      farmer.go(tile(ids[0]),type);
+      farmer.go(tile(ids[0]),type,before?.[ids[0]]?.crop);
+      if(reduced){dirty=true;return}
     }
     // 滑收保留每格的星光。同一手势按作物合计，飞向仓库的图标不盖住整片田。
     const totals=new Map();

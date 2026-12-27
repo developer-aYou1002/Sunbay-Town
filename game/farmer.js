@@ -98,7 +98,7 @@
   function farmer(hero,image,turnImage,paths,home,reduced,backImage,prior=null){
     let pos=prior?paths.stand(prior):home,route=[],target=null,task='',phase='idle';
     let facing=prior?.facing??1,away=prior?.away??false,finished=false;
-    let layer=null;
+    let layer=null,picked=null;
     let last=performance.now(),arrived=last,steps=0,speed=0;
     let heading=facing*(away?6:2),aim=heading,turnAt=0,working=false,rise=null;
     function look(t,side,back){
@@ -117,7 +117,7 @@
         look(t,side,dy<-.24*Math.abs(dx));
       }else if(task)look(t,target.x>=pos.x?1:-1,false);
     }
-    function go(destination,action=''){
+    function go(destination,action='',crop=null){
       const path=action?paths.approach(pos,destination):paths.path(pos,destination);
       if(!path)return false;
       // 蹲下时接到新指令，先用原朝向起身；只影响表现，不阻塞交易。
@@ -125,7 +125,7 @@
         rise={side:facing,at:performance.now(),half:phase==='gather'?80:0};
       }
       route=path.filter((p,i)=>dist(i?path[i-1]:pos,p)>.01);
-      target=destination;task=action;working=false;finished=false;last=performance.now();
+      picked=crop;target=destination;task=action;working=false;finished=false;last=performance.now();
       phase='walk';
       orient(last);
       if(reduced)advance(last);
@@ -176,6 +176,7 @@
       }
       const age=t-arrived;
       phase='idle';
+      if(reduced){target=null;task='';return}
       if(!task)return;
       // 先垂眼、屈膝，再伸手。收获起身时按相反顺序经过半蹲姿态。
       if(age<90)phase='lean';
@@ -199,7 +200,7 @@
       }
     }
     const companion=SunbayPets.companion(paths,reduced);
-    function draw(c,t,{shade,oval,glint},dim){
+    function draw(c,t,{shade,oval,glint,sprite},dim){
       advance(t);
       const age=t-arrived,moving=phase==='walk',pivot=!rise && heading!==aim;
       const angle=Math.abs(heading);
@@ -213,7 +214,7 @@
       const bounce=reduced?0:pivot?0:moving?Math.sin(steps/100*Math.PI)**2*2.4:
         phase==='basket'?Math.sin(Math.PI*(age-715)/685)*3:Math.sin(t/510)*.8;
       const {x,y}=pos;
-      companion(c,Farm.state.pet,pos,t,moving);
+      companion(c,Farm.state.pet,pos,t,moving,task?target:null,phase==='basket');
       if(moving && !task){
         c.save();c.lineWidth=4;c.strokeStyle='#fff6b8';
         oval(c,target.x,target.y,27+3*Math.sin(t/104),13,'#aad337aa');c.stroke();
@@ -266,6 +267,14 @@
           oval(c,dx-1,dy-3,1.7,2.4,'#fffad6');
         }
         c.restore();
+      }
+      // 收获凭据已写入。只画从田间到篮口的一次抛物线，改道立即中断。
+      if(!rise&&picked&&sprite&&task==='harvest'&&age>=300&&age<1030&&!moving){
+        const u=Math.min(1,(age-300)/535),k=u*u*(3-2*u);
+        const hand=x+facing*57,dy=y-87;
+        const tx=target.x+(hand-target.x)*k,ty=target.y+(dy-target.y)*k-190*u*(1-u);
+        c.save();c.globalAlpha*=Math.min(1,(age-300)/80,(1030-age)/180);
+        sprite(c,picked,tx,ty,46+18*Math.sin(u*Math.PI));c.restore();
       }
       if(phase==='basket')glint(c,x+facing*52,y-113,15*Math.sin((age-715)/685*Math.PI));
     }

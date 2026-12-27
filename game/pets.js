@@ -62,23 +62,28 @@ window.SunbayPets=(()=>{
   function companion(paths,reduced){
     let trail=[],side=1;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
-    function beside(p){
-      for(const dx of [95,-95,71,-71,0])for(const dy of [15,62,-57]){
+    function beside(p,target){
+      const away=target&&target.x>p.x?-1:1;
+      for(const dx of [108*away,-108*away,79*away,-79*away,0])for(const dy of [14,65,-63]){
+
         const q={x:p.x+dx,y:p.y+dy};
+        if(target&&dist(q,target)<108)continue;
         if(paths.walkable(q)&&paths.clear(p,q))return q;
       }
-      return paths.stand(p);
+      return target?beside(p):paths.stand(p);
     }
-    return (c,pet,p,t,moving)=>{
+    return (c,pet,p,t,moving,target,cheer)=>{
       if(!pet?.follow){trail=[];return}
       const last=trail[trail.length-1];
       if(!last||dist(last,p)>130||!paths.clear(last,p))trail=[beside(p),p];
       else if(dist(last,p)>4)trail.push(p);
       while(trail.length>1&&dist(trail[1],p)>90)trail.shift();
       if(trail.length>42||dist(trail[0],p)<55)trail=[beside(p),p];
+      // 侧让时也走可通行地面，绝不截获点击。
+      if(target&&dist(trail[0],target)<108)trail=[beside(p,target),p];
       const q=trail[0];
       if(Math.abs(q.x-p.x)>15)side=q.x>p.x?-1:1;
-      draw(c,pet,q.x,q.y,side*.81,reduced?0:t,moving&&!reduced);
+      draw(c,pet,q.x,q.y,side*.81,reduced?0:t,moving&&!reduced,false,cheer&&!reduced);
     };
   }
   function ui({farm,act,on,modal,close,toast,success}){

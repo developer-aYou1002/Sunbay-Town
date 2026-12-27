@@ -55,6 +55,15 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     $('panel').classList.add('feast');
     $('content').firstElementChild.dataset.phase=phase;
   }
+  function cheer(label){
+    const banner=$('content').querySelector('.banner');
+    if(!banner)return;
+    const receipt=document.createElement('b');
+    receipt.className='festivalReceipt';receipt.textContent=label;
+    banner.querySelector('.festivalReceipt')?.remove();
+    banner.append(receipt);
+    setTimeout(()=>receipt.remove(),2200);
+  }
   function flowerBoard(){
     const s=farm.state,g=farm.garden(s),a=s.flowerFair,phase=farm.fairPhase(a);
     const open=phase==='open',ready=g.stage===2,prize=phase==='prize';
@@ -71,7 +80,11 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     $('fairBanner').dataset.phase=phase;
     window.flowerBasket($('fairBanner').firstChild.getContext('2d'),200,162,a?.given||0,1.32);
     function doFair(cmd,k){
-      if(success(farm.flowers(a?.rev??0,cmd,k)))flowerBoard();
+      if(success(farm.flowers(a?.rev??0,cmd,k))){
+        flowerBoard();
+        if(cmd==='claim')cheer('花篮 +1 · 金币 +15');
+        if(cmd==='give')cheer('已交 '+farm.state.flowerFair.given+' / 3');
+      }
     }
     on('leaveFair',board);
     if(open)farm.blooms.forEach((_,i)=>on('give-'+i,()=>doFair('give',i)));
@@ -161,6 +174,7 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
         const again=$('startFeast');
         again.disabled=true;setTimeout(()=>again.disabled=false,500);
       }
+      cheer(last?'全席完成 · 奖励已入账':'已上桌 · '+farm.state.festival.served.length+' / '+feast.length);
       toast(reply+'　+'+pay+' 金币　好感 +1',1900);
     });
     refresh(()=>request(o));

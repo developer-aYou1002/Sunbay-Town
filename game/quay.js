@@ -304,7 +304,7 @@
           sprite(c,'gateLight',x,206,50);sprite(c,'flowers',x,296,76);
         }
       }
-      SunbayDay.draw(c,t,true,{sprite,shade,glint,reduced});
+      SunbayDay.draw(c,t,true,{sprite,shade,glint,reduced},pos);
       if(pos.y>=430)drawHero();
     }
     function labels(c){
