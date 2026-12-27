@@ -107,7 +107,23 @@ window.DistrictArt=(()=>{
       oval(c,a,b-11,2.1,1.8,'#ffca55');
     }
   }
-  art.register('coop',(c,l,t,{job,done,reduced})=>{
+  // 每只鸡占一条活动带。远景只降低采样频率，拉近时仍用同一个时钟。
+  function flock(l,t,{job,reduced,far,night}={}){
+    const time=reduced?0:far?Math.floor(t/200)*200:t;
+    return Array.from({length:Math.min(l+1,5)},(_,i)=>{
+      const u=(time/(9500+i*470)+i*.23)%1;
+      const rest=night&&!job,drink=!job&&u>.52&&u<.81;
+      const action=rest?'roost':drink?'drink':'forage';
+      const step=rest?0:Math.sin(2*Math.PI*u);
+      const x=[-21,-6,6,18,29][i]+step*1.5;
+      const bank=Math.min(1,Math.max(0,Math.min(u-.32,1-u)*4.4));
+      const y=rest?-30:-24+bank*6+Math.cos(2*Math.PI*u)*1.4;
+      return {i,x,y,action,d:i===0?1:drink||i===4?-1:step>0?-1:1,
+        peck:rest?0:Math.max(0,Math.sin(time/(job?105:180)+i)),
+        walk:rest||reduced||drink?0:Math.sin(time/110+i)};
+    });
+  }
+  art.register('coop',(c,l,t,{job,done,reduced,far,night})=>{
     const img=images['coop'+l],h=120*img.height/img.width;
     job=job||DistrictArt.feeding;
     const cut=[.56,.53,.50,.54,.52][l-1],y=-h*(1-cut);
@@ -138,14 +154,16 @@ window.DistrictArt=(()=>{
       oval(c,1,-10,8,3.6,'#875023');oval(c,1,-11,7,3,'#ffbf69');
       for(const dx of [-3,2])oval(c,dx,-14,2.6,3.8,'#fff6d9');
     }
-    const time=reduced?0:t;
-    const birds=Array.from({length:Math.min(l+1,5)},(_,i)=>{
-      const a=time/((job?750:1300)+i*120)+i*1.8;
-      return {i,x:-24+i*12+Math.sin(a)*4,y:-22+Math.cos(a)*4+i%2*6,a}
-    });
-    for(const {i,x,y,a} of birds.sort((a,b)=>a.y-b.y)){
-      oval(c,x,y,5,1.5,'#52422155');c.save();c.translate(x,y);c.scale(.235,.235);
-      ProductionArt.bird(c,0,0,Math.cos(a)>0?1:-1,i>0,Math.max(0,Math.sin(a*4)),reduced?0:Math.sin(a*10),i%2);c.restore();
+    const birds=flock(l,t,{job,reduced,far,night});
+    // 固定水槽，饮水时走到槽边，水纹跟随喙尖。
+    bar(c,-15,-16,44,3.6,'#994822');bar(c,-14,-16,42,2.3,'#5fbfcf');
+    bar(c,-13,-16,40,.7,'#c7fcff');
+    for(const {i,x,y,d,peck,walk,action} of birds.sort((a,b)=>a.y-b.y)){
+      if(action==='drink'){
+        oval(c,x+d*(i?6:10),-15,1.4+peck,.52,'#e4ffff');
+      }else if(action==='forage')oval(c,x+d*6,y-1,1.2,.8,'#ffdd62');
+      c.save();c.translate(x,y);c.scale(.235,action==='roost'?.155:.235);
+      ProductionArt.bird(c,0,0,d,i>0,peck,walk,i%2,action==='roost');c.restore();
     }
     if(l>=2){fence(c,-54,-23,-14,-5,l>=3);fence(c,54,-23,14,-5,l>=3)}
   });
@@ -226,5 +244,5 @@ window.DistrictArt=(()=>{
       if(l>=4)light(c,0,-23,8,reduced?.6:.6+.24*Math.sin(t/400),'#92fffb');
     });
   }
-  return {served,files,init,home,drawHome};
+  return {flock,served,files,init,home,drawHome};
 })();

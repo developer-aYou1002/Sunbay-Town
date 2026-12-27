@@ -2,7 +2,7 @@
 window.SunbayPets=(()=>{
   const names={cat:'橘猫',dog:'小狗'};
   // 以四爪下沿为锚点，窝垫、尾巴和表情分别绘制。
-  function draw(c,pet,x,y,scale,t=0,walk=false,rest=false,wave=false){
+  function draw(c,pet,x,y,scale,t=0,walk=false,rest=false,wave=false,play=0,nap=false){
     const cat=pet.kind==='cat',cream='#fff3d6',fur=cat?'#ffac48':'#c88b5c',dark=cat?'#d16a26':'#80422e',ink='#643621';
     c.save();c.translate(x,y);c.scale(scale,Math.abs(scale));
     const oval=(x,y,a,b,col,line=0,r=0)=>{
@@ -16,6 +16,13 @@ window.SunbayPets=(()=>{
       oval(0,-5,69,23,'#bc6b47',3);oval(0,-11,68,20,pet.love>=8?'#87cfc1':'#fac77b',3);
       oval(0,-10,56,13,'#87422b44');c.translate(0,-10);
     }
+    if(play){
+      const u=48+11*play,v=-12-14*play;
+      oval(u,0,11,3,'#79442144');oval(u,v,11,11,'#fe8552',2);
+      oval(u-3,v-4,4,3,cream);oval(u+5,v+3,3,3,'#ffe370');
+      c.translate(3*play,-5*play);
+    }
+    if(nap){c.translate(0,-5);c.scale(1.04,.81)}
     const bounce=Math.sin(t/100);
     c.save();c.translate(-26,-27);c.rotate(.25*Math.sin(t/180));
     const tail=cat?'M0 8Q-32 12 -32 -13Q-32 -28 -40 -28':'M0 4Q-31 1 -23 -21Q-14 -31 -11 -22';
@@ -41,7 +48,7 @@ window.SunbayPets=(()=>{
     for(const i of [-1,1]){
       const a=17*i;
       oval(i*27,12,7,4,'#f59077');
-      if(rest||t%4200>4000)stroke('M'+(a-6)+' 4q6 -7 12 0',ink,3);
+      if(rest||nap||t%4200>4000)stroke('M'+(a-6)+' 4q6 -7 12 0',ink,3);
       else {oval(a,3,6.1,8,'#43281c');oval(a-2,0,2.5,2.8,'white')}
     }
     oval(1,12,5,3.8,cat?'#c5574b':'#482b23');
@@ -60,7 +67,7 @@ window.SunbayPets=(()=>{
   }
   // 每个地图的行走实例各自记录脚印，换地图或重建道路时就近落脚。
   function companion(paths,reduced){
-    let trail=[],side=1;
+    let trail=[],side=1,since;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     function beside(p,target){
       const away=target&&target.x>p.x?-1:1;
@@ -72,8 +79,8 @@ window.SunbayPets=(()=>{
       }
       return target?beside(p):paths.stand(p);
     }
-    return (c,pet,p,t,moving,target,cheer)=>{
-      if(!pet?.follow){trail=[];return}
+    return (c,pet,p,t,moving,target,cheer,far)=>{
+      if(!pet?.follow){trail=[];since=undefined;return}
       const last=trail[trail.length-1];
       if(!last||dist(last,p)>130||!paths.clear(last,p))trail=[beside(p),p];
       else if(dist(last,p)>4)trail.push(p);
@@ -83,7 +90,11 @@ window.SunbayPets=(()=>{
       if(target&&dist(trail[0],target)<108)trail=[beside(p,target),p];
       const q=trail[0];
       if(Math.abs(q.x-p.x)>15)side=q.x>p.x?-1:1;
-      draw(c,pet,q.x,q.y,side*.81,reduced?0:t,moving&&!reduced,false,cheer&&!reduced);
+      const clock=reduced?0:far?Math.floor(t/160)*160:t;
+      if(since===undefined||moving||target||cheer)since=clock;
+      const age=Math.max(0,clock-since)%16000;
+      const play=age>2100&&age<6100&&dist(q,p)>92?(.18+.82*Math.sin(Math.PI*(age-2100)/800)**2):0;
+      draw(c,pet,q.x,q.y,side*.81,clock,moving&&!reduced,false,cheer&&!reduced,play,age>8700);
     };
   }
   function ui({farm,act,on,modal,close,toast,success}){

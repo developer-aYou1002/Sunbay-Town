@@ -16,6 +16,24 @@ const [engine='chromium',out]=process.argv.slice(2);
  try{
   await page.goto(pathToFileURL(require('./target.cjs').entry('main')).href);
   await tap('newFarm','girl','start');await snap('new');
+  const flock=await page.evaluate(()=>{
+    const actions=new Set();
+    for(let l=1;l<=5;l++)for(let t=0;t<30000;t+=53){
+      const group=DistrictArt.flock(l,t);
+      if(group.length!==Math.min(5,l+1))return 'count';
+      for(const {i,x,y,action} of group){
+        if(Math.abs(x)>31||y<-31||y>-13||i&&x-group[i-1].x<8)return 'space';
+        actions.add(action);
+      }
+      const far=DistrictArt.flock(l,t,{far:true});
+      if(far.some((b,i)=>Math.hypot(b.x-group[i].x,b.y-group[i].y)>1))return 'distance';
+    }
+    if(DistrictArt.flock(5,123,{night:true}).some(b=>b.action!=='roost'))return 'night';
+    if(DistrictArt.flock(5,123,{job:true,night:true}).some(b=>b.action!=='forage'))return 'feed';
+    const quiet=t=>JSON.stringify(DistrictArt.flock(5,t,{reduced:true}));
+    return quiet(1)===quiet(8201)?[...actions].sort():'quiet';
+  });
+  assert.deepEqual(flock,['drink','forage']);
   assert.equal(await page.evaluate(()=>Qingwan.site('glass')),null);
   await tap('design','design-glass','laterGlass');
   await page.evaluate(()=>{

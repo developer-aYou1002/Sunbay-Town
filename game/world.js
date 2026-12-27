@@ -487,7 +487,7 @@
     shade(c,0,-s.r*.65,size*.56,size*.19);
     if(id==='home')DistrictArt.drawHome(c,s,t,fade,reduced);
     else if(id==='glass'||id==='warehouse')TownArt.paint(c,id,s.rank,0,0,size,t,{reduced,pots:Farm.garden(Farm.state).pots});
-    else if(id==='mill'||id==='coop'||id==='stove')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,done:deliveries.get(id)?.until>performance.now()});
+    else if(id==='mill'||id==='coop'||id==='stove')TownArt.paint(c,id,s.rank,0,0,size,t,{job,reduced,far:cam.z<=.9,night:id==='coop'&&Farm.sky().phase===3,done:deliveries.get(id)?.until>performance.now()});
     else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
     else sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
@@ -633,7 +633,7 @@
     const dim=field(c,t),pos=farmer.inspect();
     let painted=false;
     faded=[];
-    function hero(){farmer.draw(c,t,{shade,oval,glint,sprite},dim,true);painted=true;}
+    function hero(){farmer.draw(c,t,{shade,oval,glint,sprite,far:cam.z<=.9},dim,true);painted=true;}
     const scenery=[...buildings,...l.tiles.filter(p=>p.kind!=='road')].sort((a,b)=>a.y-b.y);
     if(l.court){
       scenery.push(...court.crowns(),{kind:'teaSet',x:810,y:622},{kind:'front',x:0,y:pos.x<540?565+pos.x/2:1105-pos.x/2});

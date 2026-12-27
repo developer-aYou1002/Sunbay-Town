@@ -223,7 +223,7 @@
       }
     }
     const companion=SunbayPets.companion(paths,reduced);
-    function draw(c,t,{shade,oval,glint,sprite},dim,advanced=false){
+    function draw(c,t,{shade,oval,glint,sprite,far},dim,advanced=false){
       if(!advanced)advance(t);
       const age=t-arrived,moving=phase==='walk',pivot=!rise && heading!==aim;
       const angle=Math.abs(heading);
@@ -236,7 +236,7 @@
       const bounce=reduced?0:pivot?0:moving?Math.sin(steps/100*Math.PI)**2*2.4:
         phase==='basket'?Math.sin(Math.PI*(age-715)/685)*3:Math.sin(t/510)*.8;
       const {x,y}=pos;
-      companion(c,Farm.state.pet,pos,t,moving,task?target:null,phase==='basket');
+      companion(c,Farm.state.pet,pos,t,moving,task?target:null,phase==='basket',far);
       if(moving && !task){
         c.save();c.lineWidth=4;c.strokeStyle='#fff6b8';
         oval(c,target.x,target.y,27+3*Math.sin(t/104),13,'#aad337aa');c.stroke();

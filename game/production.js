@@ -12,7 +12,7 @@ window.ProductionArt=(()=>{
     [[603,300],[570,347],[549,387],[621,405],[679,385],[746,357],[664,375],[618,397],[549,387],[603,300]],
     [[1161,314],[1161,347],[1111,370],[1197,384],[1288,392],[1342,368],[1266,360],[1213,373],[1164,350],[1161,314]]
   ];
-  function bird(c,x,y,d,baby,peck,walk,amber){
+  function bird(c,x,y,d,baby,peck,walk,amber,sleep=false){
     c.save();c.translate(x,y);c.scale(d*(baby?.58:1),baby?.58:1);
     function dot(a,b,u,v,color,stroke=true){
       c.beginPath();c.ellipse(a,b,u,v,0,0,Math.PI*2);c.fillStyle=color;c.fill();
@@ -26,7 +26,7 @@ window.ProductionArt=(()=>{
     dot(-5,-21,14,10,baby?'#ffb519':amber?'#e48531':'#ffe1b6');
     c.translate(16+peck*13,-40+peck*26);
     if(!baby)for(let i=-1;i<=1;i++)dot(i*8,-17+Math.abs(i)*4,6,8,'#ef3424');
-    dot(0,0,19,18,plumage);dot(6,-2,3,4,'#3e2215',false);
+    dot(0,0,19,18,plumage);dot(6,-2,3,sleep?1:4,'#3e2215',false);
     dot(0,6,5,3,'#ff9980',false);dot(19,4+peck*6,7,4,'#ff9418');c.restore();
   }
   // 每次出窝换一组停留点，幼雏按路程跟随。停下啄食时保留间距。
