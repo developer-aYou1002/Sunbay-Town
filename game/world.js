@@ -397,7 +397,20 @@
     return screen(s.built?{x:s.x,y:s.base-s.size*.43}:marker(s));
   }
   const deliveries=new Map();
+  let feeding=false;
+  function showFeeding(){
+    if(!feeding)return;
+    feeding=false;
+    if(!playing||quay.inside())return;
+    const yard=Farm.state.layout,gate=H.entry(yard,'coop');
+    if(!gate||!farmer.go(gate,'feed'))return;
+    // 只在鸡舍门前被底栏挡住时上移画面，保持缩放。
+    const feet=screen(gate),limit=h-Math.min(110,h*.28);
+    if(feet.y>limit){cam.y+=(feet.y-limit)/zoom();keepInBounds()}
+    dirty=true;
+  }
   function delivered(items){
+    if(items.includes('egg'))feeding=true;
     for(const item of items){
       const station=Farm.recipes[item]?.station;
       if(station)deliveries.set(station,{item,until:performance.now()+9000});
@@ -1035,11 +1048,11 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
+    feeding=false;deliveries.clear();homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,motion,quality,icons,show,delivered,reset,frameFields,cancel,celebrate,preview,center:i=>screen(tile(i)),
+  window.Qingwan=Object.freeze({init,motion,quality,icons,show,showFeeding,delivered,reset,frameFields,cancel,celebrate,preview,center:i=>screen(tile(i)),
     portrait:(cv,id,n)=>{
       cv.width=cv.height=360;const c=cv.getContext('2d');
       const [,,w,h,size]=ProductionArt.frames[id][n-1],k=340/Math.max(size,size*h/w);

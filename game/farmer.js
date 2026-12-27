@@ -133,14 +133,14 @@
       }else if(task)look(t,target.x>=pos.x?1:-1,false);
     }
     function go(destination,action='',crop=null){
-      const path=action?paths.approach(pos,destination):paths.path(pos,destination);
+      const path=action&&action!=='feed'?paths.approach(pos,destination):paths.path(pos,destination);
       if(!path)return false;
       // 蹲下时接到新指令，先用原朝向起身；只影响表现，不阻塞交易。
       if(!reduced && !rise && (phase==='gather'||phase==='bend')){
         rise={side:facing,at:performance.now(),half:phase==='gather'?80:0};
       }
       route=path.filter((p,i)=>dist(i?path[i-1]:pos,p)>.01);
-      picked=crop;target=destination;task=action;working=false;finished=false;last=performance.now();
+      picked=crop;target=action==='feed'?Farm.state.layout.sites.coop:destination;task=action;working=false;finished=false;last=performance.now();
       phase='walk';
       orient(last);
       if(reduced)advance(last);
@@ -154,6 +154,11 @@
         turnAt=t+turnMs;
       }
       return heading!==aim;
+    }
+    function gait(){
+      if(heading!==aim)return 'turn';
+      if(phase!=='walk')return phase;
+      return speed>.36?'run':'walk';
     }
     function advance(t){
       const dt=Math.max(0,Math.min(80,t-last));
@@ -170,7 +175,8 @@
       if(route.length){
         const d=dist(pos,route[0]);
         const stopping=route.length===1 || (route[1].y-route[0].y<0)!==away;
-        const limit=stopping?Math.min(.48,Math.sqrt(.006*d)+.075):.48;
+        const pace=route.length===1&&d<95 ? .32 : .51;
+        const limit=stopping?Math.min(pace,Math.sqrt(.003*d)+.055):pace;
         speed=Math.min(limit,speed+dt*.004);
         let stride=reduced?Infinity:speed*dt;
         while(route.length){
@@ -195,7 +201,9 @@
       if(!task)return;
       // 先垂眼、屈膝，再伸手。收获起身时按相反顺序经过半蹲姿态。
       if(age<90)phase='lean';
-      else if(task==='harvest'){
+      else if(task==='feed'){
+        if(age<870)phase='scatter';
+      }else if(task==='harvest'){
         if(age<190)phase='bend';
         else if(age<530)phase='gather';
         else if(age<630)phase='bend';
@@ -206,7 +214,7 @@
         else if(age<(task==='plant'?1360:900))phase='water';
       }
       if(phase==='idle'){
-        const end=task==='harvest'?1400:task==='plant'?1360:900;
+        const end=task==='harvest'?1400:task==='plant'?1360:task==='feed'?870:900;
         if(age<end+95)phase='lean';
         else{
           // 放好工具就停在田边，只有玩家的新指令才能发起下一段路。
@@ -221,7 +229,7 @@
       const angle=Math.abs(heading);
       const transition=pivot || phase==='lean'||phase==='bend';
       const i=pivot ? turnFrames[angle] : phase==='lean'?6:phase==='bend'?7:
-        moving?walk[Math.floor(steps/50)%4]:({idle:0,sow:4,water:5,gather:6,basket:7})[phase];
+        moving?walk[Math.floor(steps/50)%4]:({idle:0,scatter:4,sow:4,water:5,gather:6,basket:7})[phase];
       const frame=i+(transition?8:away?16:0);
       const {ax,ay,scale,tool}=rig(hero,frame);
       const flip=rise?rise.side:pivot?(Math.sign(heading)||1):facing;
@@ -240,6 +248,10 @@
       shade(c,x+3,y-3,59,17);shade(c,x,y-3,32,9);
       const suit=Farm.outfit(Farm.state),size=suit==='farmer'?scale:1;
       c.translate(x,y-bounce);c.scale(flip*size,size);
+      if(moving&&speed>.36&&!reduced){
+        // 跑动时重心轻微前倾，以鞋底为轴，步幅仍由行进距离决定。
+        c.transform(1,0,-.032*clamp01((speed-.36)/.15),1,0,0);
+      }
       const source=transition?turnImage:away?backImage:image;
       const row=source===backImage?Number(hero==='girl'):Math.floor(i/4);
       const face=source===image && i<4;
@@ -265,6 +277,15 @@
       }
       c.restore();
       if(reduced)return;
+      if(phase==='scatter'){
+        for(let j=0;j<14;j++){
+          const u=(age-95-j*28)/365;
+          if(u<0||u>1)continue;
+          const dx=x+facing*(tool[0]+(15+Math.sin(j)*23)*u);
+          const dy=y-tool[1]*(1-u)-u*(1-u)*84-13*u;
+          oval(c,dx,dy,4,3,'#ab5b18');oval(c,dx,dy-1,3,2,'#fce068');
+        }
+      }
       if(phase==='water'||phase==='sow'){
         const water=phase==='water',dt=age-(water && task==='plant'?550:90);
         const startX=x+facing*tool[0],startY=y-tool[1];
@@ -298,7 +319,7 @@
       c.quadraticCurveTo(x+12,y+4,x,y+6);
       c.quadraticCurveTo(x-11,y+5,x-13,y-4);c.fill();
     }
-    return {go,draw,advance,pose:()=>{look(performance.now(),-1,false);heading=aim},active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
+    return {go,draw,advance,pose:()=>{look(performance.now(),-1,false);heading=aim},active:()=>phase!=='idle'||!!task,inspect:()=>({...pos,phase,gait:gait(),steps,task,facing,away,heading,aim,route:route.map(p=>({...p}))})};
   }
   window.TownFarmer=farmer;
 })();
