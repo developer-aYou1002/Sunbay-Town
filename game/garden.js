@@ -77,6 +77,29 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       on('wingBack',()=>batches());on('buyWing',()=>go('wing'));
     });
   }
+  function harvest(){
+    const s=farm.state,g=farm.garden(s),at=Date.now(),plan=farm.cutPlan(s,at);
+    if(!plan.total)return toast('还没有成熟的花');
+    modal('收花与连种','<div class="ingredients">'+plan.picked.map((n,k)=>n?flower(k)+farm.blooms[k].name+' × '+n:'').join('')+'</div>'+
+      '<p>收 '+plan.total+' 盆，按原花种可补 '+plan.filled+' 盆'+(plan.total>plan.filled?'<br>按花盆顺序补种，余额不足，留空 '+(plan.total-plan.filled)+' 盆':'')+'<br>用赠种 '+(g.gifts-plan.gifts)+' 次 · 花费 '+(s.coins-plan.coins)+' 金币 · 余 '+plan.coins+'</p>'+
+      '<div class="actions">'+act('cancelCut','取消','sub')+act('cutOnly','只收花','sub')+act('repeatCut','收花并补种')+'</div>');
+    $('repeatCut').disabled=!plan.filled;
+    on('cancelCut',render);
+    for(const key of ['cutOnly','repeatCut'])on(key,()=>{
+      if(success(farm.gardening(g.rev,'cut',at,key==='repeatCut')))orders(false);
+    });
+  }
+  function deliver(i,n,atShop){
+    const s=farm.state,g=farm.garden(s),b=farm.bouquets[i],coins=b.reward*n,gems=farm.gemGain(s,n);
+    modal('确认送到花摊','<strong>'+b.name+' × '+n+' 束</strong><p>金币 +'+coins+'　钻石 +'+gems+(n>1&&!farm.jobs(s)?'<br>首束 30 钻，其余每束 5 钻':'')+'</p>'+
+      '<div class="actions">'+act('cancelSend','取消','sub')+act('confirmSend','确认交付')+'</div>');
+    on('cancelSend',()=>orders(atShop));
+    on('confirmSend',()=>{
+      if(!success(farm.gardening(g.rev,'deliver',i,n)))return;
+      if(!atShop)market.travel('market');
+      orders(true);toast('交付 '+n+' 束 · 金币 +'+coins+' · 钻石 +'+gems);
+    });
+  }
   function render(){
     const s=farm.state,g=farm.garden(s);
     const seeds=farm.blooms.map((b,k)=>'<button aria-pressed="'+(seed===k)+'" id="bloom-'+k+'">'+flower(k)+
@@ -85,9 +108,9 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
     modal('玻璃花房 · '+(g.pots.length===3?'初级':g.pots.length===6?'双层花架':'双侧花廊'),
       '<div class="glassView"><div class="glassSeeds">'+seeds+'</div><div class="glassRack">'+shelf+'</div></div>'+
       '<div class="glassTools"><span>'+s.coins+' 金币 · '+(g.gifts?'赠种余 '+g.gifts+' 次':g.pots.every(Boolean)?'花盆已满':'选花种，点空盆')+'</span>'+
-      act('batchGarden',g.pots.length===6?'批量与扩建':'批量种收','sub')+act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
+      act('quickCut','收花连种')+act('batchGarden',g.pots.length===6?'批量与扩建':'批量种收','sub')+act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
     $('panel').classList.add('wide','greenhouse');
-    on('batchGarden',()=>batches());
+    on('quickCut',harvest);on('batchGarden',()=>batches());
     second=-1;tick();on('leaveGlass',close);
     farm.blooms.forEach((_,k)=>on('bloom-'+k,()=>{seed=k;render()}));
     g.pots.forEach((p,i)=>on('pot-'+i,()=>{
@@ -119,8 +142,11 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       const need=b.recipe.map((n,k)=>n?flower(k)+farm.blooms[k].name+(n>g.stems[k]?' 缺'+(n-g.stems[k])+'枝':' '+g.stems[k]+'/'+n):'').filter(Boolean);
       const short=b.recipe.findIndex((n,k)=>n>g.stems[k]);
       const label=atShop?(g.wraps[i]?'交付 +'+b.reward+' 金币':'去花房'):short<0?'扎一束':'去种'+farm.blooms[short].name;
+      const max=farm.bundleLimit(g,i);
+      const more=(!atShop&&max>1?act('wrapAll-'+i,'全扎 '+max+' 束'):'')+
+        (g.wraps[i]&&(!atShop||g.wraps[i]>1)?act('sendAll-'+i,'送 '+g.wraps[i]+' 束'):'');
       return '<div class="bouquetCard"><strong>'+b.name+' · 已扎 '+g.wraps[i]+' 束</strong><div class="ingredients">'+need.join('')+
-        '</div>'+act('bundle-'+i,label,atShop&&!g.wraps[i]||!atShop&&short>=0?'sub':'primary')+'</div>';
+        '</div><div class="bouquetOps">'+more+act('bundle-'+i,label,more||atShop&&!g.wraps[i]||!atShop&&short>=0?'sub':'primary')+'</div></div>';
     });
     if(a.pin)cards.reverse();
     modal(atShop?'花摊 · 常驻订单':'花房 · 扎花台',
@@ -132,6 +158,13 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
     on('flowersBack',atShop?()=>market.destination('stall'):render);
     if(!atShop)on('sendFlowers',()=>{market.travel('market');orders(true)});
     on('pinBundle',()=>{if(success(farm.setSquare('pin',1-a.pin)))orders(atShop)});
+    farm.bouquets.forEach((b,i)=>{
+      if($('wrapAll-'+i))on('wrapAll-'+i,()=>{
+        const n=farm.bundleLimit(g,i);
+        if(success(farm.gardening(g.rev,'wrap',i,n)))orders(false);
+      });
+      if($('sendAll-'+i))on('sendAll-'+i,()=>deliver(i,g.wraps[i],atShop));
+    });
     farm.bouquets.forEach((b,i)=>on('bundle-'+i,()=>{
       if(atShop&&!g.wraps[i]){
         market.travel('');scene.focus(s.layout.sites.glass,1.08);return orders(false);

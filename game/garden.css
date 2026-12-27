@@ -28,3 +28,5 @@
 .glassRack:has(button:nth-child(9)) svg{height:90px}
 .glassTools button{font-size:26px;padding:12px 14px;min-width:0}
 .glassTools span{font-size:23px}
+.bouquetOps{grid-column:2;grid-row:1/3;align-self:center;display:flex;gap:8px}
+.bouquetOps button,.glassTools button{min-width:0;padding-inline:15px;font-size:27px}

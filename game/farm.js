@@ -1207,6 +1207,22 @@
       return change({...s,coins:s.coins+15,flowerFair:{...a,won:a.won+1,claimed:true,rev:rev+1}});
     return reject(phase==='closed'?'本轮已结束。':'请选择有库存的鲜花。');
   }
+  // 只收预览时成熟的盆。预览后新开的花留给下一轮。
+  function cutPlan(s,at){
+    const g=garden(s),picked=[0,0,0],pots=g.pots.slice();
+    let coins=s.coins,gifts=g.gifts,total=0,filled=0;
+    pots.forEach((p,i)=>{
+      if(!p||ripens(p)>at)return;
+      picked[p.kind]++;total++;pots[i]=null;
+      const price=blooms[p.kind].price;
+      if(!gifts&&coins<price)return;
+      if(gifts)gifts--;else coins-=price;
+      filled++;pots[i]={kind:p.kind,time:at};
+    });
+    return {total,filled,picked,pots,coins,gifts};
+  }
+  const bundleLimit=(g,i)=>Math.min(...bouquets[i].recipe.map((n,k)=>n?Math.floor(g.stems[k]/n):Infinity));
+  const gemGain=(s,n)=>earned(jobs(s)+n)-earned(jobs(s));
   function gardening(s,now,rev,action,index,kind){
     if(!s.town.bridge)return reject('先修好花桥。');
     const g=garden(s);
@@ -1219,15 +1235,23 @@
     }else if(g.stage===2 && action==='rack' && g.pots.length===3){
       if(!made(g))return reject('先扎好第一束花，就能添花架。');
       coins-=20;next.pots=g.pots.concat([null,null,null]);
+    }else if(g.stage===2&&action==='cut'&&count(index)&&index<=now&&typeof kind==='boolean'){
+      const plan=cutPlan(s,index);
+      if(!plan.total)return reject('还没有成熟的花。');
+      next.stems=g.stems.map((n,k)=>n+plan.picked[k]);
+      next.pots=g.pots.map((p,i)=>!p||ripens(p)>index?p:kind&&plan.pots[i]?{kind:p.kind,time:now}:null);
+      if(kind){coins=plan.coins;next.gifts=plan.gifts;}
     }else if(g.stage===2 && count(index) && index<bouquets.length && ['wrap','deliver'].includes(action)){
+      const qty=kind===undefined?1:kind;
+      if(!count(qty)||!qty)return reject('请重新选择花束数量。');
       const b=bouquets[index];next.wraps=g.wraps.slice();
       if(action==='wrap'){
-        if(b.recipe.some((n,k)=>n>g.stems[k]))return reject('花材还不够，去花架看看吧。');
-        next.stems=g.stems.map((n,k)=>n-b.recipe[k]);
-        next.wraps[index]++;
+        if(qty>bundleLimit(g,index))return reject('花材还不够，去花架看看吧。');
+        next.stems=g.stems.map((n,k)=>n-b.recipe[k]*qty);
+        next.wraps[index]+=qty;next.rev+=qty-1;
       }else{
-        if(!g.wraps[index])return reject('请先扎好这束花。');
-        next.wraps[index]--;next.delivered++;coins+=b.reward;
+        if(g.wraps[index]<qty)return reject('请先扎好这束花。');
+        next.wraps[index]-=qty;next.delivered+=qty;coins+=b.reward*qty;
       }
     }else if(g.stage===2 && count(index) && index<g.pots.length){
       const pot=g.pots[index];
@@ -1375,7 +1399,7 @@
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     avenue,operate:(id,stamp)=>transact(operate,id,stamp),
     flowers:(...args)=>transact(flowers,...args),flowerTime,fairPhase,
-    garden,blooms,ripens,bouquets,made,gardening:(rev,...args)=>transact(gardening,rev,...args),
+    garden,blooms,ripens,bouquets,made,cutPlan,bundleLimit,gemGain,gardening:(rev,...args)=>transact(gardening,rev,...args),
     fair, packets, seedPrice, packetCost, repair: () => transact(repair),
     buySeeds: (receipt,qty) => transact(market,'seeds',receipt,qty),
     invite: id => ['vendor','baker'].includes(id) ? transact(market,id) : fail('请选择街坊。'),
