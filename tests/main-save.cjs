@@ -170,3 +170,21 @@ test('新档三格首单、扩田 3 至 24 格，重载与不足额保护',()=>{
   }
   assert.equal(f.expandCost(f.state),null);assert.equal(f.expand(24).ok,false);
 });
+
+test('079 三类独立样本可由现行入口续玩，在途单只结算一次',()=>{
+  const {sample}=require('./baseline.cjs');
+  const store=new Map(), f=open(store);
+  f.load();assert.ok(f.start('boy').ok);
+  const original=store.get(main), fresh=JSON.parse(original);
+  for(const kind of ['fresh','mature','transit']){
+    const s=sample(fresh,kind,Date.now()-60000);
+    const copy=new Map([[main,JSON.stringify(s)]]), other=open(copy);
+    assert.equal(other.load().status,'ok');
+    assert.equal(other.state.plots.length,kind==='fresh'?3:13);
+    assert.ok(other.settle().ok);
+    other.load();other.settle();
+    assert.equal(other.state.inventory.flour,kind==='transit'?2:0);
+  }
+  assert.equal(JSON.stringify(fresh),original);
+  assert.equal(store.get(main),original);
+});
