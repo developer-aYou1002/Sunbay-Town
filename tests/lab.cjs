@@ -34,5 +34,17 @@ module.exports=async({p,tap,snap,state})=>{
    return [d.count,l.stock.stem1,l.stock.coins,l.stock.gift,l.stock.packet,f.job,l.beds.field.length];
  });
  assert.deepEqual(flower,[3,3,before.coins-4,0,0,null,3]);
+ const shared=await p.evaluate(()=>{
+   const {change,create}=SunbayLab;
+   const s={...Farm.state,workshops:{mill:[],coop:[]},order:{items:{wheat:1}}};
+   const l=create(s,0);l.stock.wheat=3;
+   change(l,0,'mill','run');change(l,0,'coop','run');
+   change(l,30000,'coop','syncLab');
+   const first=[l.stock.wheat,l.stock.flour,l.stock.egg];
+   l.stock.wheat++;change(l,30000,'coop','syncLab');
+   change(l,42000,'coop','syncLab');
+   return [first,l.stock.wheat,l.stock.egg,l.stock.feed,l.log.length];
+ });
+ assert.deepEqual(shared,[[1,1,0],1,1,0,4]);
  assert.deepEqual(await state(),before);
 };

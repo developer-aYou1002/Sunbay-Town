@@ -350,3 +350,6 @@ html,body,main{overflow:clip}
 .labRules div{width:32%;background:#ffedca;border-radius:38px}
 .labRules button{min-width:86px;padding:10px}
 .labLog{width:100%;max-height:310px;overflow:auto;white-space:pre-line;text-align:left;font-size:28px;line-height:1.6}
+.labTabs{display:flex;justify-content:center;gap:8px}
+.labTabs button{font-size:24px;padding:8px 14px;min-height:72px;min-width:100px}
+.lab .labTabs button:is(.primary,.cream,.sub){min-width:110px;min-height:78px;font-size:25px;padding:6px 12px}
