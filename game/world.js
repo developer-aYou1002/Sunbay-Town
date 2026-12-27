@@ -249,7 +249,9 @@
     cam.z=clamp(z,far,2.25);
     cam.x=anchor.x-(p.x-w/2)/zoom();cam.y=anchor.y-(p.y-h/2)/zoom();keepInBounds();
   }
-  function cancel(){
+  let panelUntil=0;
+  function cancel(panel){
+    if(panel===true)panelUntil=performance.now()+100;
     gesture?.handle?.rollback?.();
     pointers.clear();gesture=null;hover=-1;dirty=true;lastTick=-1;
   }
@@ -263,7 +265,7 @@
     canvas.width=Math.round(w*pixel);canvas.height=Math.round(h*pixel);
     base=Math.min(w/1560,h/915);
     // 只在视口变化时确定地形范围。拉到最远也不越界，平移时河岸与庭院一同移动。
-    terrain=null;
+    terrain=null;yardLayer=null;
     groundW=Math.ceil(w/base/far)+440;groundH=Math.ceil(h/base/far)+224;
     const ui=document.getElementById('ui');
     const safe=getComputedStyle(document.getElementById('play'));
@@ -321,10 +323,30 @@
     terrain={bg,padX,padY};
     return terrain;
   }
+  let yardLayer=null;
+  // 固定镜头下合并草地、院墙与地界，移动或编辑时直接画，水光和人物仍逐帧更新。
   function landscape(c,t){
-    const {bg,padX,padY}=ground();
+    const l=Farm.state.layout,edit=game.edit(),z=zoom()*pixel;
+    const key=[cam.x,cam.y,z,canvas.width,canvas.height].join('/');
+    const fixed=!edit&&!gesture&&!quay.crossing();
+    const base=target=>{
+      target.save();target.translate(836,470);target.scale(1.1,1.1);target.translate(-836,-470);
+      const {bg,padX,padY}=ground();
+      target.drawImage(bg,-padX,-padY);target.restore();
+      if(l.court)court.back(target,l,buildings.find(s=>s.id==='mill'));
+      plotLand(target,edit);
+    };
+    if(!fixed)base(c);
+    else{
+      if(!yardLayer)yardLayer={image:offscreen(canvas.width,canvas.height)};
+      if(yardLayer.key!==key||yardLayer.layout!==l||yardLayer.sites!==buildings){
+        const a=yardLayer.image.getContext('2d');
+        a.setTransform(c.getTransform());base(a);
+        Object.assign(yardLayer,{key,layout:l,sites:buildings});
+      }
+      c.save();c.resetTransform();c.drawImage(yardLayer.image,0,0);c.restore();
+    }
     c.save();c.translate(836,470);c.scale(1.1,1.1);c.translate(-836,-470);
-    c.drawImage(bg,-padX,-padY);
     if(!reduced)for(let i=0;i<16;i++){
       const a=i*71.43%1, u=1124+415*a+Math.sin(i*47)*40, v=27+414*a+Math.cos(i*41)*38;
       if((v>205&&v<316)||i===12||u>1455&&v>360)continue;
@@ -489,6 +511,7 @@
   }
   function drawSite(c,t,s,fade){
     const {id,x,base:y,size}=s;
+    if(Math.abs(cam.x-x)>w/(2*zoom())+size||Math.abs(cam.y-y)>h/(2*zoom())+size*1.6)return;
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
@@ -624,8 +647,6 @@
   }
   function town(c,t){
     const edit=game.edit(),l=Farm.state.layout;
-    if(l.court)court.back(c,l,buildings.find(s=>s.id==='mill'));
-    plotLand(c,edit);
     if(!edit&&Farm.state.flowerFair?.won)flowerBasket(c,945,341,3,.86);
     quay.riverside(c,edit);
     for(const p of l.tiles)if(p.kind==='road')pathStone(c,p.x,p.y);
@@ -728,7 +749,9 @@
     const s=Farm.state, g=grid(), r=g.r, now=Date.now();
     const active=gesture?.kind==='tend'?gesture:null;
     const fields=s.plots.map((plant,i)=>({...tile(i,g),i,plant})).sort((a,b)=>a.y-b.y);
-    for(const {x,y,i} of fields) {
+    // 仅跳过视口外的绘制，触点与遮挡仍按完整田区计算。
+    const visible=fields.filter(({x,y})=>Math.abs(cam.x-x)<=w/(2*zoom())+3*r&&Math.abs(cam.y-y)<=h/(2*zoom())+3*r);
+    for(const {x,y,i} of visible) {
       c.drawImage(soils[i%6],x-2.15625*r,y-1.0625*r,4.3125*r,2.375*r);
     }
     if(s.unlocks.expansion && s.plots.length<24){
@@ -740,7 +763,7 @@
       oval(c,x,y,rad,rad,'#fffae2');oval(c,x,y,rad-4,rad-4,'#7ac82b');
       c.fillStyle='white';c.fillRect(x-4,y-rad*.55,8,rad*1.1);c.fillRect(x-rad*.55,y-4,rad*1.1,8);
     }
-    for(const {x,y,i,plant} of fields){
+    for(const {x,y,i,plant} of visible){
       const preview=active?.ids.has(i);
       if (preview || i===hover) {
         diamond(c,x,y,r*.94);c.fillStyle=preview?'#ffe27380':'#ffe99635';c.fill();
@@ -833,6 +856,8 @@
     if(playing && now!==lastTick){game.tick();lastTick=now;if(reduced)dirty=true;}
     // 屋内继续结算生产，无需绘制被遮住的院落。
     if(doorway)return;
+    // 新面板先上屏，计时和队列仍在上面更新。关闭后直接绘制当前场景。
+    if(t<panelUntil&&game.blocked()&&!quay.crossing())return;
     // 保持真实时间结算，触摸和过桥优先刷新。
     if(lite&&!dirty&&playing&&!quay.crossing()&&t-lastFrame<33)return;
     // 存档簿和小游戏覆盖画面时，降低背后地图的刷新频率。计时与入库不受影响。

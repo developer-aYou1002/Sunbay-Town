@@ -27,7 +27,7 @@
   function modal(title,body,closable=true){
     document.querySelector('.kitchenPrize')?.remove();
     refreshPanel=null;delete $('panel').dataset.ticket;$('panel').className='';
-    scene.cancel();dialogOpen=true;canClose=closable;$('toast').hidden=true;
+    scene.cancel(true);dialogOpen=true;canClose=closable;$('toast').hidden=true;
     $('heading').textContent=title;$('content').innerHTML=body;
     $('close').hidden=!closable;$('shade').hidden=false;
     $('titleMenu').inert=$('hud').inert=$('welcome').inert=true;
@@ -1014,7 +1014,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.41 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.42 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
