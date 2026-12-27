@@ -122,9 +122,14 @@ window.SunbayHandbook=({refresh,success,farm,scene,market,art,act,on,modal,close
       (entries.damaged?row('damaged','异常原档'):'')+
       '<p class="note">'+(SunbayDevice.android?'应用与浏览器':'浏览器与应用')+'各自保存。换端时先导出，再到另一端导入。<br>支持 v1 至 v9 原始 JSON，限 512 KB。导入前可预览。</p>'+
       '<input hidden type="file" accept=".json,application/json" id="saveFile">'+
-      '<div class="actions">'+act('backSave','返回','sub')+act('importFile','导入文件')+'</div>');
+      '<div class="actions">'+act('backSave','返回','sub')+act('importFile','导入文件')+(cur?.data?act('bundle','导出合集','sub'):'')+'</div>');
     $('panel').classList.add('wide','saves');
     on('backSave',farm.state?settings:close);
+    if($('bundle'))on('bundle',()=>{
+      const result=ledger.bundle();
+      if(!result.ok)return toast(result.error,3200);
+      download(result.text,'存档合集');
+    });
     for(const [id,entry] of Object.entries(entries)){
       on('export-'+id,()=>download(entry.raw,entry.data?'存档':'异常原文'));
       if($('restore-'+id))on('restore-'+id,()=>preview(entry.raw,'恢复'));
@@ -142,6 +147,18 @@ window.SunbayHandbook=({refresh,success,farm,scene,market,art,act,on,modal,close
         saves();toast('手动备份已保存');
       },'确认备份'));
     function preview(text,verb){
+      const all=ledger.unpack(text);
+      if(all){
+        if(!all.ok)return toast(all.error,3200);
+        const names=['当前进度','手动备份','自动备份'];
+        modal('选择一份进度',all.plans.map((p,i)=>p?
+          '<div class="line saveLine"><div>'+names[i]+' · v'+p.source+'<small>'+summary(p.data)+' · 在田 '+p.data.plots.filter(Boolean).length+' · 订单 '+p.data.completed+'</small></div>'+act('slot-'+i,'预览','sub')+'</div>':'').join('')+
+          '<p>只恢复选中进度，保留本机手动备份。</p>'+act('cancelFile','取消','sub'));
+        $('panel').classList.add('wide','saves');
+        on('cancelFile',saves);
+        all.plans.forEach((p,i)=>{if(p)on('slot-'+i,()=>preview(all.slots[i],verb))});
+        return;
+      }
       const plan=ledger.preview(text);
       if(!plan.ok)return toast(plan.error,3600);
       const s=plan.data;

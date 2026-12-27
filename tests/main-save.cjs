@@ -12,7 +12,7 @@ const open=(storage,version='main')=>{
   }};
   const files=target.yard(version)?['paths','layout','craft','farm']:version>='0.3'?['craft','farm']:['farm'];
   const script=files.map(f=>fs.readFileSync(path.join(target.dir(version),f+'.js'),'utf8')).join('\n');
-  vm.runInNewContext(script,{window,Date,performance});
+  vm.runInNewContext(script,{window,Date,performance,TextEncoder});
   return window.Farm;
 };
 function seed(storage,version) {
@@ -187,4 +187,20 @@ test('079 三类独立样本可由现行入口续玩，在途单只结算一次'
   }
   assert.equal(JSON.stringify(fresh),original);
   assert.equal(store.get(main),original);
+});
+test('123 三槽原文可重复预览，任一槽损坏整包不写入',()=>{
+  const raw=v=>{const m=new Map();return m.get(seed(m,v).key)};
+  const m=new Map([[main,raw('0.5')],[main+'.auto',raw('0.2')],[main+'.manual',raw('0.3')]]);
+  const f=open(m),before=[...m];
+  const a=f.ledger(),archive=a.bundle();
+  assert.ok(archive.ok);
+  const {plans,slots}=a.unpack(archive.text);
+  for(const p of plans)assert.deepEqual(plain(a.preview(JSON.stringify(p.data)).data),plain(p.data));
+  for(let i=0;i<3;i++){
+    const broken=JSON.parse(archive.text);broken.slots[i]='{';
+    assert.equal(a.unpack(JSON.stringify(broken)).ok,false);
+  }
+  assert.deepEqual([...m],before);
+  assert.ok(plans[2].apply().ok);assert.equal(plans[1].apply().ok,false);
+  assert.equal(m.get(main+'.auto'),slots[0]);assert.equal(m.get(main+'.manual'),slots[1]);
 });

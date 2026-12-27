@@ -997,7 +997,26 @@
         }
         return {ok:true,data,source:JSON.parse(text).version,apply};
       }
-      return {ok:true,entries:freeze(entries),pin,preview};
+      // 整包只用于携带和挑选，任何单槽损坏都不能触发替换。
+      const slots=['current','manual','auto'];
+      function bundle(){
+        if(slots.some(k=>entries[k]&&!entries[k].data))return fail('请先单独导出异常原文');
+        const text=JSON.stringify({format:'Sunbay/1',slots:slots.map(k=>entries[k]?.raw??null)});
+        if(!slots.some(k=>entries[k]))return fail('没有可导出的进度');
+        return new TextEncoder().encode(text).length>524288?fail('请逐份导出'): {ok:true,text};
+      }
+      function unpack(text){
+        try{
+          const obj=JSON.parse(text);
+          if(obj?.format!=='Sunbay/1')return null;
+          if(text.length<=524288&&Array.isArray(obj.slots)&&obj.slots.length===3){
+            const plans=obj.slots.map(raw=>raw===null?null:preview(raw));
+            if(plans.some(Boolean)&&plans.every(x=>x===null||x.ok))return {ok:true,plans,slots:obj.slots};
+          }
+          return fail('合集损坏，未导入任何存档');
+        }catch{return null}
+      }
+      return {ok:true,entries:freeze(entries),pin,preview,bundle,unpack};
     }catch{return fail(errors.unavailable);}
   }
   function start(hero, confirmed = false, court=false) {
