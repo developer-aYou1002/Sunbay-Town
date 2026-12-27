@@ -88,7 +88,7 @@ test('预览、确认换单、重复交货不加好感。交付仅一次，且�
 });
 test('家具不能越界、占位、复制、越权。损坏的个人与房间状态不覆盖原文',()=>{
   const {f,no,env}=fixture();
-  for(const [i,n] of [[0,6],[1,1],[0,10],[1,-2],[1,2.2],[3,2],[10,2]])no(()=>f.furnish(0,i,n));
+  for(const [i,n] of [[0,6],[1,1],[0,20],[0,40],[1,-2],[1,2.2],[3,2],[10,2]])no(()=>f.furnish(0,i,n));
   ok(f.furnish(0,0,-1));ok(f.furnish(1,0,9));ok(f.load());
   const s=plain(f.state);
   for(const patch of [
@@ -113,4 +113,10 @@ test('未入住不可越级。晴天、微风、小雨和四个时段按同一�
     assert.equal(f.state.inventory.wheat,19);assert.equal(f.state.inventory.flour,3);
   }
   assert.equal(phases.size,4);assert.equal(weather.size,3);
+});
+test('二级住宅开放厨房第一个格位，拒绝未扩建的卧室和阳台',()=>{
+  const {f,no}=fixture();
+  ok(f.furnish(0,0,10));ok(f.load());
+  assert.equal(f.state.life.room[0],10);
+  for(const n of [10,20,30,40])no(()=>f.furnish(1,1,n));
 });

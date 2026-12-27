@@ -126,11 +126,11 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   }
 
   // 屋里有十个位置。选物、试摆只改预览，确认时再次校验所有权和占位。
-  let picked=null,draft=null,periodKey='';
+  let picked=null,draft=null,periodKey='',zone=0;
   function enter(i=null){
     close();scene.enterHouse();$('hud').hidden=true;$('room').hidden=false;
     $('play').classList.add('atHome');
-    picked=i;draft=null;room();
+    zone=0;picked=i;draft=null;room();
   }
   function back(){
     if(picked!==null){picked=draft=null;room();return;}
@@ -140,7 +140,10 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
   function room(){
     $('toast').hidden=true;
     const s=farm.state,{life}=s,spots=life.room.slice(),editing=picked!==null;
-    const source=spots[picked];
+    const source=spots[picked],offset=10*zone;
+    $('play').dataset.zone=zone;
+    $('room').setAttribute('aria-label',farm.rooms[zone][0]);
+    const tabs=farm.rooms.map(([name,level],i)=>act('zone-'+i,name+(s.layout.level<level?' · '+level+'级':''),i===zone?'primary':'cream')).join('');
     if(draft!==null)spots[picked]=draft;
     const tip=!editing?'点家具移动，或从下方挑一件':draft===-1?'收回家具箱，随时可以再摆':
       draft!==null?'满意就确认摆放':'点空地试摆 · 确认后保存';
@@ -148,19 +151,28 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
       '<span>'+(editing?names[picked]:Homestead.tiers[s.layout.level])+' · '+tip+'</span>'+
       (!editing&&s.layout.level>=2?act('changePlan','方案 '+(life.active===2?'乙 ⇄ 甲':'甲 ⇄ 乙'),'cream'):'')+
       (editing?act('saveRoom',draft===-1?'确认收回':'确认摆放'):act('roomBook','街坊手册','cream'))+'</div>'+
+      '<nav class="roomZones" aria-label="房间">'+tabs+'</nav>'+
       '<div class="floor"><canvas class="roomActor" aria-label="主角"></canvas>'+
       Array.from({length:10},(_,n)=>{
-        const i=spots.indexOf(n);
+        const i=spots.indexOf(n+offset);
         return '<button class="space '+(i<0?'empty':items[i])+(i===picked?' chosen':'')+'" id="space-'+n+'" aria-label="'+
           (i<0?'空位 '+(n+1):names[i])+'"'+(!editing&&i<0?' disabled':'')+'>'+(i<0?(editing?'＋':''):art(items[i]))+'</button>';
       }).join('')+'</div><div class="roomTray">'+items.map((item,i)=>{
         const have=farm.owned(life,i);
-        return act('piece-'+i,art(item)+'<span>'+names[i]+'<small>'+(have?(life.room[i]===-1?'可摆放':'已摆放'):farm.residents[people[i-3]].name+'赠礼')+'</small></span>',
+        return act('piece-'+i,art(item)+'<span>'+names[i]+'<small>'+(have?(life.room[i]===-1?'可摆放':farm.rooms[Math.floor(life.room[i]/10)][0]):farm.residents[people[i-3]].name+'赠礼')+'</small></span>',
           'piece'+(have?'':' locked')+(picked===i?' active':''));
       }).join('')+(editing&&source!==-1?act('storePiece','收回','sub'):'')+'</div>';
     $('room').classList.toggle('editing',editing);scene.icons($('room'));
     TownOutfits.show($('room').querySelector('.roomActor'),s.hero,farm.outfit(s));
     on('leaveRoom',back);
+    farm.rooms.forEach(([name,level],i)=>{
+      $('zone-'+i).setAttribute('aria-pressed',String(i===zone));
+      on('zone-'+i,()=>{
+        if(s.layout.level<level)return toast('住宅升至 '+level+' 级开放'+name,1800);
+        if(i===zone)return;
+        zone=i;draft=null;room();
+      });
+    });
     if(!editing&&s.layout.level>=2)on('changePlan',()=>{
       if(success(farm.swapRooms(life.revision))){room();toast('已保留原布置，切换至方案'+(farm.state.life.active===2?'乙':'甲'));}
     });
@@ -168,16 +180,16 @@ window.SunbayLife=({remember,farm,scene,art,act,on,modal,close,toast,success,sel
       $('saveRoom').disabled=draft===null;
       on('saveRoom',()=>{
         if(draft===null||!success(farm.furnish(life.revision,picked,draft)))return;
-        const message=names[picked]+(draft===-1?'已收回':'已摆好');
+        const message=names[picked]+(draft===-1?'已收回':'已放在'+farm.rooms[zone][0]);
         picked=draft=null;room();toast(message,1250);
       });
       if(source!==-1)on('storePiece',()=>{draft=-1;room();});
     }else on('roomBook',()=>{back();directory();});
     for(let n=0;n<10;n++)on('space-'+n,()=>{
-      const i=spots.indexOf(n);
+      const i=spots.indexOf(n+offset);
       if(!editing)picked=i;
       else if(i!==-1)return toast('这里已有'+names[i]+'，请点空位',1200);
-      draft=editing && n!==source?n:null;room();
+      draft=editing && n+offset!==source?n+offset:null;room();
     });
     items.forEach((_,i)=>on('piece-'+i,()=>{
       if(!farm.owned(life,i))return toast('完成'+farm.residents[people[i-3]].name+'的好感故事后获得',1700);

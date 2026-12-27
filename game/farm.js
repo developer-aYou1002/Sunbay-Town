@@ -478,12 +478,15 @@
   const met=(s,id)=>id==='carpenter' ? s.completed>0 : !!s.town[id];
   const canVisit=f=>f.points>=5 && f.step===2 && !f.choice;
   const owned=(life,i)=>i<3 || !!life.friends[people[i-3]].choice;
+  // 整数的十位表示分区，原有 0–9 与收回标记 -1 不变。
+  const rooms=[['客厅',1],['厨房',2],['卧室',3],['阳台',3]];
+  const openSpot=(s,n)=>count(n)&&n<rooms.length*10&&rooms[Math.floor(n/10)][1]<=s.layout.level;
   function validLife(s){
     const l=s.life;
     if(!sameKeys(l,['revision','friends','room',...(l&&has(l,'other')?['other','active']:[])])
         || (has(l,'other')&&(s.layout.level<2||![1,2].includes(l.active)||!Array.isArray(l.other)||l.other.length!==6
           ||new Set(l.other.filter(n=>n!==-1)).size!==l.other.filter(n=>n!==-1).length
-          ||!l.other.every((n,i)=>n===-1||(count(n)&&n<10&&owned(l,i))))) || !count(l.revision) || !sameKeys(l.friends,people)
+          ||!l.other.every((n,i)=>n===-1||(openSpot(s,n)&&owned(l,i))))) || !count(l.revision) || !sameKeys(l.friends,people)
         || !Array.isArray(l.room) || l.room.length!==6)return false;
     const placed=l.room.filter(n=>n!==-1);
     if(new Set(placed).size!==placed.length || !people.every(id=>{
@@ -494,7 +497,7 @@
         && f.points>=f.step+Number(f.talk>=0)+2*Number(f.gift>=0)
         && (met(s,id) || (!f.step && f.talk===-1 && f.gift===-1));
     }))return false;
-    return l.room.every((n,i)=>n===-1 || (count(n) && n<10 && owned(l,i)));
+    return l.room.every((n,i)=>n===-1 || (openSpot(s,n) && owned(l,i)));
   }
   function bond(s,id,points,patch={}){
     const l=s.life,friend=l.friends[id];
@@ -525,7 +528,7 @@
     const l=s.life,room=l.room.slice();
     if(revision!==l.revision || !count(index) || index>=room.length || !owned(l,index))
       return reject('请重新选择已有的家具。');
-    if(room[index]===place || (place!==-1 && (!count(place)||place>=10||room.includes(place))))
+    if(room[index]===place || (place!==-1 && (!openSpot(s,place)||room.includes(place))))
       return reject('请另选一个空位。');
     room[index]=place;
     return change({...s,life:{...l,revision:revision+1,room}});
@@ -1394,7 +1397,7 @@
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
-    swapRooms:revision=>transact(swapRooms,revision),
+    rooms:freeze(rooms),swapRooms:revision=>transact(swapRooms,revision),
     furnish:(revision,index,place)=>transact(furnish,revision,index,place),
     street,projects,services,prosperity,nurseryTime,receipt,freight,
     avenue,operate:(id,stamp)=>transact(operate,id,stamp),

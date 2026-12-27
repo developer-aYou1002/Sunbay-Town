@@ -69,3 +69,11 @@
 /* 只改变亮度，进门和返回随时可点，切后台无需等待动画事件。 */
 @keyframes enterParlor{from{opacity:.25;filter:brightness(1.23)}to{opacity:1;filter:brightness(1)}}
 html:not(.quiet) #play.atHome:before,html:not(.quiet) #room{animation:enterParlor .24s ease-out}
+
+#play.atHome[data-zone="1"]:before{background-image:url(assets/kitchen.webp)}
+#play.atHome[data-zone="2"]:before{background-image:url(assets/bedroom.webp)}
+#play.atHome[data-zone="3"]:before{background-image:url(assets/balcony.webp)}
+.roomZones{position:absolute;top:14%;display:flex;justify-content:center;gap:10px;inset-inline:0}
+.roomZones button{border-radius:36px;font-size:28px;padding:13px 27px;min-width:140px}
+#play.atHome #toast{top:25%;bottom:auto}
+.roomZones button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #fff5b5,0 4px #953e0c}
