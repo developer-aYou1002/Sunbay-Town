@@ -476,7 +476,84 @@
       close();scene.rebuild();SunbayComfort.play('build');toast('玻璃花房建好了，点花房进入');
     });
   }
+  const skills={
+    mill:['增加第 4 个排队位，单次最多加工 3 份','保存常用面粉与饲料组合，按原料和时间排产'],
+    coop:['更多金蛋，显示饲料余量','10 秒练习，或用 1 份饲料直接收 1 枚蛋'],
+    stove:['备菜台按目标份数计算缺料','用一张现成的饼搭配当季蔬菜出售'],
+    stall:['批量卖早餐，先核对饼的品质','用两张饼、萝卜和番茄做街坊拼盘']
+  };
+  function facility(id,qty=1,food='carrot'){
+    const s=farm.state,n=farm.tiersOf(s,id),w=farm.works(s),v=s.inventory;
+    const title=id==='stall'?'河畔早餐摊':farm.stations[id].name;
+    const cost=farm.pricesBySite[id][n-1],back=()=>id==='stall'?breakfast():workshop(id);
+    const button=(key,text)=>act(key,text,'sub');
+    const counter=()=>button('minusPortion','−')+'<b>'+qty+' 份</b>'+button('plusPortion','＋');
+    const veggie=farm.sideOf(Date.now());
+    let extra='',pay='',cmd,units;
+    if(id==='mill'&&n===3){
+      extra='<p>常用组合 · 面粉 '+w.mix+' ＋ 饲料 '+(3-w.mix)+'　需小麦 '+(3+w.mix)+' / 持有 '+v.wheat+'</p>'+
+        button('swapMix','换成面粉 '+(3-w.mix)+' ＋ 饲料 '+w.mix+' 并保存')+
+        act('runMix','排入 3 份');
+    }
+    if(id==='coop'){
+      extra='<p>饲料 '+v.feed+' 份 · '+(v.feed?'下轮可接 1–3 枚，成功扣 1 份':'下轮还缺 1 份，去磨坊筛麦')+'</p>';
+      if(n===3)extra+=button('practice','练习 10 秒')+act('collect','饲料 −1　鸡蛋 +1');
+    }
+    if(id==='stove'&&n>=2){
+      const missing=k=>Math.max(0,qty-v[k]-pending(k,s));
+      extra='<div class="portion">'+counter()+'</div><p>按每锅 1 张估算，含在制品。还缺面粉 '+missing('flour')+' 份、鸡蛋 '+missing('egg')+' 枚</p>';
+      if(n===3){
+        cmd='side';units=1;
+        pay='时蔬配饼 · '+farm.goods[veggie].name+' ×1';
+      }
+    }
+    if(id==='stall'&&n>=2){
+      extra='<div class="portion">'+counter()+'</div>'+['carrot','tomato',...(n===3?['plate']:[])].map(k=>act('dish-'+k,
+        k==='plate'?'街坊拼盘':farm.menu[k].name,food===k?'primary':'sub')).join('');
+      cmd=food;units=qty*(food==='plate'?2:1);
+      pay=food==='plate'?'胡萝卜、番茄各 '+qty+' 份':farm.goods[food].name+' ×'+qty;
+    }
+    if(cmd){
+      const lots=farm.cakeLots(s,Math.min(units,v.pancake));
+      const enough=v.pancake>=units&&(cmd==='side'?v[veggie]:cmd==='plate'?Math.min(v.carrot,v.tomato):v[cmd])>=(cmd==='side'?1:qty);
+      const gain=cmd==='side'?farm.quote(s,'pancake',1)+farm.goods[veggie].price+4:(cmd==='plate'?78:farm.menu[food].price)*qty;
+      extra+='<p>'+pay+' · 用饼 '+units+' 张（普通 '+lots[0]+'、优秀 '+lots[1]+'、完美 '+lots[2]+'）</p>'+
+        (enough?act('cash','确认出售　+'+gain+' 金币'):'<b class="warn">食材不足</b>')+
+        (s.order?.items.pancake||s.order?.items.carrot||s.order?.items.tomato?'　注意预留订单食材':'');
+    }
+    const preview=n===3?'': '<div class="upgradeArt"><canvas id="oldSite"></canvas> → <canvas id="newSite"></canvas><span>'+
+      skills[id][n-1]+'<br>现有 '+s.coins+' 金币　'+(s.coins<cost?'<b class="warn">还差 '+(cost-s.coins)+' 金币</b>':act('upgradeSite','升到 '+(n+1)+' 级 · '+cost+' 金币'))+'</span></div>';
+    modal(title+' · '+n+' 级',preview+'<div class="stationTools">'+extra+'</div>'+button('returnSite','返回'));
+    $('panel').classList.add('wide','facility');
+    if(n<3){scene.portrait($('oldSite'),id,n);scene.portrait($('newSite'),id,n+1)}
+    const refresh=()=>facility(id,qty,food);
+    refreshPanel=refresh;on('returnSite',back);
+    function apply(action,value,message,leave=false){
+      const before=farm.state.coins;
+      if(!success(farm.produce(w.rev,id,action,value)))return;
+      if(farm.state.coins>before)message='已售出 · 金币 +'+(farm.state.coins-before);
+      if(action==='upgrade')scene.rebuild();
+      if(leave)back();else refresh();
+      toast(message);
+    }
+    if($('upgradeSite'))on('upgradeSite',()=>apply('upgrade',n,title+'已升到 '+(n+1)+' 级'));
+    if($('swapMix')){
+      on('swapMix',()=>apply('mix',3-w.mix,'已保存常用组合'));
+      on('runMix',()=>apply('queue',w.mix,'已加入磨坊队列',true));
+    }
+    if($('collect')){
+      on('collect',()=>apply('collect',1,'鸡蛋 +1'));
+      on('practice',()=>SunbayGames.open('egg',{practice:true,modal,update,toast,back:refresh}));
+    }
+    if($('minusPortion')){
+      on('minusPortion',()=>facility(id,Math.max(1,qty-1),food));
+      on('plusPortion',()=>facility(id,Math.min(id==='stall'?3:9,qty+1),food));
+    }
+    for(const key of ['carrot','tomato','plate'])if($('dish-'+key))on('dish-'+key,()=>facility(id,qty,key));
+    if($('cash'))on('cash',()=>apply(cmd,cmd==='side'?veggie:qty,'已售出，金币已入账'));
+  }
   function workshop(id,target=null){
+    const level=farm.tiersOf(farm.state,id);
     if(id==='glass')return glasshouse();
     const special=target && typeof target==='object';
     const s=farm.state, site=farm.stations[id], jobs=s.workshops[id];
@@ -495,7 +572,7 @@
       const queue=missing&&farm.recipes[missing]&&s.workshops[farm.recipes[missing].station]?.find(j=>j.item===missing);
       const wait=queue?'<button class="sub" disabled>'+farm.goods[missing].name+' <span data-until="'+farm.finish(queue)+'">'+
         jobTime(Math.max(0,farm.finish(queue)-Date.now()),false)+'</span></button>':'';
-      const button=!jobs?'':jobs.length>=farm.capacity?'<button class="sub" disabled>队列已满</button>':
+      const button=!jobs?'':jobs.length>=farm.slots(s,id)?'<button class="sub" disabled>队列已满</button>':
         wait|| (missing?act('source-'+item,missing==='wheat'?'去种小麦':'去'+farm.stations[farm.recipes[missing].station].name,'sub'):
         act('make-'+item,({feed:'筛麦',flour:'转磨',egg:'喂鸡接蛋',pancake:'控火烙饼'})[item])+(batch>1?act('batch-'+item,'×'+batch,'sub'): ''));
       return '<div class="recipe'+(item===needed?' targeted':'')+'">'+art(item)+'<div class="product">'+r.name+
@@ -508,7 +585,7 @@
       controls='<div class="egg-bonus">'+art('basket')+'接蛋 30 秒　·　满 3 / 7 / 12 分，得 1 / 2 / 3 枚鸡蛋</div>'+
         '<div class="caption">成功才扣料　·　亲密 '+farm.kitchen(s).love+'　'+act('poultry','养鸡与升级 ›','sub')+'</div>';
     }else{
-      const slots=Array.from({length:farm.capacity},(_,i)=>{
+      const slots=Array.from({length:farm.slots(s,id)},(_,i)=>{
         const job=jobs[i];
         if(!job)return '<div class="slot empty">'+(i?'空位':'等待开工')+'</div>';
         const recipe=farm.recipes[job.item];
@@ -523,9 +600,11 @@
     const guide=needed?'<div class="trail tracker">'+art(needed)+(special?'丰收节':s.order.client)+'要'+farm.goods[needed].name+
       '　库存 '+amount(needed)+' / '+(special?target.qty:s.order.items[needed])+'　制作中 '+pending(needed,s)+act('returnOrder',special?'回丰收节 ›':'回订单 ›','return')+'</div>':
       '<div class="trail">'+art('wheat')+'1 小麦 → 饲料 → 鸡蛋　＋　2 小麦 → 面粉　＝'+art('pancake')+'鸡蛋饼</div>';
-    modal(site.name,'<div class="tabs">'+tabs+'</div>'+guide+
+    const access=jobs&&(id!=='coop'||level>=2)?act('facility',level+' 级 · '+(id==='coop'?(level===3?'练习与收蛋':'管理与升级'):id==='stove'&&level>1?(level===3?'备菜与配菜':'备菜与升级'):level===3?'常用组合':'升级预览'),'sub'):'';
+    modal(site.name,'<div class="tabs">'+tabs+'</div>'+(access?'<div class="toolsBar">'+guide+access+'</div>':guide)+
       (jobs?'<div class="book"><div class="legend">过关才消耗原料　·　库存 / 所需</div>'+cards+'</div>':'')+controls);
     $('panel').classList.add('wide','workshop');
+    if(access)on('facility',()=>facility(id));
     refreshPanel=()=>workshop(id,target);
     if(needed)on('returnOrder',special?fair.board:order);
     for(const key of Object.keys(farm.stations))on('tab-'+key,()=>workshop(key,target));
@@ -622,7 +701,7 @@
     const status=hen?hen.name+' · '+(k.growth===2?'成年':k.growth?'长羽中':'幼雏'):'领养一只小鸡';
     const benefit=hen?(k.growth===2?hen.benefit:'再成功喂鸡 '+(2-k.growth)+' 次，成年后'+hen.benefit):
       '琥珀鸡让金蛋多加 1 分，雪羽鸡能挡住首枚炸弹。';
-    modal('鸡舍 · '+k.coopLevel+' 级','<div class="nest">'+(hen?chick(k):art('coop'))+'<div><strong>'+status+'</strong>'+
+    modal('鸡舍 · '+farm.tiersOf(s,'coop')+' 级','<div class="nest">'+(hen?chick(k):art('coop'))+'<div><strong>'+status+'</strong>'+
       '<p>亲密 '+k.love+' / 100　·　金币 '+s.coins+'</p>'+
       '<div class="heartTrack"><i style="width:'+k.love+'%"></i></div></div></div>'+
       '<p>'+benefit+'<br>成功接蛋增加亲密，连击 6 次、满 20 分各加 1 点。<br>亲密满 6 点后，升级费减 4 金币。二级鸡舍有更多金蛋。</p>'+
@@ -637,7 +716,7 @@
       });
     }
     if($('raiseHouse'))on('raiseHouse',()=>{
-      if(success(farm.kitchenTask('upgrade'))){poultry();celebrate('coop','二级鸡舍落成！');}
+      if(success(farm.kitchenTask('upgrade'))){scene.rebuild();poultry();celebrate('coop','二级鸡舍落成！');}
     });
   }
   function breakfast(){
@@ -660,11 +739,12 @@
         '<small>鸡蛋饼 '+stock.pancake+'/1　'+farm.goods[id].name+' '+stock[id]+'/1'+(s.order?.items[id]?' · 订单':'')+'</small></div>'+
         act('serve-'+id,!stock.pancake?'去烙饼':!stock[id]?'去种菜':'现做现卖 +'+r.price)+'</div>').join('')+
         '</div><p>已售 '+k.sold+' 份　·　先用普通饼，按菜单定价'+(s.order?.items.pancake?'，注意订单备货':'')+'</p>';
-      actions='';
+      actions=act('stallTools',farm.tiersOf(s,'stall')+(farm.tiersOf(s,'stall')===3?' 级 · 批量与拼盘':' 级 · 批量与升级'));
     }
     modal(k.stall?'河畔早餐摊':'街坊早餐',body+'<div class="actions">'+actions+act('backStove','回灶台','sub')+'</div>');
     $('panel').classList.add('wide','poultry');
     refreshPanel=breakfast;
+    if(k.stall)on('stallTools',()=>facility('stall'));
     on('backStove',()=>workshop('stove'));
     function serve(action,stamp,msg,confirmed=false){
       const ingredients=action==='stall'?[]:action==='breakfast'?['pancake']:['pancake',action];
@@ -778,7 +858,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.2 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 2.0.3 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -816,7 +896,7 @@
     $('tray').innerHTML=seeds.map(([k,c])=>act('seed-'+k,art(k)+'<span>'+c.name+'<small>'+
       (k==='cosmos'?'<b id="packets"></b>':c.cost?art('coin')+c.cost:'免费')+' · '+c.seconds+'秒</small></span>','seed')).join('');
     const editor=YardEditor({modal,close,art,toast,success,workshop});
-    await scene.init({...editor,tick:clock,workshop,selected:()=>selected,tend,expand,visit:life.visit,
+    await scene.init({...editor,breakfast,tick:clock,workshop,selected:()=>selected,tend,expand,visit:life.visit,
       destination:id=>id==='tailor'?fair.tailor():id==='fish'?fishing():farm.residents[id]?life.visit(id):market.destination(id),
       blocked:()=>dialogOpen||scene.crossing()||!$('room').hidden});
     scene.icons();

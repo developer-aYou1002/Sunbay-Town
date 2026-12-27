@@ -235,10 +235,89 @@
     const [,fine,best]=cakeLots(s,n), k=kitchen(next);
     return {...next,kitchen:{...k,good:k.good-fine,perfect:k.perfect-best}};
   }
+  // 旧档的鸡舍等级和花盆数是已付款凭证，无需补购。
+  const baseWorks=freeze({rev:0,mill:1,stove:1,stall:1,trained:false,mix:1});
+  const works=s=>s.production||baseWorks;
+  const tiersOf=(s,id)=>id==='coop'?(works(s).trained?3:kitchen(s).coopLevel):
+    id==='glass'?(s.garden?.pots?.length||0)/3:works(s)[id];
+  const slots=(s,id)=>id==='mill'&&tiersOf(s,id)>=2?4:capacity;
+  const pricesBySite=freeze({mill:[24,48],stove:[24,48],stall:[28,56],coop:[0,48],glass:[20,50]});
+  function validWorks(s){
+    const w=s.production;
+    return sameKeys(w,Object.keys(baseWorks))&&count(w.rev)&&typeof w.trained==='boolean'&&
+      (!w.trained||kitchen(s).coopLevel===2)&&[1,2].includes(w.mix)&&
+      (w.mix===1||w.mill===3)&&['mill','stove','stall'].every(id=>[1,2,3].includes(w[id])&&
+        (w[id]===1||!!(id==='stall'?kitchen(s).stall:s.workshops[id])));
+  }
+  const sideOf=now=>Math.floor(sky(now).day/3)%2?'tomato':'carrot';
+  function produce(s,now,stamp,id,action,value){
+    const old=works(s),level=tiersOf(s,id);
+    if(typeof id!=='string'||stamp!==old.rev||!has(pricesBySite,id)||id==='glass'||!(id==='stall'?kitchen(s).stall:s.workshops[id]))
+      return reject('请重新查看建筑。');
+    const w={...old,rev:old.rev+1},inventory={...s.inventory},next={...s,inventory,production:w};
+    if(action==='upgrade'&&value===level&&level<3){
+      if(id==='coop'&&level===1)return reject('先在养鸡面板完成二级升级。');
+      const price=pricesBySite[id][level-1];
+      if(s.coins<price)return reject('还差 '+(price-s.coins)+' 金币');
+      next.coins-=price;
+      if(id==='coop')w.trained=true;else w[id]++;
+    }else if(id==='mill'&&level===3&&action==='mix'&&[1,2].includes(value)){
+      w.mix=value;
+    }else if(id==='mill'&&level===3&&action==='queue'&&value===w.mix){
+      if(kitchen(s).milled<3)return reject('累计入库三份后可批量加工');
+      const queue=s.workshops.mill.slice();
+      if(queue.length+3>slots(s,id)||inventory.wheat<3+w.mix)return reject('需要三个空位和 '+(3+w.mix)+' 份小麦');
+      inventory.wheat-=3+w.mix;
+      for(let i=0;i<3;i++)queue.push({id:next.nextJob++,item:i<w.mix?'flour':'feed',start:queue.length?finish(queue.at(-1)):now});
+      next.workshops={...s.workshops,mill:queue};
+    }else if(id==='coop'&&level===3&&action==='collect'){
+      if(!inventory.feed)return reject('需要一份饲料');
+      inventory.feed--;inventory.egg++;
+    }else if(id==='stove'&&level===3&&action==='side'&&value===sideOf(now)){
+      if(!inventory.pancake||!inventory[value])return reject('需要一张饼和一份当日蔬菜');
+      next.coins+=quote(s,'pancake',1)+goods[value].price+4;
+      inventory.pancake--;inventory[value]--;
+    }else if(id==='stall'&&level>=2&&['carrot','tomato','plate'].includes(action)&&[1,2,3].includes(value)){
+      const plate=action==='plate';
+      if(plate&&level<3)return reject('请先升级早餐摊');
+      const cakes=value*(plate?2:1);
+      if(inventory.pancake<cakes)return reject('鸡蛋饼不足');
+      for(const veg of plate?['carrot','tomato']:[action]){
+        if(inventory[veg]<value)return reject('蔬菜不足');
+        inventory[veg]-=value;
+      }
+      inventory.pancake-=cakes;next.coins+=value*(plate?78:menu[action].price);
+      next.kitchen={...kitchen(s),sold:kitchen(s).sold+value};
+    }else return reject('状态已变化，请重新打开。');
+    return change(next);
+  }
+  const mixSeed=(choice,i)=>choice<3?choice:choice===3?i%3:[0,0,1,0,0,2][i%6];
+  function tendRack(s,now,rev,action,zone,choice){
+    const g=garden(s);
+    if(g.stage!==2||rev!==g.rev||![0,1,2,3].includes(zone)||zone>g.pots.length/3||
+      (zone&&g.pots.length!==9))return reject('请重新查看花架');
+    const pots=g.pots.slice(),stems=g.stems.slice();
+    let {gifts}=g,coins=s.coins,n=0;
+    if(action==='wing'&&pots.length===6){
+      coins-=pricesBySite.glass[1];pots.push(null,null,null);n++;
+    }else for(let i=0;i<pots.length;i++){
+      if(zone&&Math.floor(i/3)!==zone-1)continue;
+      const p=pots[i];
+      if(action==='pick'&&p&&ripens(p)<=now){stems[p.kind]++;pots[i]=null;n++}
+      if(action==='fill'&&!p&&count(choice)&&(choice<3||pots.length>=6&&choice<5)){
+        const kind=mixSeed(choice,i);
+        if(gifts)gifts--;else coins-=blooms[kind].price;
+        pots[i]={kind,time:now};n++;
+      }
+    }
+    if(!n)return reject(action==='pick'?'还没有成熟的花':'没有可用空盆');
+    if(coins<0)return reject('还差 '+(-coins)+' 金币');
+    return change({...s,coins,garden:{...g,rev:rev+1,pots,stems,gifts}});
+  }
   function batchLimit(s,item){
     const r=recipes[item];
     if(!r || r.station!=='mill'||!s.workshops.mill||kitchen(s).milled<3)return 1;
-    return Math.max(1,Math.min(capacity-s.workshops.mill.length,Math.floor(s.inventory.wheat/r.inputs.wheat)));
+    return Math.max(1,Math.min(3,slots(s,"mill")-s.workshops.mill.length,Math.floor(s.inventory.wheat/r.inputs.wheat)));
   }
   function reserveForCake(s){
     const stock={...s.inventory}, hold={wheat:0,egg:0,flour:0,feed:0};
@@ -301,7 +380,7 @@
         || typeof s.baked !== 'boolean') return false;
     const ids = new Set();
     return Object.entries(s.workshops).every(([id, jobs]) => jobs === null ||
-      (Array.isArray(jobs) && jobs.length <= capacity && jobs.every((job, i) => {
+      (Array.isArray(jobs) && jobs.length <= slots(s,id) && jobs.every((job, i) => {
         const graded=job?.item==='pancake' && has(job,'grade');
         const keys=['id','item','start'];
         if(graded){
@@ -650,7 +729,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['outfit','festival','garden','style','pet','flowerFair'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['production','outfit','festival','garden','style','pet','flowerFair'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -658,6 +737,7 @@
         || s.version !== source || !isHero(s.hero) || !count(s.coins)) return false;
     if (!count(s.completed) || !count(s.xp) || (original ? s.xp !== (s.completed ? 10 + (s.completed - 1) * 5 : 0) : !validBook(s))
         || s.level !== levelFor(s.xp)) return false;
+    if(has(s,"production")&&(!s.workshops||!validWorks(s)))return false;
     if (!legacy && !validProduction(s)) return false;
     if (!sameKeys(s.inventory, Object.keys(legacy ? staples : source<5 ? {...staples,...recipes} : source<7 ? {...crops,...recipes} : goods)) || !Object.values(s.inventory).every(count)) return false;
     if (has(s,'kitchen') && !validKitchen(s))return false;
@@ -938,7 +1018,7 @@
     const {station,inputs}=recipes[item],jobs=s.workshops[station];
     if(!jobs)return '请先建造'+stations[station].name+'。';
     if(!count(qty)||!qty||qty>batchLimit(s,item))return '批量份数、空位或原料不足。';
-    if(jobs.length>=capacity)return '队列已满，请稍等。';
+    if(jobs.length>=slots(s,station))return '队列已满，请稍等。';
     for(const [k,n] of Object.entries(inputs)){
       if(s.inventory[k]<n)return '还差 '+(n-s.inventory[k])+' 份'+goods[k].name+'。';
     }
@@ -1029,7 +1109,7 @@
       Array.isArray(g.wraps)&&g.wraps.length===2&&g.wraps.every(count)&&made(g)<=g.rev;
     return g.stage===2&&g.rev>=2&&(old||orders)&&
       Array.isArray(g.stems)&&g.stems.length===3&&g.stems.every(count)&&count(g.gifts)&&g.gifts<=3&&
-      Array.isArray(g.pots)&&[3,6].includes(g.pots.length)&&g.pots.every(p=>p===null||
+      Array.isArray(g.pots)&&[3,6,9].includes(g.pots.length)&&g.pots.every(p=>p===null||
         (sameKeys(p,['kind','time'])&&variety(p.kind)&&count(p.time)&&Number.isSafeInteger(ripens(p))));
   }
   const flowerTime=300000;
@@ -1214,6 +1294,8 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
+    mixSeed,works,tiersOf,slots,pricesBySite,sideOf,produce:(...args)=>transact(produce,...args),
+    tendRack:(...args)=>transact(tendRack,...args),
     petAction:(...args)=>transact(petAction,...args),
     bundlesNeeded,prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),

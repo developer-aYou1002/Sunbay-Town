@@ -172,3 +172,45 @@ test('鱼单与备货、账本、交货好感分开，换单交单各重放一�
   ok(f.load());no(stale.claim());assert.equal(f.state.inventory.fish,0);
   const bad=clone(s);bad.inventory.fish=-1;assert.equal(load(bad).status,'broken');
 });
+
+// WORK-065。使用既有档案结构建造，写失败、过期指令、排队和品质逐一核对。
+test('四格磨坊的配方只扣一次，满队、旧指令和越级无效，重载后逐份入库',()=>{
+  const {f,load,read,block,tick}=setup(),s=clone(f.state);
+  s.kitchen={...f.kitchen(s),milled:3};s.workshops.mill=[{id:1,item:'feed',start:1800000010001}];s.nextJob=2;
+  ok(load(s));
+  no(f.produce(0,'mill','upgrade',2));
+  no(f.produce(0,'coop','upgrade',1));
+  ok(f.produce(0,'mill','upgrade',1));no(f.produce(0,'mill','upgrade',1));
+  ok(f.produce(1,'mill','upgrade',2));ok(f.produce(2,'mill','mix',2));
+  assert.equal(f.batchLimit(f.state,'feed'),3);
+  const raw=read();block(true);no(f.produce(3,'mill','queue',2));block(false);assert.equal(raw,read());
+  ok(f.produce(3,'mill','queue',2));no(f.produce(4,'mill','queue',2));
+  assert.equal(f.state.inventory.wheat,7);assert.equal(f.state.workshops.mill.length,4);
+  ok(f.load());tick(21000);ok(f.settle());ok(f.settle());
+  assert.equal(f.state.workshops.mill.length,0);assert.equal(f.state.inventory.feed,6);assert.equal(f.state.inventory.flour,6);
+});
+test('旧二级鸡舍、六盆花架不重付。九盆按区扣赠种并只采一次，资金不足整批撤回',()=>{
+  const {f,load,read,tick}=setup(),s=clone(f.state);
+  s.baked=s.town.bridge=true;s.coins=50;
+  s.kitchen={...f.kitchen(s),breed:'snow',growth:2,coopLevel:2};
+  s.garden={stage:2,rev:8,coupon:false,pots:Array(6).fill(null),gifts:3,stems:[0,0,0],wraps:[1,0],delivered:0};
+  ok(load(s));assert.equal(f.tiersOf(f.state,'coop'),2);assert.equal(f.tiersOf(f.state,'glass'),2);
+  no(f.produce(0,'coop','collect',1));no(f.tendRack(8,'fill',2,3));
+  ok(f.tendRack(8,'wing',0));no(f.tendRack(8,'wing',0));const raw=read();
+  no(f.tendRack(9,'fill',0,3));assert.equal(read(),raw);
+  ok(f.tendRack(9,'fill',3,3));ok(f.load());assert.equal(f.state.garden.gifts,0);
+  tick(91000);ok(f.tendRack(10,'pick',3));no(f.tendRack(11,'pick',3));
+  assert.deepEqual(clone(f.state.garden.stems),[1,1,1]);assert.equal(f.state.kitchen.breed,'snow');
+});
+test('拼盘不足不扣菜，重复收据不重复入账，普通、优秀、完美依次消耗',()=>{
+  const {f,load,read}=setup(),s=clone(f.state);
+  s.baked=s.town.bridge=true;
+  s.kitchen={...f.kitchen(s),breed:'amber',growth:2,coopLevel:2,stall:true,breakfast:3,good:2,perfect:2};
+  Object.assign(s.inventory,{pancake:5,carrot:3,tomato:2});
+  ok(load(s));ok(f.produce(0,'stall','upgrade',1));no(f.produce(1,'stall','plate',1));
+  ok(f.produce(1,'stall','upgrade',2));const raw=read();
+  no(f.produce(2,'stall','plate',3));assert.equal(read(),raw);
+  ok(f.produce(2,'stall','plate',2));no(f.produce(2,'stall','plate',2));ok(f.load());
+  assert.equal(f.state.inventory.pancake,1);assert.equal(f.state.kitchen.perfect,1);
+  assert.equal(f.state.inventory.tomato,0);assert.equal(f.state.coins,172);
+});

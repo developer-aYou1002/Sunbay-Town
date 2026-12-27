@@ -20,6 +20,7 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
   function open(){seed=0;render()}
   function use(g,message,...args){
     if(!success(farm.gardening(g.rev,...args)))return;
+    if(args[0]==='rack')scene.rebuild();
     render();toast(message,1050);
   }
   function tick(){
@@ -38,16 +39,55 @@ window.GlassGarden=({farm,art,act,on,modal,close,toast,success,market,scene})=>{
       el.lastChild.textContent=(left?farm.blooms[p.kind].name+' '+left+'秒':'采摘 '+farm.blooms[p.kind].name);
     });
   }
+  function batches(zone=0,choice=seed){
+    const s=farm.state,g=farm.garden(s),size=g.pots.length,now=Date.now();
+    const rows=size===9?['全部','左翼','中央','右翼']:['全部'];
+    const options=farm.blooms.map(b=>b.name).concat(size>=6?['三色轮种','晨光为主']:[]);
+    const cells=g.pots.map((p,i)=>({p,i})).filter(({i})=>!zone||Math.floor(i/3)===zone-1);
+    const ripe=cells.filter(({p})=>p&&farm.ripens(p)<=now).length;
+    const counts=[0,0,0];let free=g.gifts,cost=0;
+    for(const {p,i} of cells)if(!p){
+      const k=farm.mixSeed(choice,i);counts[k]++;
+      if(free)free--;else cost+=farm.blooms[k].price;
+    }
+    const group=(list,v,key)=>list.map((label,i)=>act(key+i,label,i===v?'primary':'sub')).join('');
+    modal('花架管理 · '+size+' 盆',
+      '<div class="stationTools">'+(size===9?'<div>'+group(rows,zone,'zone')+'</div>':'')+
+      '<p>补种空盆，保留生长中的花</p>'+group(options,choice,'mixSeed')+
+      '<p>'+counts.map((n,i)=>farm.blooms[i].name+' ×'+n).join('　')+'　赠种 '+(g.gifts-free)+' 次</p>'+
+      act('pickAll','采摘成熟花 · '+ripe,'sub')+act('fillAll','补种 · '+cost+' 金币')+'</div>'+
+      '<div class="actions">'+act('rackBack','返回','sub')+(size===6?act('wing','扩到 9 盆 · 50 金币'):'')+'</div>');
+    $('panel').classList.add('wide','facility');
+    $('pickAll').disabled=!ripe;
+    $('fillAll').disabled=!counts.some(Boolean)||s.coins<cost;
+    if(s.coins<cost)$('fillAll').textContent='还差 '+(cost-s.coins)+' 金币';
+    if(size===9)rows.forEach((_,i)=>on('zone'+i,()=>batches(i,choice)));
+    options.forEach((_,i)=>on('mixSeed'+i,()=>batches(zone,i)));
+    on('rackBack',render);
+    function go(action){
+      if(!success(farm.tendRack(g.rev,action,zone,choice)))return;
+      if(action==='wing')scene.rebuild();
+      render();toast(action==='wing'?'花房两翼开放了':action==='pick'?'鲜花已放入花篮':'空盆已补种');
+    }
+    on('pickAll',()=>go('pick'));on('fillAll',()=>go('fill'));
+    if(size===6)on('wing',()=>{
+      modal('花房 · 双侧花廊','<canvas id="wingArt"></canvas><p>保留原有 6 盆，开放三个种植区。现有 '+s.coins+' 金币。</p>'+
+        '<div class="actions">'+act('wingBack','返回','sub')+act('buyWing','确认 · 50 金币')+'</div>');
+      scene.portrait($('wingArt'),'glass',3);
+      on('wingBack',()=>batches());on('buyWing',()=>go('wing'));
+    });
+  }
   function render(){
     const s=farm.state,g=farm.garden(s);
     const seeds=farm.blooms.map((b,k)=>'<button aria-pressed="'+(seed===k)+'" id="bloom-'+k+'">'+flower(k)+
       '<span>'+b.name+' · 存'+g.stems[k]+'<small>'+b.seconds+'秒 · '+(g.gifts?'赠种':b.price+'金币')+'</small></span></button>').join('');
     const shelf=g.pots.map((p,i)=>'<button id="pot-'+i+'">'+(p?'':'<b>＋</b><span>种'+farm.blooms[seed].name+'</span>')+'</button>').join('');
-    modal('玻璃花房 · '+(g.pots.length===3?'初级':'双层花架'),
+    modal('玻璃花房 · '+(g.pots.length===3?'初级':g.pots.length===6?'双层花架':'双侧花廊'),
       '<div class="glassView"><div class="glassSeeds">'+seeds+'</div><div class="glassRack">'+shelf+'</div></div>'+
       '<div class="glassTools"><span>'+s.coins+' 金币 · '+(g.gifts?'赠种余 '+g.gifts+' 次':g.pots.every(Boolean)?'花盆已满':'选花种，点空盆')+'</span>'+
-      act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
+      act('batchGarden',g.pots.length===6?'批量与扩建':'批量种收','sub')+act('tieFlowers','扎花与订单')+(g.pots.length===3?act('addRack','加花架','sub'):'')+act('leaveGlass','回小院','sub')+'</div>');
     $('panel').classList.add('wide','greenhouse');
+    on('batchGarden',()=>batches());
     second=-1;tick();on('leaveGlass',close);
     farm.blooms.forEach((_,k)=>on('bloom-'+k,()=>{seed=k;render()}));
     g.pots.forEach((p,i)=>on('pot-'+i,()=>{

@@ -14,7 +14,8 @@
   const button=(id,text,cls='primary')=>'<button id="'+id+'" class="'+cls+'">'+text+'</button>';
   const say=(el,s)=>{if(el.textContent!==s)el.textContent=s;};
   function open(item,ui,qty=1){
-    const [title,art,goal,baseRule,start]=info[item];
+    const practice=item==='egg'&&ui.practice;
+    const [title,art,goal,baseRule,start]=practice?['接蛋练习','basket','练习 10 秒','接蛋加分，避开炸弹。','开始练习']:info[item];
     const rule=item==='feed'?(qty>1?'限时 12 秒，':'')+'避开青苗和石子，错两次重来。':
       item==='egg'&&Farm.kitchen(Farm.state).growth===2&&Farm.kitchen(Farm.state).breed==='amber'
         ?baseRule.replace('金蛋 +2','金蛋 +3'):baseRule;
@@ -37,7 +38,7 @@
       cost=costText();
       const choose=maxQty===3?button('switchQty','改做 '+(qty===3?2:3)+' 份','sub'):'';
       panel('<div class="intro-art">'+icon(art)+'</div><strong>'+goal+'</strong><p>'+rule+'</p>'+
-        '<p class="note">'+(fishing?'每竿 1 条 · 免费 · 鲫鱼可交单或直售':
+        '<p class="note">'+(practice?'不耗饲料，不发奖励':fishing?'每竿 1 条 · 免费 · 鲫鱼可交单或直售':
           (item==='pancake'?'每锅 1–2 张': '过关制作 '+(item==='egg'?'1–3 枚蛋':qty+' 份'))+'，消耗 '+cost+'，失败或退出不扣料。')+'</p><div class="actions">'+
         button('leaveGame','返回','sub')+choose+button('startGame',start)+'</div>','brief');
       $('leaveGame').onclick=back;
@@ -46,6 +47,10 @@
     }
     function finish(s){
       cleanup();
+      if(practice){
+        panel('<strong>练习结束 · '+s.score+' 分</strong><p>接到 '+s.caught+' 枚蛋，最高连击 '+s.best+'。不耗饲料，不计奖励。</p>'+button('finishGame','回鸡舍'),'brief');
+        $('finishGame').onclick=back;return;
+      }
       if(!s.reward){
         game.abort();
         const msg=fishing?(s.effect.late?'鱼已经松口啦，浮漂一沉就收线。':'收得太早啦！等浮漂沉下去，看到「收线」再点。'):
@@ -88,7 +93,7 @@
       $('finishGame').onclick=back;
     }
     function begin(){
-      const result=Farm.beginGame(item,qty);
+      const result=practice?{ok:true,game:{practice:true,...SunbayRound(item,Farm.kitchen(Farm.state),1,true),abort(){}}}:Farm.beginGame(item,qty);
       if(!result.ok){back();ui.toast(result.error);return;}
       ui.update();
       game=result.game;
@@ -217,7 +222,7 @@
       const next=[3,7,12][s.earned];
       say($('gameTip'),'连击 '+s.combo+'　·　'+(next?'再得 '+(next-s.score)+' 分多拿 1 枚蛋':
         s.score<20?'冲到 20 分加亲密':'20 分达成，守住奖励')+(s.shield?'　·　护盾就绪':'　·　红色预警躲炸弹'));
-      say($('meter'),'剩余 '+Math.ceil((30000-s.elapsed)/1000)+' 秒');
+      say($('meter'),'剩余 '+Math.ceil(((game.practice?10000:30000)-s.elapsed)/1000)+' 秒');
       sprite(c,'henhouse',500,416,1000);
       c.save();c.shadowColor='#6735079c';c.shadowBlur=7;c.shadowOffsetY=4;
       if(s.warning){

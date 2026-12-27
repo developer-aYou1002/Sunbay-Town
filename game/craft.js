@@ -4,7 +4,7 @@
   const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
   const lanes=[126,314,500,686,874];
   const tau=2*Math.PI;
-  function round(item,k={},qty=1){
+  function round(item,k={},qty=1,practice=false){
     const breed=k.growth===2?k.breed:'';
     const special=k.coopLevel===2, timed=item==='feed'&&qty>1;
     let combo=0,best=0,precise=0,shield=breed==='snow';
@@ -47,7 +47,7 @@
         end(0);
       }
       if(item!=='egg')return;
-      elapsed=Math.min(30000,elapsed);
+      elapsed=Math.min((practice?10000:30000),elapsed);
       for(const d of drops){
         if(d.checked||d.land>elapsed)continue;
         d.checked=true;
@@ -62,7 +62,7 @@
         score=Math.max(0,score+points);
         effect={at:d.land,x:d.x,bomb:d.bomb,points};
       }
-      if(elapsed>=30000)end(eggs());
+      if(elapsed>=(practice?10000:30000))end(eggs());
     }
     function input(kind,n){
       tick();

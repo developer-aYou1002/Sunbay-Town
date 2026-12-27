@@ -42,6 +42,11 @@
   }
   function icons(el=document){
     for (const a of el.querySelectorAll('canvas[data-art]')){
+      const id=a.dataset.art;
+      if(Farm.state&&ProductionArt.frames[id]){
+        const level=Farm.tiersOf(Farm.state,id)||1;
+        window.Qingwan.portrait(a,id,level);continue;
+      }
       a.width=a.height=224;
       const [, ,w,h] = frame(a.dataset.art);
       sprite(a.getContext('2d'),a.dataset.art,112,112+112*Math.min(1,h/w),224,224);
@@ -156,6 +161,8 @@
     const area=H.field(n,layout),paths=H.navigation(layout,occupied,n);
     buildings=H.sites(layout,occupied).filter(s=>s.id!=='glass'||garden.stage).sort((a,b)=>a.y-b.y);
     for(const s of buildings){
+      const upgrade=s.built&&ProductionArt.frames[s.id]?.[Farm.tiersOf(Farm.state,s.id)-1];
+      if(upgrade){s.size=upgrade[4];s.height=s.size*upgrade[3]/upgrade[2];continue}
       const [,,w,h]=frame(s.art);
       s.height=s.id==='home'?[0,226,373,316][H.look(layout)]:s.size*h/w;
     }
@@ -349,6 +356,9 @@
   }
   function siteAt(p){
     const pos=world(p);
+    const stove=buildings.find(s=>s.id==='stove');
+    if(stove&&Farm.kitchen(Farm.state).stall&&Math.abs(pos.x-stove.x-stove.size*.52)<65&&
+      pos.y<=stove.base+28&&pos.y>stove.base-85)return 'stall';
     // 先检查名牌和木牌，再按从前到后的顺序检查实体。
     for(const s of buildings){
       if(Farm.state.layout.court&&screen(s).y>h+20)continue;
@@ -363,7 +373,7 @@
     let best,score=Infinity;
     for(const s of buildings){
       if(!s.built||!(s.id==='glass'||H.stations.includes(s.id))||Math.abs(pos.x-s.x)>=s.size*.46||
-         pos.y<s.base-s.size*.88||pos.y>s.base)continue;
+         pos.y<s.base-s.height*.94||pos.y>s.base)continue;
       const d=Math.hypot(pos.x-s.x,pos.y-s.base+s.size*.43);
       if(d<score){score=d;best=s.id;}
     }
@@ -390,22 +400,13 @@
     const job=Farm.state.workshops[id]?.[0];
     c.save();c.translate(x,y);c.globalAlpha=fade;
     shade(c,0,-s.r*.65,size*.56,size*.19);
-    if(id==='home')house(c,H.look(Farm.state.layout),0,0);else sprite(c,s.art,0,0,size);
-    if(id==='glass'&&Farm.garden(Farm.state).pots.length===6){
-      c.fillStyle='#9e5a35';c.fillRect(-119,-29,92,12);
-      for(let i=0;i<3;i++)sprite(c,'cosmos',-104+32*i,-24,45);
-    }
+    if(id==='home')house(c,H.look(Farm.state.layout),0,0);
+    else if(ProductionArt.frames[id])ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id),t,reduced);
+    else sprite(c,s.art,0,0,size);
     if(!H.stations.includes(id)){c.restore();return;}
+    if(id==='stove'&&Farm.kitchen(Farm.state).stall)
+      ProductionArt.draw(c,images,'stall',Farm.tiersOf(Farm.state,'stall'),t,reduced,size*.52,28);
     c.globalAlpha=1;
-    const progress=Farm.kitchen(Farm.state);
-    if(id==='stove'&&progress.stall){
-      sprite(c,'basket',size*.35,-12,89);
-      sprite(c,'pancake',size*.35,-39,67);
-    }
-    if(id==='coop'&&progress.coopLevel===2){
-      sprite(c,'daisy',-size*.39,-9,78);
-      glint(c,size*.12,-size*.77,13);
-    }
     if(job && !reduced){
       if(id==='stove'){
         for(let n=0;n<3;n++){
@@ -481,7 +482,11 @@
       c.globalAlpha=.78;
       const l=Farm.state.layout;
       if(id==='home')house(c,cmd.kind==='upgrade'?l.level+1:H.look(l),p.x,p.y+item.r);
-      else sprite(c,id,p.x,p.y+item.r,item.size);
+      else if(ProductionArt.frames[id]){
+        ProductionArt.draw(c,images,id,Farm.tiersOf(Farm.state,id)||1,0,true,p.x,p.y+item.r);
+        if(id==='stove'&&Farm.kitchen(Farm.state).stall)
+          ProductionArt.draw(c,images,'stall',Farm.tiersOf(Farm.state,'stall'),0,true,p.x+photo.size*.52,p.y+item.r+28);
+      }else sprite(c,id,p.x,p.y+item.r,item.size);
       c.globalAlpha=1;
       const [dx,dy]=id==='home'&&l.court?[-40,175]:item.gate;
       oval(c,p.x+dx,p.y+dy,25,14,'#fffcdf');
@@ -849,6 +854,7 @@
         if(g.editing)game.place(g.anchor);
         else if(g.plus)game.expand();
         else if(g.site){
+          if(g.site==='stall'){farmer.go(H.entry(Farm.state.layout,'stove'));return game.breakfast()}
           if(g.site==='well'||g.site==='pavilion')return game.landmark(g.site);
           if(g.site==='home'||Farm.residents[g.site])return game.visit(g.site);
           if(g.site==='glass'||Farm.state.workshops[g.site])farmer.go(H.entry(Farm.state.layout,g.site));
@@ -867,7 +873,7 @@
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
     // 部分 WebView 会拒绝同时预解码全部大图。分批等待 load，
     // 让内核按绘制需要解码，避免把尚未用到的场景一起驻留在内存。
-    const names=['court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
+    const names=['production','flock','court','houses','villa','manor',...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
     const status=document.querySelector('#loading span');
     let loaded=0;
     const load=name=>new Promise((resolve,reject)=>{
@@ -904,6 +910,12 @@
     paint(performance.now());
   }
   window.Qingwan=Object.freeze({init,motion,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
+    portrait:(cv,id,n)=>{
+      cv.width=cv.height=360;const c=cv.getContext('2d');
+      const [,,w,h,size]=ProductionArt.frames[id][n-1],k=340/Math.max(size,size*h/w);
+      c.translate(180,180+size*h/w*k/2);c.scale(k,k);
+      ProductionArt.draw(c,images,id,n,0,true);
+    },
     camera:()=>({...cam}),
     focus:(p,z=1)=>{cancel();Object.assign(cam,{x:p.x,y:p.y,z});keepInBounds();},
     faceCamera:()=>{farmer.pose();dirty=true;},
