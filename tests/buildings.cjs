@@ -36,6 +36,29 @@ const [engine,out]=process.argv.slice(2);
    assert.ok(await p.evaluate(()=>{const a=Qingwan.actor(),q=Homestead.entry(Farm.state.layout,'home');return Math.hypot(a.x-q.x,a.y-q.y)<1}));
  }
  assert.equal(before,await read());
+ const seed=async s=>{await p.evaluate(x=>localStorage.setItem(Farm.key,JSON.stringify(x)),s);await p.reload();await tap('continueFarm')};
+ const mature=require('./baseline.cjs').sample(JSON.parse(before),'mature',Date.now());
+ await seed(mature);
+ const portraits=async id=>{
+   for(let l=1;l<=5;l++){
+     await tryOn(id,l);await shot(id+'-'+l);
+     const view=await p.evaluate(()=>Qingwan.camera());
+     await p.evaluate(k=>Qingwan.focus({...Farm.state.layout.sites[k],y:Farm.state.layout.sites[k].y-55},1.64),id);
+     await p.waitForTimeout(120);await shot(id+'-near-'+l);
+     await p.evaluate(v=>Qingwan.focus(v,v.z),view);
+   }
+ };
+ await portraits('mill');
+ await visit('mill');await tap('make-flour','startGame');
+ for(let j=1;j<=12;j++)await tap('quarter-'+j%4);
+ await tap('finishGame','close');await shot('mill-working');
+ await p.waitForFunction(()=>Farm.state.inventory.flour===1);
+ await shot('mill-done');
+ assert.equal(JSON.parse(await read()).inventory.wheat,8);
+ const offline=require('./baseline.cjs').sample(JSON.parse(before),'transit',Date.now()-30000);
+ await seed(offline);await shot('offline-batch');
+ assert.equal(JSON.parse(await read()).inventory.flour,2);
+ await p.reload();await tap('continueFarm');assert.equal(JSON.parse(await read()).inventory.flour,2);
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
