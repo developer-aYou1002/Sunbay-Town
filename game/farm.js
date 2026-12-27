@@ -542,6 +542,21 @@
   const prices=freeze({petal:30,breeze:30,gala:45});
   const closet=(s,k)=>has(suits,k)&&(!has(prices,k)||wallet(s).purchases.includes(k));
   const diamonds=s=>earned(jobs(s))-wallet(s).purchases.reduce((n,k)=>n+prices[k],0);
+  function validPet(p){
+    return sameKeys(p,['rev','name','kind','follow','love','pat','feed'])&&count(p.rev)&&p.rev>0
+      &&typeof p.name==='string'&&/^[\p{L}\p{N}·]{1,8}$/u.test(p.name)&&['cat','dog'].includes(p.kind)
+      &&typeof p.follow==='boolean'&&count(p.love)&&count(p.pat)&&count(p.feed);
+  }
+  function petAction(s,now,rev,action,kind,name){
+    const p=s.pet;
+    if(!s.town.bridge||rev!==(p?.rev??0))return reject('请重新打开领养小屋。');
+    if(!p&&action==='adopt'){
+      const pet={rev:1,kind,name,follow:true,love:0,pat:0,feed:0};
+      return validPet(pet)?change({...s,pet}):reject('名字请用 1 至 8 个汉字、字母或数字。');
+    }
+    if(p&&action==='follow')return change({...s,pet:{...p,follow:!p.follow,rev:p.rev+1}});
+    return reject('请重新选择。');
+  }
   function purchase(s,now,k){
     if(!s.town.bridge||typeof k!=='string'||!has(prices,k)||closet(s,k))return reject('请选一套尚未拥有的新衣。');
     if(diamonds(s)<prices[k])return reject('钻石不足，去花摊交花吧。');
@@ -617,7 +632,7 @@
     const legacy = source === 1;
     if (!sameKeys(s, ['version', 'hero', 'coins', 'xp', 'level', 'inventory', 'plots', 'completed', 'order', 'unlocks',
         ...(legacy ? [] : ['workshops', 'nextJob', 'baked']),
-        ...(source>=9 ? ['outfit','festival','garden','style'].filter(k=>has(s,k)) : []),
+        ...(source>=9 ? ['outfit','festival','garden','style','pet'].filter(k=>has(s,k)) : []),
         ...(source>=8 && has(s,'street') ? ['street'] : []),
         ...(source>=4 && has(s,'kitchen') ? ['kitchen'] : []),
         ...(source >= 3 ? ['exchanges', 'replaced'] : []), ...(original ? [] : ['book']),
@@ -644,6 +659,7 @@
     if(has(s,'garden') && (!s.town.bridge || !validGarden(s.garden)))return false;
     if(has(s,'style')&&!validStyle(s))return false;
     if(has(s,'outfit') && (typeof s.outfit!=='string'||!closet(s,s.outfit)))return false;
+    if(has(s,'pet')&&(!s.town.bridge||!validPet(s.pet)))return false;
     return validOrder(s, source);
   }
 
@@ -1144,6 +1160,7 @@
     return change({...s,layout:result.layout,coins:s.coins-result.cost});
   }
   window.Farm = Object.freeze({
+    petAction:(...args)=>transact(petAction,...args),
     prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,

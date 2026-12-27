@@ -164,3 +164,11 @@ test('旧花单不重复领奖，试穿未购、重复购买、存储失败不�
   no(f.purchase('petal'));assert.equal(f.diamonds(f.state),30);ok(f.purchase('breeze'));
   ok(f.load());assert.equal(f.diamonds(f.state),0);assert.equal(f.state.outfit,'petal');
 });
+test('修桥后可领养一次，回窝后仍保持',()=>{
+ const {f}=fixture();ok(f.repair());
+ assert.equal(f.petAction(0,'adopt','cat','<b>').ok,false);
+ ok(f.petAction(0,'adopt','cat','橙子'));
+ assert.equal(f.petAction(0,'adopt','dog','团团').ok,false);
+ ok(f.petAction(1,'follow'));ok(f.load());
+ assert.equal(f.state.pet.name,'橙子');assert.equal(f.state.pet.follow,false);
+});

@@ -49,3 +49,10 @@
 #panel.closet .rack:has(button:nth-child(5)) strong{font-size:25px}
 .boutique .rack button{padding:12px 0}
 #panel.boutique .rack canvas{height:275px}
+#pets{position:absolute;left:306px;top:103px;width:121px;height:61px;font-size:26px;padding-bottom:5px}
+#hud.away #pets{left:24px;top:118px}
+.petPick{display:flex;justify-content:center;gap:30px}
+.petPick button{background:#fff6dc;border:4px solid #deae79;border-radius:34px;padding:6px 20px 18px;font-size:32px;color:#743b26}
+.petPick button[aria-pressed=true]{background:#d7f4dc;border-color:#398f79}
+.petPick canvas,#myPet{display:block;width:265px;height:auto;margin:auto}
+#petName{margin:auto;text-align:center;font:inherit;font-size:34px;color:#743b26;border:4px solid #dba66c;border-radius:25px;width:650px;padding:16px;user-select:text;-webkit-user-select:text}

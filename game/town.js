@@ -45,6 +45,7 @@
     refresh:fn=>refreshPanel=fn});
   const fair=SunbayFestival({scene,farm,art,act,on,modal,close,toast,success,select,workshop,market,
     refresh:fn=>refreshPanel=fn});
+  SunbayPets.ui({farm,act,on,modal,close,toast,success});
   const book=SunbayHandbook({refresh:fn=>refreshPanel=fn,farm,scene,market,art,act,on,modal,close,toast,order,expand,workshop,warehouse,select,settings,
     play:result=>{seenBake=result.state.baked;play();}});
   function tick(){
@@ -109,6 +110,7 @@
   function update(){
     const s=farm.state;if(!s)return;
     market.hud();
+    $('pets').hidden=!s.town.bridge||scene.crossing();
     TownOutfits.show($('portrait'),s.hero,farm.outfit(s),true);
     if(!seenBake && s.baked)celebrate('pancake','首饼出锅！点亮招牌食谱，去送午餐');
     seenBake=s.baked;

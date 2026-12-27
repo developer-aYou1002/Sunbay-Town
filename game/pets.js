@@ -1,0 +1,88 @@
+'use strict';
+window.SunbayPets=(()=>{
+  const names={cat:'橘猫',dog:'小狗'};
+  // 以四爪下沿为锚点，窝垫、尾巴和表情分别绘制。
+  function draw(c,pet,x,y,scale,t=0,walk=false,rest=false){
+    const cat=pet.kind==='cat',cream='#fff3d6',fur=cat?'#ffac48':'#c88b5c',dark=cat?'#d16a26':'#80422e',ink='#643621';
+    c.save();c.translate(x,y);c.scale(scale,Math.abs(scale));
+    const oval=(x,y,a,b,col,line=0,r=0)=>{
+      c.beginPath();c.ellipse(x,y,a,b,r,0,Math.PI*2);c.fillStyle=col;c.fill();
+      if(line){c.strokeStyle=ink;c.lineWidth=line;c.stroke()}
+    };
+    const stroke=(d,col,w)=>{c.lineCap='round';c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(d))};
+    const shape=(d,col)=>{const path=new Path2D(d);c.fillStyle=col;c.fill(path);c.strokeStyle=ink;c.lineWidth=2.6;c.stroke(path)};
+    oval(0,1,56,10,'#72371840');
+    if(rest){
+      oval(0,-5,69,23,'#bc6b47',3);oval(0,-11,68,20,pet.love>=8?'#87cfc1':'#fac77b',3);
+      oval(0,-10,56,13,'#87422b44');c.translate(0,-10);
+    }
+    const bounce=Math.sin(t/100);
+    c.save();c.translate(-26,-27);c.rotate(.25*Math.sin(t/180));
+    const tail=cat?'M0 8Q-32 12 -32 -13Q-32 -28 -40 -28':'M0 4Q-31 1 -23 -21Q-14 -31 -11 -22';
+    stroke(tail,ink,17);stroke(tail,fur,12);oval(cat?-40:-12,cat?-28:-22,6,7,cream);c.restore();
+    for(const i of [-1,1])oval(i*18,-7+(walk?5*i*bounce:0),12,9,cream,2.8);
+    c.translate(0,walk?Math.abs(bounce)*-5:Math.sin(t/400)*1.2);
+    oval(0,-25,32,24,fur,3);oval(6,-24,19,17,cream);
+    c.translate(3,-60);
+    if(cat){
+      shape('M-39 0 Q-47 -53 -32 -43 L-7 -22 M38 0 Q46 -53 31 -43 L6 -22',fur);
+      for(const i of [-1,1])oval(i*32,-25,6,12,'#f38c72',0,i*.33);
+    }
+    const grad=c.createLinearGradient(0,-33,0,28);grad.addColorStop(0,fur);grad.addColorStop(1,'#ffdda0');
+    oval(0,1,44,34,grad,3);
+    if(cat){
+      for(const i of [-1,0,1])oval(i*11,-24,3.5,8,dark,0,-i*.25);
+      for(const i of [-1,1])for(let j=0;j<2;j++)oval(i*38,j*8,5,2.5,dark,0,i*.22);
+    }else{
+      oval(0,-5,10,26,cream);
+      for(const i of [-1,1])oval(i*41,-6,13,26,dark,3,-i*.32);
+    }
+    oval(1,17,24,13,cream);
+    for(const i of [-1,1]){
+      const a=17*i;
+      oval(i*27,12,7,4,'#f59077');
+      if(rest||t%4200>4000)stroke('M'+(a-6)+' 4q6 -7 12 0',ink,3);
+      else {oval(a,3,6.1,8,'#43281c');oval(a-2,0,2.5,2.8,'white')}
+    }
+    oval(1,12,5,3.8,cat?'#c5574b':'#482b23');
+    stroke('M-8 18Q-4 22 1 16Q6 22 10 18',ink,2.4);
+    if(pet.love>=5)for(let k=-2;k<=2;k++){
+      const a=k*14,b=-31+k*k*2;
+      oval(a,b,8,7,k%2?'#ff8398':'#fff0c2',1);oval(a,b,3,3,'#f8bf32');
+    }
+    c.restore();
+  }
+  function ui({farm,act,on,modal,close,toast,success}){
+    const $=id=>document.getElementById(id);
+    function picture(id,p,bed=false){
+      const canvas=$(id);canvas.width=320;canvas.height=236;
+      draw(canvas.getContext('2d'),p,165,210,1.75,200,false,bed);
+    }
+    function room(kind='cat'){
+      const s=farm.state,p=s.pet;
+      if(!s.town.bridge)return;
+      if(!p){
+        modal('晴湾领养小屋','<div class="petPick">'+Object.entries(names).map(([id,label])=>
+          '<button id="choose-'+id+'" aria-pressed="'+(id===kind)+'"><canvas id="look-'+id+'"></canvas>'+label+'</button>').join('')+
+          '</div><input id="petName" aria-label="宠物名字" maxlength="16" placeholder="取个名字（1 至 8 个字）">'+
+          '<p class="note">免费领养一只，确定后将一直陪伴你。</p><div class="actions">'+act('petLater','稍后再来','sub')+act('adoptPet','领养'+names[kind])+'</div>');
+        for(const id in names){
+          picture('look-'+id,{kind:id});
+          on('choose-'+id,()=>{const name=$('petName').value;room(id);$('petName').value=name});
+        }
+        on('petLater',close);
+        on('adoptPet',()=>{if(success(farm.petAction(0,'adopt',kind,$('petName').value.trim())))room()});
+      }else{
+        modal(p.name+' · '+names[p.kind],'<canvas id="myPet"></canvas><p class="note">'+(p.follow?'正在跟随你':'正在小窝休息')+'</p>'+
+          '<div class="actions">'+act('petDone','返回','sub')+act('petFollow',p.follow?'回窝':'一起出门')+'</div>');
+        picture('myPet',p,!p.follow);
+        on('petFollow',()=>{if(success(farm.petAction(p.rev,'follow')))room()});
+        on('petDone',close);
+      }
+      $('panel').classList.add('petRoom','wide');
+    }
+    on('pets',()=>room());
+    return {room};
+  }
+  return {draw,ui};
+})();

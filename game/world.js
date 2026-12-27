@@ -513,6 +513,10 @@
       drawSite(c,t,s,moving ? .22 : behind ? .32 : 1);
     }
     if(!edit&&!quay.crossing())SunbayDay.draw(c,t,false,{sprite,shade,glint,reduced});
+    if(!edit&&Farm.state.pet&&!Farm.state.pet.follow){
+      const door=H.entry(l,'home');
+      SunbayPets.draw(c,Farm.state.pet,door.x-89,door.y+27,.85,0,false,true);
+    }
     if(!painted)hero();
     if(edit)for(const s of buildings)if((s.id==='glass'||H.stations.includes(s.id))&&s.id!==edit?.cmd.id)drawLabel(c,s);
     if(edit&&edit.cmd.id!=='road')previewLayout(c,edit);
