@@ -82,7 +82,7 @@ fs.mkdirSync(out,{recursive:true});
     await map('fish');await tap('startGame');await pull();await pull();
     await tap('fishOrder');await shot('ready');const ready=await raw();
     await block(true);await tap('deliver');assert.equal(await raw(),ready);await block(false);
-    await tap('deliver');await shot('receipt');await resume();
+    await tap('deliver');assert.match(await page.locator('#toast').innerText(),/交付 2 件.*余 51/);await shot('receipt');await resume();
     const s=await state();
     assert.deepEqual([s.inventory.fish,s.coins,s.xp,s.life.friends.vendor.points,s.life.friends.vendor.step],[0,51,13,1,0]);
     assert.equal(await page.evaluate(()=>Farm.deliver(3).ok),false);

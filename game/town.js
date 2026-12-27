@@ -251,8 +251,9 @@
     toast('',3400);
     const t=$('toast');
     t.classList.add('receipt');
-    t.innerHTML=portrait(o)+'<div>'+o.client+' · '+farm.thanks(o)+'<small>+'+o.coins+' 金币　+'+o.xp+
-      ' 经验　好感 +1'+(levelUp?'　升至 '+farm.state.level+' 级！':'')+'</small></div>';
+    const count=Object.values(o.items).reduce((a,b)=>a+b,0);
+    t.innerHTML=portrait(o)+'<div>'+o.client+' · '+farm.thanks(o)+'<small>交付 '+count+' 件　+'+o.coins+' 金币　+'+o.xp+
+      ' 经验　好感 +1　余 '+farm.state.coins+(levelUp?'　升至 '+farm.state.level+' 级！':'')+'</small></div>';
     scene.icons(t);
   }
   function estimate(o){
@@ -1009,7 +1010,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.39 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.40 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
