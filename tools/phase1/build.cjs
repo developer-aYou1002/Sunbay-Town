@@ -25,3 +25,4 @@ fs.writeFileSync(path.join(out,'outfits.js'),tailor+"\nconst boySheet='data:imag
 for(const f of ['regions.html','regions.js'])fs.copyFileSync(path.join(__dirname,f),path.join(out,f));
 fs.copyFileSync(path.join(game,'assets/fair.png'),path.join(out,'fair.png'));
 fs.copyFileSync(path.join(game,'assets/square.png'),path.join(out,'square.png'));
+fs.copyFileSync(path.join(__dirname,'index.html'),path.join(out,'index.html'));

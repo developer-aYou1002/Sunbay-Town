@@ -1,25 +1,41 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const surface=$('GameCanvas'),ctx=surface.getContext('2d');
-const trial=createSession(boot,seed);
 const slot='sunbay.phase1.mill';
-let offline=0;
+let trial=createSession(boot,seed),offline=0,raw,status='点磨坊查看库存';
 try{
-  const raw=sessionStorage.getItem(slot);
+  raw=sessionStorage.getItem(slot);
   if(raw){
-    const prev=JSON.parse(raw);
-    for(const input of prev.inputs)trial.dispatch(input);
-    offline=prev.at-epoch+Math.max(0,Date.now()-prev.wall);
+    const prev=JSON.parse(raw),next=createSession(boot,seed);
+    if(!Number.isSafeInteger(prev.at)||!Number.isSafeInteger(prev.wall)||prev.at<epoch||
+       !Array.isArray(prev.inputs)||prev.inputs.some(i=>i.at>prev.at||i.at<epoch))throw Error('时钟异常');
+    for(const input of prev.inputs)if(!next.dispatch(input).ok)throw Error('输入异常');
+    const delta=prev.at-epoch+Math.max(0,Date.now()-prev.wall);
+    if(!Number.isSafeInteger(epoch+delta))throw Error('越界');
+    trial=next;offline=delta;
   }
-}catch{console.warn('试验档不可用')}
+}catch{
+  status='记录不可用，已回到初始样本';
+  if(raw)try{
+    sessionStorage.setItem(slot+'.damaged',raw);
+    sessionStorage.removeItem(slot);
+  }catch{status='存储不可用，当前仅临时试玩'}
+}
 const mill=new Image();mill.src='production.png';
-const cc=window.ccm;
-const graph=cc&&nodeCamera(cc.Node);
-let candidate=false,x=450,y=256,z=1,offset=offline,start=performance.now(),last='',status='点磨坊查看库存';
+let graph,candidate=false,x=450,y=256,z=1,offset=offline,start=performance.now(),last='';
+function fallback(){
+  graph=null;candidate=false;$('mode').disabled=true;$('mode').textContent='Canvas';
+  status='节点不可用，已保留进度';
+}
+try{graph=window.ccm&&nodeCamera(window.ccm.Node)}catch{fallback()}
 const clock=()=>epoch+offset+Math.round(performance.now()-start);
 function matrix(){
-  if(!candidate)return [z,0,0,z,x,y];
-  return graph.set(x,y,z);
+  if(candidate)try{
+    const m=graph.set(x,y,z);
+    if(m.length===6&&m.every(Number.isFinite))return m;
+    fallback();
+  }catch{fallback()}
+  return [z,0,0,z,x,y];
 }
 function draw(){
   const now=clock(),q=trial.read().workshops.mill;
@@ -54,7 +70,7 @@ function perform(type,value){
 $('make').onclick=()=>perform('flour');
 $('cancel').onclick=()=>perform('cancel',trial.read().workshops.mill.at(-1)?.id);
 $('away').onclick=()=>{offset+=15000;perform('resume')};
-$('mode').disabled=!cc;
+$('mode').disabled=!graph;
 $('mode').onclick=()=>{candidate=!candidate;$('mode').textContent=candidate?'Cocos 节点':'Canvas'};
 $('home').onclick=()=>{x=450;y=256;z=1};
 const zoom=k=>z=Math.max(.65,Math.min(1.5,z*k));
@@ -76,3 +92,8 @@ surface.onpointerup=e=>{
 };
 surface.onpointercancel=()=>drag=null;
 draw();
+
+$('reset').onclick=()=>{
+  try{sessionStorage.removeItem(slot)}catch{}
+  location.reload();
+};
