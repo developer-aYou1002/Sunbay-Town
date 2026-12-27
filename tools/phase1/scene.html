@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>晴湾 · 磨坊技术样板</title>
+<style>
+body{margin:0;background:#244841;color:#fff9df;font:16px system-ui}
+main{position:relative;margin:auto;width:min(100vw,180vh);overflow:hidden}
+canvas{width:100%;display:block;touch-action:none;background:#bcd975}
+header,footer{position:absolute;left:2%;right:2%;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+header{top:3%}footer{bottom:4%;justify-content:center}
+button,output{border:0;font:inherit;font-weight:650;background:#ffefbd;color:#533311;padding:10px 15px;border-radius:18px;box-shadow:0 3px #895f36}
+button{min-height:44px}button:disabled{opacity:.65}output{margin-left:auto;background:#254e42;color:white}
+#make{background:#ffb94e}#label{position:absolute;left:3%;bottom:25%;color:#183323;font-weight:bold}
+</style>
+<main><div id="GameDiv"><div id="Cocos3dGameContainer"><canvas id="GameCanvas" width="900" height="500"></canvas></div></div>
+<header><button id="mode">Canvas</button><button id="home">归位</button><output id="stock">载入中</output></header>
+<div id="label" role="status"></div>
+<footer><button id="less">缩小</button><button id="more">放大</button><button id="make">加工面粉</button><button id="cancel">撤回末单</button><button id="away">离开 15 秒</button></footer></main>
+<script src="cc.js"></script><script src="logic.js"></script><script src="scene.js"></script></html>
