@@ -193,3 +193,16 @@ test('错过花集可重开，已齐的花跨日可领奖且只领一次',()=>{
  assert.equal(f.state.coins,coins+15);assert.equal(f.diamonds(f.state),0);ok(f.flowers(6,'open'));
  assert.equal(f.state.flowerFair.won,1);
 });
+test('购衣报价区分首次交花、复购和旧档首奖',()=>{
+  const {f}=fixture();ok(f.repair());
+  assert.equal(f.bundlesNeeded(f.state,'petal'),1);
+  assert.equal(f.bundlesNeeded(f.state,'gala'),4);
+  const s={...f.state,garden:{delivered:8}};
+  assert.equal(f.bundlesNeeded(s,'gala'),4);
+  s.style={base:7,purchases:['petal']};
+  assert.equal(f.bundlesNeeded(s,'petal'),0);
+  assert.equal(f.bundlesNeeded(s,'breeze'),6);
+  s.garden.delivered+=6;
+  assert.equal(f.bundlesNeeded(s,'breeze'),0);
+  assert.equal(f.bundlesNeeded(s,'gala'),3);
+});

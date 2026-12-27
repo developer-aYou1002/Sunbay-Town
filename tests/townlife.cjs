@@ -37,7 +37,9 @@ const [engine='chromium',out]=process.argv.slice(2);
   await map('tailor');await tap('buySuit','buySuit');await snap('closet');await tap('wear');
   await snap('market');await resume();assert.equal((await state()).outfit,'petal');
   assert.equal(await page.evaluate(()=>Farm.diamonds(Farm.state)),0);
-  await tap('wardrobe','toTailor','fit-breeze','buySuit');await snap('no-funds');
+  await tap('wardrobe','toTailor','fit-breeze');
+  assert.match(await page.locator('#content').innerText(),/再交 6 束花/);
+  await snap('estimate');await tap('buySuit');await snap('no-funds');
   await tap('flowersBack','close','returnYard');
   await page.evaluate(()=>{
     const s=structuredClone(Farm.state);delete s.outfit;s.garden.stems=[1,1,1];

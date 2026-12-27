@@ -174,7 +174,7 @@ window.SunbayFestival=({scene,farm,art,act,on,modal,close,toast,success,select,w
     const cards=Object.keys(farm.prices).map(id=>'<button id="fit-'+id+'" aria-pressed="'+(k===id)+'"><canvas></canvas><strong>'+suits[id]+'</strong><small>'+
       (farm.closet(s,id)?'已入衣橱':'💎 '+farm.prices[id])+'</small></button>').join('');
     const advice=confirm?'花 '+price+' 钻购买'+suits[k]+'？购买后余 '+(balance-price)+' 钻。':
-      have?'已经收进衣橱啦。':short>0?'还差 '+short+' 钻。去花摊交花，首单 30 钻，以后每单 5 钻。':'点衣服试穿，离店时保留原来的穿搭。';
+      have?'已经收进衣橱啦。':short>0?'还差 '+short+' 钻，再交 '+farm.bundlesNeeded(s,k)+' 束花就够了。'+(farm.jobs(s)?'每束 5 钻。':'首束 30 钻，以后每束 5 钻。'):'点衣服试穿，离店时保留原来的穿搭。';
     modal('小满的裁缝铺 · 💎 '+balance,'<div class="rack">'+cards+'</div><p class="note">'+advice+'</p>'+
       row(act('leaveShop',confirm?'取消购买':'离开','sub')+act('buySuit',have?'去衣橱':short>0?'去接委托':confirm?'确认购买':'购买 · '+price+' 钻')));
     $('panel').classList.add('closet','boutique');

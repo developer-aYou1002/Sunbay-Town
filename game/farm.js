@@ -538,7 +538,14 @@
   // 钻石从交花回执推导，原有的交付量作为起点，导入旧档不会重复补发。
   const wallet=s=>s.style??{base:s.garden?.delivered??0,purchases:[]};
   const jobs=s=>(s.garden?.delivered??0)-wallet(s).base;
-  const earned=n=>n?30+(n-1)*5:0;
+  const firstGems=30,repeatGems=5;
+  const earned=n=>n?firstGems+(n-1)*repeatGems:0;
+  function bundlesNeeded(s,k){
+    const short=prices[k]-diamonds(s);
+    if(short<=0||closet(s,k))return 0;
+    const next=jobs(s)?repeatGems:firstGems;
+    return 1+Math.ceil(Math.max(0,short-next)/repeatGems);
+  }
   const prices=freeze({petal:30,breeze:30,gala:45});
   const closet=(s,k)=>has(suits,k)&&(!has(prices,k)||wallet(s).purchases.includes(k));
   const diamonds=s=>earned(jobs(s))-wallet(s).purchases.reduce((n,k)=>n+prices[k],0);
@@ -1197,7 +1204,7 @@
   }
   window.Farm = Object.freeze({
     petAction:(...args)=>transact(petAction,...args),
-    prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
+    bundlesNeeded,prices,closet,purchase:k=>transact(purchase,k),diamonds,wallet,jobs,suits,outfit,wear:id=>transact(wear,id),
     feast,festival,festivalPhase,festivalTime,bonus,gather:(id,round)=>transact(gather,id,round),
     residents, sky, met, canVisit, owned,
     visit:(id,action,revision,value)=>transact(visit,id,action,revision,value),
