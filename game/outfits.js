@@ -61,7 +61,7 @@ window.TownOutfits=(()=>{
     tailor.getContext('2d').drawImage(layer,59,647,136,179,0,0,136,179);
   }
   // 复用原角色的骨架和遮挡。新衣按朝向绘制布料、领子和缝线。
-  const patterns={petal:['daily','#df536e','#8d3550'],breeze:['sport','#1685ad','#164877']};
+  const patterns={petal:['daily','#df536e','#8d3550'],gala:['knit','#8666c1','#523378'],breeze:['sport','#1685ad','#164877']};
   const cloth=new Map();
   function garment(hero,id){
     const key=hero+'-'+id;
@@ -79,14 +79,26 @@ window.TownOutfits=(()=>{
       c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
       c.translate(x+mid,y+h*(bent?.54:.425));c.scale((side?.63:1)*angle,h/305);
       c.globalCompositeOperation='source-atop';
-      const apron=id==='petal',len=bent?60:apron?98:75;
+      const apron=id==='petal',len=bent?60:apron?98:hero==='boy'?65:75;
       const fabric=c.createLinearGradient(-39,0,38,0);
       fabric.addColorStop(0,dark);fabric.addColorStop(.55,color);fabric.addColorStop(1,dark);
       c.fillStyle=fabric;c.strokeStyle=dark;c.lineWidth=2;
       c.beginPath();c.moveTo(-26,4);c.quadraticCurveTo(0,14,26,4);
       c.lineTo(31,40);c.lineTo(42,len);c.quadraticCurveTo(0,len+13,-42,len);c.lineTo(-31,40);c.closePath();c.fill();c.stroke();
       c.strokeStyle='#ffe7b7';c.lineWidth=5;c.beginPath();c.moveTo(-29,4);c.lineTo(0,24);c.lineTo(28,4);c.stroke();
-      if(apron){
+      if(id==='gala'){
+        const skirt=hero==='girl'&&!bent;
+        c.fillStyle=fabric;
+        c.beginPath();c.moveTo(-29,42);c.lineTo(29,42);
+        c.lineTo(skirt?55:36,skirt?106:82);c.lineTo(0,skirt?115:71);c.lineTo(skirt?-55:-36,skirt?106:82);c.fill();
+        c.fillStyle='#efc274';c.fillRect(-31,40,62,6);
+        c.fillStyle='#fff4d5';
+        for(let j=0;j<5;j++){c.beginPath();c.arc((j-2)*13,skirt?98:55,3,0,7);c.fill()}
+        if(!back){
+          c.fillStyle='#ffac94';c.beginPath();c.moveTo(-17,9);c.lineTo(17,25);c.lineTo(17,9);c.lineTo(-17,25);c.fill();
+          c.fillStyle='#ffe9aa';c.beginPath();c.arc(0,16,5,0,7);c.fill();
+        }
+      }else if(apron){
         c.fillStyle='#ffcf8a';c.fillRect(-32,42,64,6);
         if(!back&&!bent){
           c.fillStyle='#a43251';c.beginPath();c.roundRect(-19,57,38,27,8);c.fill();
@@ -160,13 +172,13 @@ window.TownOutfits=(()=>{
   function draw(c,hero,suit,i,age,finished,reduced){
     if(patterns[suit])garment(hero,suit);
     const key=hero+'-'+suit,[x,y,w,h,axis]=frames[key][i];
-    const height=(key==='girl-knit'?185:178)*({6:.83,14:.98,15:.91}[i]||1);
+    const height=(hero==='girl'&&(suit==='knit'||suit==='gala')?185:178)*({6:.83,14:.98,15:.91}[i]||1);
     const shift=({4:18,5:17,6:44,14:13,15:34}[i]||0);
     const z=height/h;
     c.scale(z,z);c.translate(shift-axis,3-h);
     c.drawImage(images[key],x,y,w,h,0,0,w,h);
     if(!i&&!reduced&&c.globalAlpha===1){
-      c.translate(-x,-y);blink(c,key,age,finished);
+      c.translate(-x,-y);blink(c,patterns[suit]?hero+'-'+patterns[suit][0]:key,age,finished);
     }
   }
   return {assets,init,show,draw,kiosk};

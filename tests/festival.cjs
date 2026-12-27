@@ -54,7 +54,7 @@ fs.mkdirSync(out,{recursive:true});
       window.seen=[];
       CanvasRenderingContext2D.prototype.drawImage=function(img,...args){
         const id=img.dataset?.sheet||img.src?.split('/').pop().replace('.png','');
-        if(this.canvas.id==='world'&&/^(back|(boy|girl)-(actions|turns|daily|sport|knit))$/.test(id)){
+        if(this.canvas.id==='world'&&/^(back|(boy|girl)-(actions|turns|daily|sport|knit|petal|breeze|gala))$/.test(id)){
           const {phase,heading,aim,away}=Qingwan.actor();
           const place=Qingwan.abroad()?'street':Qingwan.inside()?'market':'yard';
           seen.push({id,phase,place,away,turn:heading!==aim,x:args[0],y:args[1],side:Math.sign(this.getTransform().a)});
@@ -84,7 +84,16 @@ fs.mkdirSync(out,{recursive:true});
       assert.equal(start.version,9);assert.equal(await raw(),old);
       await tap('wardrobe','try-knit');await shot(hero+'-rack');await tap('keepSuit');
       assert.equal(await raw(),old);
-      for(const suit of ['daily','sport','knit','farmer']){
+      // 带齐三个系列的服装存档，核对两位主角的所有动作和场景。
+      await page.evaluate(()=>{
+        const s=JSON.parse(JSON.stringify(Farm.state));
+        s.garden={stage:2,coupon:false,rev:150,delivered:16,wraps:[0,0],gifts:0,stems:[0,0,0],pots:[null,null,null]};
+        s.style={base:0,purchases:['petal','breeze','gala']};
+        localStorage.setItem(Farm.key,JSON.stringify(s));
+      });
+      await resume();await tap('wardrobe');await shot(hero+'-all');await tap('toTailor');
+      await shot(hero+'-store');await tap('leaveShop');
+      for(const suit of ['daily','sport','knit','petal','breeze','gala','farmer']){
         const name=hero+'-'+suit;
         console.log(name);
         await tap('wardrobe','try-'+suit);

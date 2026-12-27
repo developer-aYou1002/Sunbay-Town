@@ -534,12 +534,12 @@
   }
 
   // 衣橱和丰收节按首次参与写入，旧档未选装时沿用小农夫。
-  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织',petal:'花房围裙',breeze:'海风便装'});
+  const suits=freeze({farmer:'小农夫',daily:'日常',sport:'运动',knit:'针织',petal:'花房围裙',breeze:'海风便装',gala:'花集礼服'});
   // 钻石从交花回执推导，原有的交付量作为起点，导入旧档不会重复补发。
   const wallet=s=>s.style??{base:s.garden?.delivered??0,purchases:[]};
   const jobs=s=>(s.garden?.delivered??0)-wallet(s).base;
   const earned=n=>n?30+(n-1)*5:0;
-  const prices=freeze({petal:30,breeze:30});
+  const prices=freeze({petal:30,breeze:30,gala:45});
   const closet=(s,k)=>has(suits,k)&&(!has(prices,k)||wallet(s).purchases.includes(k));
   const diamonds=s=>earned(jobs(s))-wallet(s).purchases.reduce((n,k)=>n+prices[k],0);
   function purchase(s,now,k){
