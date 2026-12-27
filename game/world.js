@@ -196,9 +196,28 @@
     const dx=Math.max(0,(groundW-w/zoom())/2),dy=Math.max(0,(groundH-h/zoom())/2);
     cam.x=clamp(cam.x,836-dx,836+dx);cam.y=clamp(cam.y,470-dy,470+dy+(playing?890:0));dirty=true;
   }
+  // Compute the optical center once. Rendering and hit tests still share a single affine transform.
+  function frameYard(s){
+    if(!s?.layout.court||quay.inside())return {x:836,y:470,z:1};
+    const n=s.plots.length,z=far;
+    // Reserve the bottom tray while keeping the north bridge on screen.
+    const bottom=Math.max(...s.plots.map((_,i)=>tile(i).y));
+    const tray=margins.bottom-177*margins.scale;
+    const target=bottom+38-(tray-h/2)/(base*z);
+    const offset=margins?(margins.left+margins.right-w)/2:0;
+    return {x:836-offset/(base*z),y:n<=4?640:clamp(target,675,788),z};
+  }
   function reset(){
     const s=Farm.state;
-    Object.assign(cam,s?.layout.court&&!quay.inside()?{x:836,y:640,z:s.plots.length<=4?.81:1}:{x:836,y:470,z:1});dirty=true;
+    Object.assign(cam,frameYard(s));keepInBounds();
+  }
+  function frameFields(){
+    const s=Farm.state;
+    if(!s.layout.court||quay.inside())return reset();
+    const field=s.plots.map((_,i)=>tile(i));
+    const y=Math.max(990,(Math.min(...field.map(q=>q.y))+Math.max(...field.map(q=>q.y)))/2+48);
+    const x=836-(margins.left+margins.right-w)/(2*base);
+    Object.assign(cam,{x,y,z:1});keepInBounds();
   }
   function scaleAt(z,p,anchor=world(p)){
     cam.z=clamp(z,far,2.25);
@@ -219,7 +238,7 @@
     base=Math.min(w/1560,h/915);
     // 只在视口变化时确定地形范围。拉到最远也不越界，平移时河岸与庭院一同移动。
     terrain=null;
-    groundW=Math.max(1970,w/base/far);groundH=Math.max(1160,h/base/far);
+    groundW=Math.ceil(w/base/far)+440;groundH=Math.ceil(h/base/far)+224;
     const ui=document.getElementById('ui');
     const safe=getComputedStyle(document.getElementById('play'));
     const left=parseFloat(safe.paddingLeft), top=parseFloat(safe.paddingTop);
@@ -929,11 +948,11 @@
     ready=true;loop(performance.now());
   }
   function show(state){
-    homeCamera=null;quay.leave();cancel();reset();bursts=[];playing=!!state;
+    homeCamera=null;quay.leave();cancel();playing=!!state;reset();bursts=[];
     if(playing)buildYard();else farmer=null;
     paint(performance.now());
   }
-  window.Qingwan=Object.freeze({init,motion,quality,icons,show,reset,cancel,celebrate,preview,center:i=>screen(tile(i)),
+  window.Qingwan=Object.freeze({init,motion,quality,icons,show,reset,frameFields,cancel,celebrate,preview,center:i=>screen(tile(i)),
     portrait:(cv,id,n)=>{
       cv.width=cv.height=360;const c=cv.getContext('2d');
       const [,,w,h,size]=ProductionArt.frames[id][n-1],k=340/Math.max(size,size*h/w);

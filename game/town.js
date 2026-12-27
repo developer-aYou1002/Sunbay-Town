@@ -157,7 +157,7 @@
     tick();
   }
   function showFields(){
-    if(farm.state.layout.court&&farm.state.plots.length>4)scene.focus({x:836,y:1095});
+    if(farm.state.layout.court&&farm.state.plots.length>4)scene.frameFields();
     else scene.reset();
   }
   function select(key,orderId=null){
@@ -955,7 +955,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.2 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -1017,7 +1017,7 @@
       scene.cancel();
       if(!farm.state.layout.court)return scene.reset();
       const c=scene.camera();
-      if(c.y>=990)scene.focus({x:836,y:640});else scene.focus({x:836,y:1095});
+      if(c.y>=990)scene.focus({x:836,y:640});else scene.frameFields();
     });
     const dismiss=()=>{
       const cancel=$('slipBack')||$('flowerReturn');

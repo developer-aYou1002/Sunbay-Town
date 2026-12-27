@@ -24,6 +24,47 @@ const url=require('node:url').pathToFileURL(require('./target.cjs').entry('main'
  await tap('applyEdit');await resume();
  assert.deepEqual((await read()).layout.sites.home,{x:520,y:490});
  console.log('085 PASS');
+ // A pinch starts on an actionable surface. Neither finger may leak a tap on release.
+ if(engine==='chromium'){
+   const dev=await p.context().newCDPSession(p);
+   const touch=(type,...a)=>dev.send('Input.dispatchTouchEvent',{type,touchPoints:a.map(({x,y},id)=>({x,y,id}))});
+   for(const [width,height] of [[667,375],[844,390],[1280,720]]){
+     await p.setViewportSize({width,height});
+     await p.evaluate(()=>{const s=document.querySelector('#play').style;s.paddingLeft='18px';s.paddingRight='6px';window.dispatchEvent(new Event('resize'));Qingwan.reset()});
+     const before=await read();
+     for(let k=0;k<10;k++){
+       const [a,b]=await p.evaluate(()=>[Qingwan.site('home'),Qingwan.center(0)]);
+       const mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+       const anchor=await p.evaluate(m=>Qingwan.world(m),mid);
+       await touch('touchStart',a);await touch('touchStart',a,b);
+       const shift=v=>({x:mid.x+(v.x-mid.x)*1.16,y:mid.y+(v.y-mid.y)*1.16});
+       await touch('touchMove',shift(a),shift(b));await touch('touchEnd');
+       const hit=await p.evaluate(m=>Qingwan.screen(m),anchor);
+       assert.ok(Math.hypot(mid.x-hit.x,mid.y-hit.y)<1.2,JSON.stringify({mid,hit}));
+       await touch('touchStart',a);await touch('touchMove',{x:a.x+39,y:a.y-22});await touch('touchEnd');
+       await p.evaluate(()=>Qingwan.reset());
+     }
+     assert.deepEqual(await read(),before);
+     assert.equal(await p.locator('#room').isVisible(),false);
+     assert.equal(await p.locator('#panel').isVisible(),false);
+     await snap('camera-'+width);
+     const edges=await p.evaluate(()=>{
+       const failures=[];
+       for(const z of [.81,2.25])for(const x of [-5000,5000])for(const y of [-5000,5000]){
+         Qingwan.focus({x,y},z);
+         const a=Qingwan.world({x:0,y:0}),b=Qingwan.world({x:innerWidth,y:innerHeight});
+         const halfX=Math.ceil(innerWidth/Math.min(innerWidth/1560,innerHeight/915)/.81)/2+220;
+         const halfY=Math.ceil(innerHeight/Math.min(innerWidth/1560,innerHeight/915)/.81)/2+112;
+         if(a.x<836-halfX-.1||a.y<470-halfY-.1||b.x>836+halfX+.1||b.y>1360+halfY+.1)failures.push([a,b]);
+       }
+       Qingwan.reset();return failures;
+     });
+     assert.deepEqual(edges,[]);
+   }
+   await p.setViewportSize({width:844,height:390});
+   await p.evaluate(()=>{document.querySelector('#play').style.cssText='';window.dispatchEvent(new Event('resize'));Qingwan.reset()});
+ }
+ console.log('086 PASS');
  assert.deepEqual(errors,[]);
  }finally{await b.close()}
 })();
