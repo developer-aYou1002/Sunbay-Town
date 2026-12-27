@@ -1,15 +1,17 @@
 // 用 2.0.2 的隔离副本绘制 WORK-065，不向玩家存档写入建筑等级。
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url'),assert=require('node:assert/strict');
-const root=path.resolve(__dirname,'..'),out=path.join(root,'docs/WORK-065'),dir=path.resolve(process.argv[2]);
+const coopV2=process.argv.includes('--coop-v2');
+const root=path.resolve(__dirname,'..'),first=path.join(root,'docs/WORK-065'),out=coopV2?path.join(first,'coop-v2'):first,dir=path.resolve(process.argv[2]);
 fs.mkdirSync(dir);fs.cpSync(path.join(root,'game'),dir,{recursive:true});
-fs.copyFileSync(path.join(out,'atlas.png'),path.join(dir,'atlas.png'));
+fs.copyFileSync(path.join(first,'atlas.png'),path.join(dir,'atlas.png'));
+if(coopV2)fs.copyFileSync(path.join(out,'atlas.png'),path.join(dir,'coop.png'));
 const world=path.join(dir,'world.js'),src=fs.readFileSync(world,'utf8');
 const start='    shade(c,0,-s.r*.65,size*.56,size*.19);';
 assert(src.includes(start));
 fs.writeFileSync(world,src.replace(start,`    if(window.sample?.[id]){
       const [a,b,w,h,width]=sample[id][tier],height=width*h/w;
       shade(c,0,-s.r*.65,width*.5,width*.16);
-      c.drawImage(sheet,a,b,w,h,-width/2,-height,width,height);
+      c.drawImage(id==='coop'&&window.coopSheet||sheet,a,b,w,h,-width/2,-height,width,height);
       c.restore();return;
     }
 `+start));
@@ -20,6 +22,7 @@ const sample={
  glass:[[24,1147,240,265,182],[298,1099,301,319,227],[620,1052,458,381,282]]
 };
 const shots={mill:[1280,530,2.12],coop:[360,1275,1.96],stove:[1480,718,1.96],glass:[240,958,1.96]};
+if(coopV2)sample.coop=[[55,230,473,440,199],[594,145,663,558,252],[1285,0,857,709,315]];
 (async()=>{
  const b=await require('playwright-core').chromium.launch();
  try{
@@ -38,13 +41,14 @@ const shots={mill:[1280,530,2.12],coop:[360,1275,1.96],stove:[1480,718,1.96],gla
    localStorage.setItem(Farm.key,JSON.stringify(s));
  });
  await p.reload();await tap('continueFarm');await p.locator('#tray').waitFor();
- await p.evaluate(async data=>{
+ await p.evaluate(async ([data,v2])=>{
+   if(v2){window.coopSheet=new Image();coopSheet.src='coop.png';await coopSheet.decode()}
    window.sheet=new Image();sheet.src='atlas.png';await sheet.decode();
    window.sample=data;window.tier=0;
- },sample);
+ },[sample,coopV2]);
  for(const [width,height] of [[1280,720],[667,375]]){
   await p.setViewportSize({width,height});
-  for(const [id,view] of Object.entries(shots))for(let tier=0;tier<3;tier++){
+  for(const [id,view] of Object.entries(coopV2?{coop:shots.coop}:shots))for(let tier=0;tier<3;tier++){
    await p.evaluate(([tier,x,y,z])=>{window.tier=tier;Qingwan.focus({x,y},z)},[tier,...view]);
    await p.waitForTimeout(220);
    const q=await p.evaluate(id=>{const q=Qingwan.site(id);return document.elementFromPoint(q.x,q.y)?.id},id);

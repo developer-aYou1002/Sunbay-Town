@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>晴湾小镇 · 鸡舍第二版</title>
+<style>
+body{background:#fff8e9;color:#543820;font:16px/1.6 system-ui;margin:2% auto;width:94%;max-width:1500px}h1{font-size:26px;margin:0}header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}a{color:#386149}section{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}img{display:block;width:100%;border-radius:12px}h2{font-size:18px;margin-bottom:8px}label{padding:6px 12px;background:white;border-radius:20px}p{margin:6px 0 14px}small{color:#527354;font-weight:bold}article a{display:block;margin-bottom:12px} @media(max-width:900px){section{grid-template-columns:1fr}}
+</style>
+<header><div><small>晴湾小镇　/　WORK-065</small><h1>鸡舍 · 第二版</h1></div><label><input type="checkbox" onchange="draw(this.checked?667:1280)">查看 667 × 375 小屏</label></header>
+<p>每级上图为第二版，下图为第一版。点图可查看原尺寸。</p>
+<section></section>
+<p>2.0.2 地图实景试画 · 小鸡姿态为静态设计 · <a href="../index.html">查看第一版四栋建筑</a></p>
+<script>
+function draw(w){document.querySelector('section').innerHTML=['一级 · 雏菊草坪与木桶','二级 · 围栏里啄食的鸡群','三级 · 母鸡带队与长食槽'].map((title,i)=>'<article><h2>'+title+'</h2>'+['','../'].map((path,j)=>{const src=path+w+'-coop-'+(i+1)+'.png';return '<a href="'+src+'"><img src="'+src+'" alt="'+title+(j?'第一版':'第二版')+'"></a>'}).join('')+'</article>').join('')}
+draw(1280)
+</script></html>
