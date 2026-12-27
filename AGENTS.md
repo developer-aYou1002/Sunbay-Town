@@ -16,3 +16,9 @@
 3. 每项验收后独立中文 commit，注明 Work 编号与版本，仅提交本项。核对暂存差异、运行文件和链接，排除凭据、个人路径、存档、外部参考截图、缓存、无关作品、构建包及嵌套 Git。
 4. 用户已授权从 WORK-034 开始逐项推送 `main`。每个里程碑在验收提交打 `v版本号` 标签，已发布标签不移动。后续修复正常进入主线，另发修订包可加新补丁标签。推送后核对远端提交和标签，失败时保留成果、记录原因，重试前检查是否已同步。
 5. 交付前 `git fetch origin main`，核对 SHA 后运行 `python3 tools/package.py --ref origin/main`。包内只含该提交的 `game/`，离线入口为根目录 `index.html`。按工作区归档约定同步同一份可玩内容、离线包与文档，在想法库登记验收、入口、提交和标签。
+
+## Android 与浏览器同步
+
+- 从 WORK-046 起，APK 和浏览器只使用同一份 `game/`。保持应用 ID `com.developerayou1002.sunbaytown`、原证书、默认 WebView 数据目录、`https://appassets.androidplatform.net/game/index.html` 和存档键不变。发布时递增 `tools/android.py` 中的 CODE，同步 VERSION 与设置中的版本。切勿用调试证书、其他项目密钥或新生成的证书替代。
+- 每次更新按[双端构建与验收](docs/Android与浏览器.md)复测同签名覆盖安装、断网启动、续玩、三份存档和双向 JSON 迁移。禁止先清数据或卸载来代替覆盖。确认 APK 内 `assets/game/` 与该次远端浏览器包逐字节相同。保留旧版交付物。
+- Git 只收代码、配置和说明。APK 在本地作品目录 `App/` 按版本归档，签名材料保留在仓库外的私有目录。不得输出口令、打包签名材料或另行公开发布。

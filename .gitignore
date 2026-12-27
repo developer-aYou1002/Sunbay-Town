@@ -8,3 +8,12 @@ tests/failed.json
 
 /dist/
 __pycache__/
+
+# 本机 Android 构建与签名材料
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.p12
+*.pem
+local.properties

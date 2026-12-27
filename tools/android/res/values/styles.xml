@@ -1,0 +1,7 @@
+<resources>
+    <style name="Sunbay" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#45773E</item>
+        <item name="android:colorAccent">#557625</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

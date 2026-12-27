@@ -6,6 +6,14 @@
 
 每项 Work 完成后都要自行试玩、实现改进，并沿原路线复玩。详见[五项试玩记录](docs/五项试玩优化.md)。
 
+## 1.0.1 · Android 和浏览器
+
+从同一份 [game/](game/index.html) 交付浏览器离线包和横屏 APK。Android 版可断网游玩，支持同签名覆盖更新。两端使用独立存储，在「存档簿」导出和导入 JSON 即可带走小院。1.0 的浏览器存档仍可用。首次安装应用时，需自行导入想继续的浏览器存档。
+
+[更新与换端指南](docs/Android与浏览器.md) · [打包工具](tools/android.py) · [Android 源码](tools/android/) · [验收](docs/主线验收.md) · [v1.0.1](https://github.com/developer-aYou1002/Sunbay-Town/tree/v1.0.1)
+
+本仓库只保留可复用的构建代码和资源。APK 本地交付，签名材料由发行人单独保管。已验证 Android 16 模拟器、Chromium 和 WebKit。Android、iOS 真机仍待验证。
+
 ## 1.0 · 本地交付
 
 **[1.0 使用说明](docs/1.0使用说明.md)** · [版本记录、设备与复测](docs/主线验收.md) · [已知问题](docs/1.0使用说明.md#已知问题与待验证设备) · [固定标签](https://github.com/developer-aYou1002/Sunbay-Town/tree/v1.0)

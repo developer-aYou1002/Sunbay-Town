@@ -71,6 +71,7 @@ if(mode!=='unit'){
     run('festival-'+browser,'festival',browser);
     run('handbook-'+browser,'handbook',browser);
     run('delivery-'+browser,'delivery',browser);
+    run('dual-'+browser,'dual',browser);
   }
 }
 report.pass=results.every(r=>r.pass);

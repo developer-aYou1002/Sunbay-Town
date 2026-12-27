@@ -737,9 +737,9 @@
         '<b>'+(system?'系统已开启':enabled?'已开启':'已关闭')+'</b></button>';
     }).join('');
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
-      '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在本浏览器，离开后种植与加工继续。</p>'+
+      '<p>拖动空地平移，双指或滚轮缩放。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 1.0</p>');
+      '<div class="actions">'+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 1.0.1 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -799,6 +799,19 @@
       else if(!$('room').hidden)life.back();
       else if(!$('welcome').hidden)title();
     });
+    // 系统返回键先处理当前界面。首页和小院交回 Android 退到后台。
+    if(SunbayDevice.android)window.sunbayBack=()=>{
+      if(dialogOpen){
+        const back=$('cancelFile')||$('backSave')||$('keep')||$('finishGame')||
+          ($('retry')&&$('goTitle'))||(!$('pauseGame')&&!$('retrySave')&&$('leaveGame'));
+        if(back){back.click();return true;}
+      }else if(!$('hud').hidden){
+        if(!scene.inside()||scene.crossing())return false;
+        $('returnYard').click();return true;
+      }else if(!$('titleMenu').hidden)return false;
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+      return true;
+    };
     window.addEventListener('storage',e=>{
       if(!$('titleMenu').hidden && $('continueFarm').disabled &&
          farm.saveKeys.includes(e.key))title();
@@ -808,6 +821,9 @@
   }
   boot().catch(error=>{
     console.error(error);
-    $('loading').querySelector('span').textContent='小院未能载入，请保留完整目录并刷新。';
+    $('loading').querySelector('span').textContent=SunbayDevice.android?
+      '小院未能载入，请重试或检查系统 WebView。':'小院未能载入，请保留完整目录并重试。';
+    $('loading').insertAdjacentHTML('beforeend',act('retryLoad','重新载入'));
+    on('retryLoad',()=>location.reload());
   });
 })();

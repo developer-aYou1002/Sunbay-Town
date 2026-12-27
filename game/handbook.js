@@ -61,7 +61,13 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
     on('wander',close);on('nextTask',()=>{if(farm.state!==s)return guide();go();});
   }
   const summary=s=>s?(s.hero==='girl'?'女':'男')+'主角 · '+s.level+' 级 · '+s.plots.length+' 格 · '+s.coins+' 金币':'格式异常，保留原文';
+  const stock=s=>'仓库 '+Object.values(s.inventory).reduce((a,b)=>a+b,0)+' 件 · 田里 '+s.plots.filter(Boolean).length+' 格';
   function download(text,kind){
+    if(SunbayDevice.android)return SunbayDevice.file({action:'export',text,kind},result=>{
+      if(result.error)toast(result.error,3600);
+      else if(result.saved)toast('已导出'+kind+'文件');
+      else if(result.cancel)toast('已取消导出');
+    });
     const a=document.createElement('a');
     const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
     a.href=url;a.download='晴湾小镇-'+kind+'-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
@@ -80,7 +86,7 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
     };
     modal('晴湾存档簿',row('current','当前进度')+row('manual','手动备份')+row('auto','替换前自动备份')+
       (entries.damaged?row('damaged','异常原档'):'')+
-      '<p class="note">备份留在本浏览器。换设备前请导出文件。<br>支持 v1 至 v9 原始 JSON，限 512 KB。导入前可预览。</p>'+
+      '<p class="note">'+(SunbayDevice.android?'应用与浏览器':'浏览器与应用')+'各自保存。换端时先导出，再到另一端导入。<br>支持 v1 至 v9 原始 JSON，限 512 KB。导入前可预览。</p>'+
       '<input hidden type="file" accept=".json,application/json" id="saveFile">'+
       '<div class="actions">'+act('backSave','返回','sub')+act('importFile','导入文件')+'</div>');
     $('panel').classList.add('wide','saves');
@@ -107,7 +113,8 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
       const s=plan.data;
       confirm(verb+'存档 · v'+plan.source+(plan.source<9?' → v9':''),
         '<strong>'+summary(s)+'</strong><p>'+farm.suits[farm.outfit(s)]+' · 已交 '+s.completed+' 单 · '+(s.town.bridge?'已开集':'未修桥')+
-        ' · 站前街 '+farm.street(s).stage+' / 6</p><p class="note">'+(cur?'现有进度　'+summary(cur.data)+'<br>':'')+
+        ' · 站前街 '+farm.street(s).stage+' / 6<br>'+stock(s)+'</p>'+
+        '<p class="note">'+(cur?'现有进度　'+summary(cur.data)+(cur.data?'<br>'+stock(cur.data):'')+'<br>':'')+
         (cur?.data?'替换前会更新自动备份，手动备份保留。':cur?'确认后会单独保留异常原档。':'确认后搬入小院。')+'</p>',()=>{
           const result=plan.apply();
           if(!result.ok)return toast(result.error,3600);
@@ -115,7 +122,15 @@ window.SunbayHandbook=({refresh,farm,scene,market,art,act,on,modal,close,toast,o
         },'确认'+verb);
     }
     const file=$('saveFile');
-    on('importFile',()=>file.click());
+    on('importFile',()=>{
+      if(!SunbayDevice.android)return file.click();
+      SunbayDevice.file({action:'import'},result=>{
+        if(!file.isConnected)return;
+        if(result.error)toast(result.error,3600);
+        else if(result.cancel)toast('已取消导入，进度未变');
+        else if(typeof result.text==='string')preview(result.text,'导入');
+      });
+    });
     file.onchange=async()=>{
       const item=file.files[0];file.value='';
       if(!item)return;

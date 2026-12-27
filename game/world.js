@@ -641,6 +641,8 @@
     if(!ready || document.hidden) return;
     const now=Math.floor(Date.now()/250);
     if(playing && now!==lastTick){game.tick();lastTick=now;if(reduced)dirty=true;}
+    // 存档簿和小游戏覆盖画面时，降低背后地图的刷新频率。计时与入库不受影响。
+    if(!dirty && playing && !quay.crossing() && game.blocked() && t-lastFrame<200)return;
     if(!dirty && !quay.crossing() && (reduced||!playing||(!farmer.active() && !quay.inside() && t-lastFrame<40))) return;
     lastFrame=t;dirty=false;
     const z=zoom()*pixel;
@@ -812,11 +814,21 @@
     window.addEventListener('resize',resize);
     window.addEventListener('blur',cancel);
     document.addEventListener('visibilitychange',()=>{cancel();lastTick=-1;});
-    await Promise.all([...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'].map(async name=>{
+    // 部分 WebView 会拒绝同时预解码全部大图。分批等待 load，
+    // 让内核按绘制需要解码，避免把尚未用到的场景一起驻留在内存。
+    const names=[...TownOutfits.assets,'station','guests','meadow','fish','pool','flowershop','furniture','folk','parlor','quay','fair','trees','yard','river','home','garden','produce','workshops','neighbors','tools','henhouse','girl-actions','boy-actions','back','boy-turns','girl-turns','boy','girl','logo'];
+    const status=document.querySelector('#loading span');
+    let loaded=0;
+    const load=name=>new Promise((resolve,reject)=>{
       const img=images[name]=new Image();
+      img.onload=()=>{
+        status.textContent='正在整理小院… '+Math.floor(100*++loaded/names.length)+'%';
+        resolve();
+      };
+      img.onerror=()=>reject(new Error('无法载入 '+name));
       img.src='assets/'+name+'.png';
-      await img.decode();
-    }));
+    });
+    for(let i=0;i<names.length;i+=6)await Promise.all(names.slice(i,i+6).map(load));
     TownOutfits.init(images);
     document.addEventListener('pointerdown',begin,true);
     // 触屏在 pointerup 打开面板后可能把兼容鼠标点击发给刚出现的按钮或遮罩。
