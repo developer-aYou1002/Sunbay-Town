@@ -130,7 +130,7 @@ fs.mkdirSync(out,{recursive:true});
     assert.match(await page.locator('#toast').innerText(),/其他页面/);assert.deepEqual(await disk(),newer);
     await shot('conflict');
     await page.evaluate(()=>localStorage.setItem(Farm.key,'{'));
-    await page.reload();await tap('continueFarm','goTitle','titleSaves');await shot('broken');
+    await page.reload();await tap('continueFarm','rescue');await shot('broken');
     await tap('restore-manual','acceptFile');assert.deepEqual(await state(),prev);
     await tap('settings','saves');await shot('four-rows');
     assert.equal((await disk())['qingwan.farm.main.damaged'],'{');

@@ -1014,7 +1014,7 @@
     modal('小镇设置','<div class="switches">'+buttons+'</div>'+
       '<p>拖动平移，双指或滚轮缩放。省电时降低分辨率和帧率。<br>小院自动保存在'+(SunbayDevice.android?'此应用':'本浏览器')+'，离开后种植与加工继续。</p>'+
       '<div class="actions">'+act('buildBook','建筑图鉴','sub')+act('guideBook','新手手册','sub')+act('saves','存档簿','sub')+act('resume','继续游戏')+'</div>'+
-      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.42 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
+      '<div class="actions">'+act('openLab','试验台','sub')+act('again','清档重开','small')+act('goTitle','返回首页','small')+'</div><p class="note">晴湾小镇 · 3.0.0-alpha.43 · '+(SunbayDevice.android?'Android':'浏览器')+'</p>');
     $('panel').classList.add('options');
     for(const id of Object.keys(switches))on(id,()=>{
       const saved=toggle(id);
@@ -1043,9 +1043,13 @@
     if(result.error){
       const broken=result.status==='broken';
       modal('存档提示','<p>'+result.error+'</p><div class="actions">'+
-        (broken?act('discard','清档重开','sub'):'')+act('retry','重新读取')+'</div>'+act('goTitle','返回首页','small'),false);
+        (broken?act('rescue','打开存档簿'):'')+act('retry','重新读取','sub')+'</div>'+act('goTitle','返回首页','small')+(broken?act('discard','清档重开','small'):''),false);
       on('goTitle',()=>title());
-      if(broken)on('discard',()=>confirmReset(true));on('retry',load);
+      if(broken){
+        on('rescue',()=>{title();book.saves()});
+        on('discard',()=>confirmReset(true));
+      }
+      on('retry',load);
     }else if(result.returned)toast('旧鸡舍已退回饲料 × '+result.returned+'，去鸡舍接蛋吧',3500);
     else arrival(result.produced);
   }
